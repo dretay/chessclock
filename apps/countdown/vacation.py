@@ -31,9 +31,10 @@ For trying it out:
   VACATION_MAP_AFTER=5      show the module's first screen (the fleet map) after this many seconds
   VACATION_NOW=2026-12-16T15:58   pretend the date and time are this (try the last day and sailing)
 """
-import ctypes, datetime, json, math, os, random, signal, sys, time
+import ctypes, datetime, json, math, os, random, signal, subprocess, sys, time
 
 import apps
+from magicband import CUES
 import vacation_touch as touch
 
 FPS = 25
@@ -63,6 +64,7 @@ STILL_LEASE = 20                                   # (seconds "still" lasts with
 EFFECTS = {"water": 1, "wake": 2, "smoke": 4, "gulls": 8, "birds": 8, "dolphins": 16, "raft": 32, "twinkle": 64, "foam": 128, "fireflies": 256, "mist": 512}   # ("birds": the gulls, any scene's)
 
 FADE_SECS = 0.6                                     # countdown <-> a module's screen
+SHOW_DURATION = 58                                  # includes the finale's launches, flight and fading sparks
 
 
 # the app's settings and saved state (S99app sets it to /apps/data/<app> on the board)
@@ -113,6 +115,7 @@ class App:
         # the device's settings (touch calibration, brightness, CPU): shared by every app
         self.device_path = None if os.environ.get("VACATION_CONF") else apps.ensure_device(self.module, self.conf_path)
         self.conf = apps.read_settings(self.conf_path, self.device_path)
+        self.magicband_process = None
         mhz = self.conf.get("CPU_MHZ", "").strip()                      # (the CPU clock: CPU_MHZ=600, say)
         if mhz.isdigit() and not os.environ.get("VACATION_SIM_CLOCK") and os.path.exists("/usr/sbin/setcpu"): os.system("setcpu %s" % mhz)
         self.theme_dir = os.environ.get("VACATION_THEME_DIR") or self.module.scene_dir(self.conf)
@@ -257,6 +260,10 @@ class App:
         # (the live controls too, while a screen shows: the Controls' Settings button opens them from here, as a hold does)
         if self.live_path is not None and hasattr(self, "run_t0"):
             self.live_controls(now - self.run_t0)
+            if self.show_active(now - self.run_t0):
+                self.screen_press = None
+                self.screen_tapped = False
+                return "show"
             if self.want_settings: self.screen_press = None; return "hold"
         for ev, x, y in (tp.poll(now) if tp else []):
             if ev == "down": self.screen_press = now
@@ -337,7 +344,7 @@ class App:
         except (OSError, ValueError): return False
         old, self.live = self.live, new
         def fired(k): return old and new.get(k, 0) > old.get(k, 0)
-        if fired("fireworks"): self.fx.vfx_fireworks(random.randint(4, 7))
+        if fired("fireworks"): self.fireworks(random.randint(4, 7))
         if fired("show"): self.start_show(t)
         if fired("birds"): self.fx.vfx_demo(1)                                              # (birds across, now)
         if fired("fireflies"): self.fx.vfx_demo(4)                                          # (fireflies out, now)
@@ -375,12 +382,65 @@ class App:
         self.fx.vfx_light(q[0], q[1], q[2], int(smooth(0.35, 0.75, night) * 256), int(night * 256), int(dusk * 256))
         return night
 
+    def magicband_fireworks(self, cue, *, scheduled=False):
+        if self.sim:
+            return
+        if not os.path.isdir("/sys/class/bluetooth/hci0"):
+            if scheduled:
+                print(f"MagicBand+: {cue} cue could not start; hci0 is unavailable", flush=True)
+            return
+        try:
+            if self.magicband_process is not None and self.magicband_process.poll() is None:
+                if not scheduled:
+                    return
+                # Keep the new cue aligned with its volley. The kernel will
+                # expire any previous burst that was already registered.
+                self.magicband_process.terminate()
+                print(f"MagicBand+: stopped previous repeats for {cue} cue", flush=True)
+            script = os.path.join(os.path.dirname(__file__), "magicband.py")
+            self.magicband_process = subprocess.Popen([sys.executable, "-S", script, cue])
+            if scheduled:
+                print(f"MagicBand+: queued {cue} cue", flush=True)
+        except OSError as error:
+            print(f"MagicBand+: {error}", file=sys.stderr)
+
+    def fireworks(self, rockets):
+        self.fx.vfx_fireworks(rockets)
+        if not self.show_active(self.now() - self.run_t0):
+            self.magicband_fireworks("rainbow")
+
+    def show_active(self, t):
+        if not self.show_until:
+            return False
+        if t < self.show_until or self.show:
+            return True
+        fireworks_active = getattr(self.fx, "vfx_fireworks_active", None)
+        if fireworks_active and fireworks_active():
+            return True
+        self.show_until = 0.0
+        return False
+
     def start_show(self, t):
-        """The nightly show: two minutes of rockets in volleys, then a quick finale."""
-        self.show = []; at = t
-        while at < t + 100: self.show.append((at, random.randint(3, 5), 300, 550)); at += random.uniform(3.5, 6.0)
-        self.show.append((t + 102, 30, 90, 170))
+        """Schedule a show that finishes in under a minute."""
+        self.show_until = t + SHOW_DURATION
+        self.show_band = [(t, "opening"), (t + 38, "finale")]
+        self.show = []
+        for start, end, cue in ((0, 14, "opening"), (14, 30, "blue"), (30, 48, "red")):
+            self.show.append((t + start, 4, 300, 550, cue))
+            at = start + random.uniform(3.5, 6.0)
+            while at <= end - 3:
+                self.show.append((t + at, random.randint(3, 5), 300, 550, None))
+                at += random.uniform(3.5, 6.0)
+        self.show.append((t + 48, 30, 90, 170, "finale"))
         print("vacation: fireworks show", flush=True)
+
+    def show_volley(self, n, gap_min, gap_max, cue):
+        if cue and hasattr(self.fx, "vfx_fireworks_palette"):
+            colors, _ = CUES[cue]
+            palette = (ctypes.c_uint32 * len(colors))(*(rgb for _, rgb in colors))
+            self.fx.vfx_fireworks_palette(n, gap_min, gap_max, palette, len(colors))
+        else:
+            self.fx.vfx_fireworks_gap(n, gap_min, gap_max)
 
     def run(self):
         sim_end = float(os.environ.get("VACATION_SIM_END", "1e9"))
@@ -393,7 +453,7 @@ class App:
         days = None; cards = None; next_party = 0.0; night = self.set_light(self.hour(0))
         next_fw = random.uniform(0.3, 1.0) * self.fw_every
         if os.environ.get("VACATION_FIREWORKS"): next_fw = 1.0
-        self.show = []; shown_on = None
+        self.show = []; self.show_band = []; self.show_until = 0.0; shown_on = None
         if os.environ.get("VACATION_SHOW"): self.start_show(0.5)
         stop_after = int(os.environ.get("VACATION_FRAMES", "0"))
         next_clock_save = 0.0
@@ -419,26 +479,30 @@ class App:
                         if cards is not None and left > -3600 and self.fireworks_on: self.start_show(t)   # just now: a fireworks show
                         cards = ("sailed",)
                     # and fireworks now and then all through sailing day, day or night
-                    if wall.date() == self.sail and t >= next_party and self.fireworks_on:
-                        next_party = t + random.uniform(120, 300); self.fx.vfx_fireworks(random.randint(4, 7))
+                    if wall.date() == self.sail and t >= next_party and self.fireworks_on and not self.show_active(t):
+                        next_party = t + random.uniform(120, 300); self.fireworks(random.randint(4, 7))
                 days = d
                 # fireworks: random bursts at night, and/or the nightly show at its time
                 if t >= next_fw:
                     next_fw = t + random.uniform(0.5, 1.5) * self.fw_every
-                    if night > 0.6 and self.fw_mode in ("random", "both") and self.fireworks_on: self.fx.vfx_fireworks(random.randint(3, 6))
+                    if night > 0.6 and self.fw_mode in ("random", "both") and self.fireworks_on and not self.show_active(t): self.fireworks(random.randint(3, 6))
                 today = datetime.date.today()
                 if self.fireworks_on and self.fw_mode in ("show", "both") and shown_on != today and 0 <= (h - self.show_at) % 24 < 0.05:
                     shown_on = today; self.start_show(t)
                 if not self.sim and t >= next_clock_save: next_clock_save = t + 300; save_clock()
             while self.show and self.show[0][0] <= t:
-                _, n, g0, g1 = self.show.pop(0); self.fx.vfx_fireworks_gap(n, g0, g1)
+                _, n, g0, g1, cue = self.show.pop(0)
+                self.show_volley(n, g0, g1, cue)
+            while self.show_band and self.show_band[0][0] <= t:
+                _, cue = self.show_band.pop(0)
+                self.magicband_fireworks(cue, scheduled=True)
             while demo and demo[0][0] <= t: self.fx.vfx_demo(demo.pop(0)[1])
             # press and hold for Settings: a bar fills under the cards
             if tp and total_frames % (1 if self.sim else 2) == 0:
                 for ev, x, y in tp.poll(now):
                     if ev == "down": hold_start = now; print("vacation: press at (%d, %d)" % (x, y), flush=True)
                     elif ev == "up":
-                        if hold_start is not None and now - hold_start < SWITCH_SECS and self.playlist:
+                        if hold_start is not None and now - hold_start < SWITCH_SECS and self.playlist and not self.show_active(t):
                             next_map = -1                              # a tap: the app's screen, now
                         hold_start = None; self.fx.vfx_hold(0)
             if hold_start is not None:
@@ -459,11 +523,11 @@ class App:
                 # would come straight away)
                 next_map = max(next_map, self.now() - (0 if self.sim else start) + self.countdown_secs)
                 continue
-            # the module's next screen, every so often (not in the middle of a fireworks show, or a press)
-            # (a tap shows it even during a fireworks show; on its own timer, it waits for the show to end)
-            if self.go_screen: self.go_screen = False; next_map = -1      # (the previewer's "show it now")
+            # Keep the countdown visible through the finale's last sparks, after all volleys are queued.
+            show_active = self.show_active(t)
+            if self.go_screen and not show_active: self.go_screen = False; next_map = -1
             # (the previewer's "Stay on the scene": no screens by themselves, a tap still brings one)
-            if self.playlist and t >= next_map and (not self.show or next_map < 0) and hold_start is None and (next_map < 0 or not (self.live.get("stay") or self.still())):
+            if self.playlist and t >= next_map and not show_active and hold_start is None and (next_map < 0 or not (self.live.get("stay") or self.still())):
                 clock0 = 0 if self.sim else start
                 def countdown_frame(): self.fx.vfx_frame(int((self.now() - clock0) * 1000) & 0x3fffffff)
                 self.fade(0, countdown_frame)                      # the countdown fades out,
@@ -481,7 +545,7 @@ class App:
             if self.still() and not self.sim:                     # (Remote mirror: drawn only when something changes)
                 key = (cards, round(night, 2))
                 if key != self.still_key: self.still_key, self.still_until = key, now + 1.5     # (a card's flip, the light)
-                if hold_start is None and not self.show and now >= self.still_until:
+                if hold_start is None and not show_active and now >= self.still_until:
                     # (counted as a frame all the same: touches are read every other frame, by this count;
                     # left odd, a still countdown never read them again)
                     total_frames += 1

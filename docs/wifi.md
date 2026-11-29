@@ -34,9 +34,37 @@ tools/wifi/build_esp_firmware.sh esp32         # (or esp32c3) -> tools/wifi/out/
 tools/wifi/flash_esp.sh esp32                  # finds the ESP's port (any USB serial but the Nano's)
 ```
 
-Its settings are in `tools/wifi/sdkconfig.nano` (SPI mode 2; handshake and data-ready pins; no
-Bluetooth). The firmware version must match the driver's (`ESP_HOSTED_NANO_VERSION` in
+Its settings are in `tools/wifi/sdkconfig.nano` (SPI mode 2, handshake and data-ready pins,
+and Bluetooth). The firmware version must match the driver's (`ESP_HOSTED_NANO_VERSION` in
 `package/esp-hosted-nano/esp-hosted-nano.mk`; the build script checks out the same commit).
+
+## Bluetooth
+
+The WiFi image includes BlueZ and requests Bluetooth from ESP-Hosted at boot. Bluetooth HCI shares
+the existing SPI wiring with WiFi. The ESP32 MiniKit supports Classic and BLE, and the ESP32-C3
+SuperMini supports BLE.
+
+After updating the Nano image and flashing the ESP32 firmware, check both radios from the Nano's
+serial console:
+
+```sh
+ip addr show wlan0
+cat /sys/module/esp32_spi/parameters/radio_service_active
+bluetoothctl list
+```
+
+The active service should include `bt`, and `bluetoothctl list` should show a controller. To check
+discovery, open `bluetoothctl` and run `power on` followed by `scan on` at its prompt. Run
+`scan off` when finished.
+
+During a fireworks show, the ESP32 advertises two MagicBand+ cues. Gold and warm white with vibration
+pattern 2 starts at the opening and broadcasts for 34 seconds. Rainbow with vibration pattern 7
+starts at 0:38 and broadcasts for 20 seconds, through the finale. Standalone bursts use the original
+rainbow at pattern 3 in three three-second windows. Nearby bands can receive the advertisements
+without pairing.
+Use **Settings → Fireworks → Demo show**, then exit Settings, to try it. On a Nano that already
+has the Bluetooth-enabled base, update the renderer and countdown over USB with
+`uv run tools/board/deploy.py system countdown` in developer mode.
 
 ## Wiring (ESP32 D1 mini / MiniKit; see the device tree)
 

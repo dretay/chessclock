@@ -15,6 +15,9 @@ if [ "$WIFI" = 1 ]; then
 	echo 'BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/licheepi_nano/linux/wifi.fragment"' >> .config
 	echo 'BR2_PACKAGE_PYTHON3_SSL=y' >> .config
 	echo 'BR2_PACKAGE_CA_CERTIFICATES=y' >> .config
+	echo 'BR2_PACKAGE_BLUEZ5_UTILS=y' >> .config
+	echo 'BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y' >> .config
+	echo '# BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_NETWORK is not set' >> .config
 	make olddefconfig >/dev/null
 else
 	rm -f "$OUT"/target/etc/init.d/S35wifi

@@ -1,4 +1,4 @@
-# ESP-Hosted firmware for the Lichee Nano's WiFi: SPI to the Nano (its SPI1), WiFi only.
+# ESP-Hosted firmware for WiFi and Bluetooth over the Nano's SPI1.
 # Added after the project's own sdkconfig.defaults (see build_esp_firmware.sh).
 CONFIG_ESP_SPI_HOST_INTERFACE=y
 CONFIG_ESP_SDIO_HOST_INTERFACE=n
@@ -12,5 +12,7 @@ CONFIG_ESP_SPI_GPIO_DATA_READY=4
 # without this, an ESP that armed its next reply meanwhile counts that late CS edge as a finished
 # (empty) transaction, and the reply is lost (commands time out).
 CONFIG_ESP_SPI_DEASSERT_HS_ON_CS=y
-# no Bluetooth: it isn't wired up, and it saves memory on both sides
-CONFIG_BT_ENABLED=n
+# Use the upstream target defaults for controller-only Bluetooth and virtual HCI.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_CONTROLLER_ONLY=y
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y

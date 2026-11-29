@@ -8,7 +8,7 @@ How a countdown app is put together: [docs/countdown.md](../../docs/countdown.md
 
 * **The picture** follows the clock: day, a golden dusk, a starry night, graded on a desktop.
 * **At night** windows switch on and off one at a time, easing like lamps. Fireworks go up: a few at
-  random through the night, a two-minute show at a set time each night, both, or none (Settings).
+  random through the night, a show under one minute at a set time each night, both, or none (Settings).
 * **The cruise's sea** ripples, calm right under the hull; foam runs along the waterline and a wake
   streams away behind the stern; smoke drifts from the funnels; gulls, dolphins and a raft on the
   AquaDuck now and then. (A scene says which of these it has: the castle has none of them.)
@@ -74,7 +74,7 @@ plus the app's own `defaults.conf`. `KEY=VALUE` lines:
 | `TRIP_DATE` | `2027-02-16` | the day it counts down to (`SAIL_DATE` in older settings works too) |
 | `THEME` | empty | the app's scene: a folder in its `scenes/` (empty: its default) |
 | `LIGHTS_PER_MIN` | `90` | windows switching per minute |
-| `FIREWORKS_MODE` | `random` | `random` (a few rockets now and then through the night), `show` (a two-minute show every night at `FIREWORKS_SHOW_TIME`), `both`, or `off` |
+| `FIREWORKS_MODE` | `random` | `random` (a few rockets now and then through the night), `show` (a show under one minute every night at `FIREWORKS_SHOW_TIME`), `both`, or `off` |
 | `FIREWORKS_EVERY_MIN` | `15` | how often (on average) the random ones go up at night |
 | `FIREWORKS_SHOW_TIME` | `21:00` | the nightly show (24-hour) |
 | `COUNTDOWN_SECS` | `60` | how long the countdown shows between the app's own screens |

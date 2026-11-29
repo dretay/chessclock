@@ -117,6 +117,8 @@ typedef struct { uint8_t kind; int32_t x, y, vx, vy, px, py; int32_t age, life; 
 static part_t parts[MAXP]; static int np;
 static int foam_acc, wake_acc, smoke_acc, toggle_acc, bow_acc, spray_acc;
 static int rockets_pending, next_rocket_ms, rocket_gap_min = 300, rocket_gap_max = 550;
+static uint32_t rocket_palette[5];
+static int rocket_palette_size, rocket_palette_next, colored_rockets;
 
 /* daytime touches (from the mockup): cloud shadows drifting over the sea, gulls, dolphins leaping
    ahead of the bow, a raft on the AquaDuck tube, the pennant on the mast */
@@ -574,7 +576,9 @@ static void step_particles(int dt) {
           } }
         if (p) { p->x = bx << 8; p->y = horizon << 8; p->ty = (int16_t)by;
                  p->vy = -(260 * fw_q8 + 80 * 256); static const uint32_t C[] = {0xffd278, 0xff7896, 0x8cc8ff, 0xc8ffaa, 0xfffff0, 0xdc96ff};
-                 p->col = C[rnd() % 6]; p->life = 10000; }
+                 p->col = colored_rockets ? rocket_palette[rocket_palette_next++ % rocket_palette_size] : C[rnd() % 6];
+                 p->life = 10000; }
+        if (colored_rockets) colored_rockets--;
     }
     /* daytime: cloud shadows drift with the wind */
     for (int k = 0; k < 3; k++) { shadows[k].x += shadows[k].v * dt / 1000; if ((shadows[k].x - shadows[k].rx) >> 8 > W) new_shadow(&shadows[k], -(shadows[k].rx >> 8) * 6 / 5); }
@@ -1600,6 +1604,22 @@ void vfx_fade(int level) {
 }
 /* fireworks: n rockets, launched gap_min..gap_max ms apart (the nightly show's finale is quick) */
 void vfx_fireworks_gap(int n, int gap_min, int gap_max) { rocket_gap_min = gap_min; rocket_gap_max = gap_max; rockets_pending += n; if (next_rocket_ms > gap_max) next_rocket_ms = 0; }
+
+int vfx_fireworks_active(void) {
+    if (rockets_pending > 0) return 1;
+    for (int i = 0; i < np; i++)
+        if (parts[i].kind == P_ROCKET || parts[i].kind == P_SPARK) return 1;
+    return 0;
+}
+
+/* A featured volley cycles through its palette. Copy the caller's colors for later frames. */
+void vfx_fireworks_palette(int n, int gap_min, int gap_max, const uint32_t *colors, int count) {
+    rocket_palette_size = clampi(count, 1, 5);
+    memcpy(rocket_palette, colors, rocket_palette_size * sizeof(*colors));
+    rocket_palette_next = 0;
+    colored_rockets = n;
+    vfx_fireworks_gap(n, gap_min, gap_max);
+}
 
 /* average ms per stage since the last call: "base sea particles cards copy total (n particles)" */
 const char *vfx_stats(void) {

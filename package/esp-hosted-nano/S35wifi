@@ -15,7 +15,7 @@ CONF=/etc/wpa_supplicant.conf
 grep -q " /apps " /proc/mounts && CONF=/apps/data/wifi/wpa_supplicant.conf
 
 start_wifi() {
-	modprobe esp32_spi || { echo "wifi: no esp32_spi driver"; return 1; }
+	modprobe esp32_spi radio_service=bt || { echo "wifi: could not load esp32_spi"; return 1; }
 	n=0
 	while [ ! -d /sys/class/net/wlan0 ]; do      # the ESP boots and introduces itself
 		n=$((n + 1)); [ $n -gt 30 ] && { echo "wifi: no wlan0 (is the ESP32 connected and flashed?)"; return 1; }
