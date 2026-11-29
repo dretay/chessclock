@@ -1,0 +1,393 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "d807df6e-7b1f-4f51-9738-04c92cb068f0")
+	(paper "A4")
+	(title_block
+		(title "PhotoPainter • schematic index")
+		(rev "A1")
+		(company "PhotoPainter | F1C200S")
+	)
+	(lib_symbols)
+	(text "RGB666, LED boost and NS2009 on I²C0"
+		(exclude_from_sim no)
+		(at 27.94 107.95 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "195d1cc7-89a2-460e-bcef-16c3802bb952")
+	)
+	(text "Lichee Nano compatible F1C200S  /  5-inch resistive-touch LCD  /  ESP-Hosted Wi-Fi"
+		(exclude_from_sim no)
+		(at 24.13 31.75 0)
+		(effects
+			(font
+				(size 1.35 1.35)
+			)
+			(justify left bottom)
+		)
+		(uuid "1fa6a4b3-c96c-4ed3-829b-16d3b9c71a12")
+	)
+	(text "AC-coupled PAM8403 and two speaker pairs"
+		(exclude_from_sim no)
+		(at 154.94 147.32 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "32e4ae37-faa4-4880-a67e-b8a5f8827998")
+	)
+	(text "C3 SuperMini, bus isolation and PE3 power switch"
+		(exclude_from_sim no)
+		(at 154.94 107.95 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "33c82cbd-9f43-4401-85d8-bb35c38952f4")
+	)
+	(text "PhotoPainter"
+		(exclude_from_sim no)
+		(at 24.13 25.4 0)
+		(effects
+			(font
+				(size 2.6 2.6)
+			)
+			(justify left bottom)
+		)
+		(uuid "78c1435c-7edc-49b7-88a2-83077126152f")
+	)
+	(text "5 V to core, DDR, I/O and codec rails"
+		(exclude_from_sim no)
+		(at 27.94 68.58 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "8d3e6b5e-4a60-40d7-914f-25e7f14207df")
+	)
+	(text "U1 supply pins, bias networks and 24 MHz crystal"
+		(exclude_from_sim no)
+		(at 154.94 68.58 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "b407a38d-5ac6-4a58-a025-30adc97d6c64")
+	)
+	(text "Open a functional sheet to inspect the circuit. U1A–U1G are the seven units of one F1C200S."
+		(exclude_from_sim no)
+		(at 24.13 170.18 0)
+		(effects
+			(font
+				(size 1.55 1.55)
+			)
+			(justify left bottom)
+		)
+		(uuid "d9a1512b-e1a0-47f7-be59-45cefbdeaf88")
+	)
+	(text "microSD boot, optional NOR and serial console"
+		(exclude_from_sim no)
+		(at 27.94 147.32 0)
+		(effects
+			(font
+				(size 1.25 1.25)
+			)
+			(justify left bottom)
+		)
+		(uuid "e674893b-ae61-4f39-be2b-3bec016f3d89")
+	)
+	(sheet
+		(at 151.13 52.07)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "0a626e26-6838-4f6a-a4c7-d97a13df88c0")
+		(property "Sheetname" "Processor and clock"
+			(at 154.94 58.42 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "processor.kicad_sch"
+			(at 154.94 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 151.13 130.81)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "134dfd69-a639-4b78-9f5a-a4c54bf095fb")
+		(property "Sheetname" "Stereo audio"
+			(at 154.94 137.16 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "audio.kicad_sch"
+			(at 154.94 153.67 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 24.13 130.81)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "227ca8b8-27d8-4d7b-b38a-95b9384ef059")
+		(property "Sheetname" "Storage and USB"
+			(at 27.94 137.16 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "storage-io.kicad_sch"
+			(at 27.94 153.67 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 24.13 91.44)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "4c3cd9e6-44ef-4f16-9c38-ee77626c26f4")
+		(property "Sheetname" "Display and touch"
+			(at 27.94 97.79 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "display.kicad_sch"
+			(at 27.94 114.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 151.13 91.44)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "82d525fe-ac00-4cd8-9494-547185e3f256")
+		(property "Sheetname" "Wireless"
+			(at 154.94 97.79 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "wireless.kicad_sch"
+			(at 154.94 114.3 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 24.13 52.07)
+		(size 111.76 24.13)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.32)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d8411d57-4f67-4f95-92ad-bc92bc4b26cd")
+		(property "Sheetname" "Power conversion"
+			(at 27.94 58.42 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(property "Sheetfile" "power.kicad_sch"
+			(at 27.94 74.93 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.15 1.15)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "PhotoPainter"
+				(path "/d807df6e-7b1f-4f51-9738-04c92cb068f0"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)

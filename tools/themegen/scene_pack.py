@@ -14,7 +14,8 @@ WORK (a folder of pictures, any size: they're scaled to 800x480; the same camera
     scene.json     optional: {"horizon": y (screen pixels, 0-480: where fireworks go up from, and below
                    which is never sky), "greeting": "Have a magical day!", "cards": {...}, "card_style":
                    "parchment" (cream paper, ink digits), "black" (split-flap: dark, ivory digits), "wood" (a
-                   trail sign: routed cream digits in a board) or "board" (a station's departure board:
+                   trail sign: routed cream digits in a board), "disney" (midnight blue, the Disney script in
+                   ivory and gold) or "board" (a station's departure board:
                    matte black, condensed white digits),
                    "fireworks_scale": 0.85, "light": [r, g, b],
                    "orb": {"cx": x, "cy": y, "r": radius, "spacing": px (default: about 500 lights)}: a sphere's coloured night
@@ -408,7 +409,42 @@ def card_board(digit):
     return rounded(im, 6 * SS).resize((CW, CH), Image.LANCZOS)
 
 
-CARD_STYLES = {"parchment": card, "black": card_black, "wood": card_wood, "board": card_board}   # (scene.json "card_style")
+DISNEY = os.path.join(REPO, "assets", "fonts", "NewWaltDisney.ttf")            # (the "New Walt Disney Font": the Disney cards')
+
+
+def card_disney(digit):
+    """A night at the castle: a midnight-blue flap, a little lighter at its top, the digit in the Disney script,
+    ivory with a thin gold edge and a faint glow, a few small sparkles in its corners, gold hinge pins at the fold."""
+    w, h = CW * SS, CH * SS; mid = h // 2
+    rnd = random.Random(71 + digit)
+    im = Image.new("RGB", (w, h)); d = ImageDraw.Draw(im)
+    for y in range(h):
+        t = (y % mid) / mid; top = y < mid
+        a, b = ((44, 70, 150), (30, 50, 116)) if top else ((26, 42, 100), (18, 30, 76))
+        d.line([(0, y), (w, y)], fill=tuple(int(p + (q - p) * t) for p, q in zip(a, b)))
+    for _ in range(7):                                                   # (sparkles: small four-point stars, faint)
+        x = rnd.choice((rnd.uniform(0.08, 0.3), rnd.uniform(0.7, 0.92))) * w; y = rnd.uniform(0.06, 0.94) * h
+        if abs(y - mid) < 10 * SS: continue
+        r = rnd.uniform(2.5, 5) * SS; c = (240, 222, 170)
+        d.line([(x - r, y), (x + r, y)], fill=c, width=max(1, SS // 2)); d.line([(x, y - r), (x, y + r)], fill=c, width=max(1, SS // 2))
+        d.ellipse([x - SS * 0.6, y - SS * 0.6, x + SS * 0.6, y + SS * 0.6], fill=(255, 246, 220))
+    m = digit_mask(digit, DISNEY, 0.6, w, h)
+    glow = m.filter(ImageFilter.MaxFilter(2 * SS + 1)).filter(ImageFilter.GaussianBlur(4 * SS)).point(lambda v: v * 45 // 100)
+    im = ImageChops.add(im, Image.merge("RGB", (glow, glow.point(lambda v: v * 85 // 100), glow.point(lambda v: v * 55 // 100))))
+    edge = m.filter(ImageFilter.MaxFilter(2 * (SS // 2) + 3))
+    im = Image.composite(Image.new("RGB", (w, h), (214, 176, 96)), im, edge.filter(ImageFilter.GaussianBlur(SS * 0.4)))   # (the gold edge)
+    im = Image.composite(Image.new("RGB", (w, h), (252, 246, 232)), im, m.filter(ImageFilter.GaussianBlur(SS * 0.3)))     # (ivory)
+    shade = Image.new("L", (w, h), 0); ImageDraw.Draw(shade).rectangle([0, mid, w, h], fill=24)
+    im = Image.composite(Image.new("RGB", (w, h), (0, 0, 8)), im, shade)  # (the lower flap a touch darker)
+    d = ImageDraw.Draw(im)                                               # (the fold, lit below; gold hinge pins)
+    d.rectangle([0, mid - SS // 2 - 1, w, mid + SS // 2], fill=(8, 12, 34))
+    d.line([(0, mid + SS), (w, mid + SS)], fill=(78, 100, 170), width=max(1, SS // 3))
+    d.line([(0, 0), (w, 0)], fill=(96, 120, 196), width=SS)
+    for x0 in (2 * SS, w - 5 * SS): d.rectangle([x0, mid - 4 * SS, x0 + 3 * SS, mid + 4 * SS], fill=(214, 176, 96))
+    return rounded(im, 12 * SS).resize((CW, CH), Image.LANCZOS)
+
+
+CARD_STYLES = {"parchment": card, "black": card_black, "wood": card_wood, "board": card_board, "disney": card_disney}   # (scene.json "card_style")
 
 
 def banner(text):

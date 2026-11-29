@@ -1,4 +1,1 @@
-(sym_lib_table
-  (version 7)
-  (lib (name "protoboard")(type "KiCad")(uri "${KIPRJMOD}/lib/protoboard.kicad_sym")(options "")(descr "Custom parts for the F1C200s protoboard"))
-)
+(sym_lib_table (version 7) (lib (name "Painter")(type "KiCad")(uri "${KIPRJMOD}/Painter.kicad_sym")(options "")(descr "PhotoPainter board symbols")))
