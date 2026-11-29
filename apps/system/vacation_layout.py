@@ -46,7 +46,20 @@ PAGE2_PANEL_A = (20, 74, 780, 214)                              # schedule and r
 PAGE2_CHIP_ROWS = [("Schedule", 88, SCHEDULES), ("Random", 150, RATES)]
 CHIP_X0, CHIP_W, CHIP_H, CHIP_GAP = 190, 136, 48, 10
 PAGE2_ROW_B = ("Show time", 226, [("fh", 80), ("fm", 80), ("fa", 84)])
-PAGE2_BUTTONS = {"back": (36, 404, 236, 458), "demo": (300, 412, 500, 450), "save": (564, 404, 764, 458)}
+PAGE2_BUTTONS = {"back": (36, 404, 206, 458), "demo": (222, 412, 392, 450),
+                 "band": (408, 412, 578, 450), "save": (594, 404, 764, 458)}
+
+# ---- page 7: MagicBand+ effects for the two show cues
+BAND_PANELS = [(20, 74, 780, 222), (20, 234, 780, 382)]
+BAND_LABELS = ("Opening", "Finale")
+BAND_BUTTONS = {"back": (36, 404, 236, 458), "save": (564, 404, 764, 458)}
+
+
+def band_box(slot, index):
+    row, col = divmod(index, 4)
+    x = 36 + 184 * col
+    y = BAND_PANELS[slot][1] + 42 + 50 * row
+    return x, y, x + 176, y + 44
 
 # ---- page 3: the theme's settings (the app's, from its app.json: the cruise's ship
 # to follow, the castle's rides to show): a label, then its options as chips, a page at a time
@@ -87,14 +100,14 @@ def columns(row_cols, top):
 
 # every fixed piece of text, by font (numbers are drawn digit by digit)
 STRINGS = {
-    "title": ["Settings", "Fireworks", "Touch calibration", "Theme settings", "WiFi", "Apps", "Display", "Get apps", "Device"],
+    "title": ["Settings", "Fireworks", "Touch calibration", "Theme settings", "WiFi", "Apps", "Display", "Get apps", "Device", "MagicBand+"],
     "label": ["Sail date", "Today", "Schedule", "Random", "Show time", " days to go", " day to go",
               "Today's the day!", "Already sailed", "Saved", "No changes", "Calibrated",
               "Tap the centre of the cross (1 of 4)", "Tap the centre of the cross (2 of 4)",
               "Tap the centre of the cross (3 of 4)", "Tap the centre of the cross (4 of 4)",
-              "That didn't look right: nothing changed", "Opening apps...", "Daytime", "Night", "Opening device settings..."],
+              "That didn't look right: nothing changed", "Opening apps...", "Daytime", "Night", "Opening device settings...", *BAND_LABELS],
     "small": ["date & time", "bursts", "nightly show", "back to the countdown", "Calibrate touch", "Fireworks ›",
-              "Demo show", "Demo show on exit", "fireworks!",
+              "Demo show", "Demo show on exit", "fireworks!", "MagicBand+ ›",
               "Theme ›", "Nothing to set for this theme", "Apps ›", "one moment", "Device ›", "back to the app", "Display ›", "brightness", "every app shares these", "Developer: on", "Developer: off", "Get apps ›", "Install", "Update", "Installed",
               "WiFi ›", "Touch", "Rescan", "Forget network", "Scanning...", "Not connected", "Connecting to ",
               "Connected to ", "No WiFi hardware (is the ESP32 connected?)", "Check wiring", "Try again", "Wiring test", "Listening to the wires...", "Tap a network to join it",

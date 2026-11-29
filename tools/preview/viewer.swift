@@ -369,7 +369,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
     var hourSent: TimeInterval = 0
     var eraseBox: NSPopUpButton!, eraseNote: NSTextField!, patternMenu: NSPopUpButton!
     var targetMenu: NSPopUpButton!, stayBox: NSButton!, undoButton: NSButton!
-    var remoteMode: Bool { targetMenu?.indexOfSelectedItem == 1 }
+    var controlTarget = "local"
+    var remoteMode: Bool { controlTarget != "local" }
     var addTarget = "lights"                         // (a click in "add" mode: an orb light, or a smoke source)
     let appMenu = NSMenu(title: "App"), timeMenu = NSMenu(title: "Time")
     var liveDataItem: NSMenuItem!, onTopItem: NSMenuItem!
@@ -422,7 +423,8 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         makeControlPanel()
         makeBuilderPanel()
         makeMenus()
-        Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.frame() }
+        let frameTimer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.frame() }
+        RunLoop.main.add(frameTimer, forMode: .common)
         Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in self?.poll() }
         poll()
         NSApp.activate(ignoringOtherApps: true)
@@ -676,7 +678,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
         let targetLabel = NSTextField(labelWithString: "Controls")
         targetLabel.frame = NSRect(x: 14, y: 292, width: 70, height: 18)
         targetMenu = NSPopUpButton(frame: NSRect(x: 84, y: 286, width: 206, height: 28), pullsDown: false)
-        targetMenu.addItems(withTitles: ["Local: this Mac's preview", "Remote: the device (USB)"])
+        targetMenu.addItems(withTitles: ["Local: this Mac's preview", "Remote Hardware (USB)", "Remote Software (USB)"])
         targetMenu.target = self; targetMenu.action = #selector(targetPicked(_:))
         v.addSubview(targetLabel); v.addSubview(targetMenu)
         hourLabel = NSTextField(labelWithString: "Time of day")
@@ -752,7 +754,15 @@ final class Controller: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScr
     // Local or Remote: the device starts as it is on its own (its clock, its screens in turn, every pattern);
     // back to Local, the device is put back so, and the panel shows the preview's settings again
     @objc func targetPicked(_ sender: NSPopUpButton) {
-        control(["target": remoteMode ? "remote" : "local"])
+        let wasRemote = remoteMode
+        controlTarget = ["local", "hardware", "software"][sender.indexOfSelectedItem]
+        control(["target": controlTarget])
+        if remoteMode && wasRemote { return }
+        if remoteMode {
+            eraseBox.selectItem(at: 0)
+            view.erasing = false
+            view.adding = false
+        }
         if remoteMode {
             liveBox.state = .on; stayBox.state = .off; patternMenu.selectItem(withTag: -1); showHour()
             eraseNote.stringValue = "Connecting to the device…"

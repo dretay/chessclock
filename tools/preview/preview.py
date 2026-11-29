@@ -111,8 +111,9 @@ def current_trial(app):
 class Preview:
     def __init__(self, app):
         self.app = app
-        self.hour, self.now, self.service_on = "", "", False
+        self.now, self.service_on = "", False
         self.live_state = {}
+        self.live_lock = threading.Lock()
         self.target, self.remote = "local", None          # (the Controls panel: this Mac's preview, or the device over USB: remote.py)
         self.builder_busy, self.builder_error, self.builder_again = "", "", None
         self.install_line = ""
@@ -132,7 +133,8 @@ class Preview:
         # (a reader of our own, so the pipe can be written to between apps; what's queued is dropped)
         self.drain = os.open(PIPE, os.O_RDONLY | os.O_NONBLOCK)
         self.pipe = os.open(PIPE, os.O_WRONLY | os.O_NONBLOCK)
-        self.mirroring = False                            # (Remote: the window shows the device's screen, its presses go there)
+        self.mirroring = False
+        threading.Thread(target=self.forward_touches, daemon=True).start()
 
     def say(self, *a): self.log.append("preview: " + " ".join(str(x) for x in a)); print("preview:", *a, flush=True)
 
@@ -193,7 +195,7 @@ class Preview:
         with self.lock:
             self.stop()
             if app: self.app = app
-            if self.target == "remote" and self.remote: self.remote.switch_app(self.app)     # (Remote: the device follows)
+            if self.target != "local" and self.remote: self.remote.switch_app(self.app)     # (Remote: the device follows)
             if self.mirroring: return                                # (the window shows the device: nothing runs here)
             try:
                 while os.read(self.drain, 65536): pass               # (taps meant for the last app)
@@ -210,22 +212,32 @@ class Preview:
             self.stamp = newest(os.path.join(APPS, self.app), RUNTIME, SYSTEM, os.path.join(TRIALS, self.app))
 
     # ---------------------------------------------------------------- Remote: the device's screen in the window
-    def set_mirror(self, on):
-        """On: the app here stops, the window shows the device's screen (remote.py's frames, written into the
-        screen file it shows) and its presses go to the device. Off: the app here starts again."""
-        if on == self.mirroring: return
-        if on:
-            with self.lock:
+    def set_target(self, target):
+        """Select the local app or a device capture mode."""
+        with self.lock:
+            if target == self.target:
+                return
+            if target == "software" and not self.build_lib():
+                return
+            previous = self.target
+            self.target = target
+            if target == "local":
+                self.remote.reset()
+                self.mirroring = False
+                threading.Thread(target=self.start, daemon=True).start()
+                return
+            if self.remote is None:
+                import remote
+                self.remote = remote.Remote(LIB, FB)
+                self.remote.on_frame = self.mirror_frame
+            if previous == "local":
                 self.mirroring = True
                 self.stop()
-            self.remote.on_frame = self.mirror_frame
-            self.remote.set_mirror(True)
-            threading.Thread(target=self.forward_touches, daemon=True).start()
-            self.say("Remote: showing the device's screen; presses go to it")
-        else:
-            self.mirroring = False
-            if self.remote: self.remote.set_mirror(False)
-            threading.Thread(target=self.start, daemon=True).start()
+            with self.remote.cv:
+                if previous == "local" or target == "software":
+                    self.remote.switch_app(self.app)
+                self.remote.set_mirror(target)
+            self.say("Remote %s preview" % target)
 
     def mirror_frame(self, bgrx):
         if not self.mirroring or len(bgrx) != W * H * 4: return
@@ -236,12 +248,19 @@ class Preview:
     def forward_touches(self):
         """The window's presses (into the touch pipe), to the device, while mirroring."""
         buf = b""
-        while self.mirroring:
-            try: buf += os.read(self.drain, 4096)
-            except (BlockingIOError, OSError): time.sleep(0.03); continue
-            while b"\n" in buf:
-                line, buf = buf.split(b"\n", 1)
-                if self.remote: self.remote.touch(line.decode("ascii", "replace"))
+        while True:
+            with self.lock:
+                if not self.mirroring:
+                    buf = b""
+                else:
+                    try:
+                        buf += os.read(self.drain, 4096)
+                    except BlockingIOError:
+                        pass
+                    while b"\n" in buf:
+                        line, buf = buf.split(b"\n", 1)
+                        self.remote.touch(line.decode("ascii", "replace"))
+            time.sleep(0.01 if self.target == "software" else 0.03)
 
     def pick(self):
         """Settings > Apps: the real picker, then the app picked (or the same one again)."""
@@ -292,12 +311,19 @@ class Preview:
                     self.say("%s exited (status %s): starting it again" % (self.app, self.proc.returncode))
                     time.sleep(1.5); self.start()
 
-    def live(self, **kw):
-        """The live controls the app follows as it runs (countdown runtime: PREVIEW_DIR/live.json)."""
-        self.live_state.update(kw)
-        os.makedirs(STATE, exist_ok=True)
-        with open(os.path.join(STATE, "live.json.tmp"), "w") as f: json.dump(self.live_state, f)
-        os.replace(os.path.join(STATE, "live.json.tmp"), os.path.join(STATE, "live.json"))
+    def live(self, *, increment=(), **kw):
+        """Publish the local countdown's live controls as one atomic update."""
+        if not kw and not increment:
+            return
+        with self.live_lock:
+            state = dict(self.live_state, **kw)
+            for key in increment:
+                state[key] = state.get(key, 0) + 1
+            os.makedirs(STATE, exist_ok=True)
+            with open(os.path.join(STATE, "live.json.tmp"), "w") as f:
+                json.dump(state, f)
+            os.replace(os.path.join(STATE, "live.json.tmp"), os.path.join(STATE, "live.json"))
+            self.live_state = state
 
     # ---------------------------------------------------------------- the Scene Builder (builder.html)
     def themegen(self):
@@ -692,7 +718,7 @@ class Preview:
         if act == "screens":                                            # (the app's screens: app.json, written)
             return self.busy("setting the screens", lambda: self.set_screens(c.get("screens") or []))
         if act == "screen_now":
-            i = int(c.get("index", 0)); self.live(screen=i, screen_go=self.live_state.get("screen_go", 0) + 1, screen_at=time.time()); return {"ok": True}
+            i = int(c.get("index", 0)); self.live(increment=("screen_go",), screen=i, screen_at=time.time()); return {"ok": True}
         if act == "show":
             return self.busy("setting the show", lambda: ps.set_show(app, name, c.get("program") or [], c.get("secs", 12)))
         return {"error": "no action %s" % act}
@@ -818,11 +844,13 @@ def serve(pv, port):
                     self.send_response(304); self.send_header("ETag", tag); self.end_headers(); return
                 return self.send(200, data, "application/octet-stream", [("ETag", tag)])
             if self.path.startswith("/state"):
-                state = {"app": pv.app, "apps": apps(), "hour": pv.hour, "now": pv.now, "service": pv.service_on,
+                live = pv.live_state
+                hour = live.get("hour")
+                state = {"app": pv.app, "apps": apps(), "hour": "" if hour is None else str(hour), "now": pv.now, "service": pv.service_on,
                          "has_service": os.path.exists(os.path.join(APPS, pv.app, "service")),
                          "countdown": manifest(pv.app).get("runtime") == "countdown", "log": list(pv.log)[-200:],
                          "target": pv.target, "remote_note": pv.remote.note if pv.remote else "",
-                         "stay": bool(pv.live_state.get("stay")), "pattern": pv.live_state.get("pattern", -1)}
+                         "stay": bool(live.get("stay")), "pattern": live.get("pattern", -1)}
                 try: state["photo_key"] = pv.photo_key()
                 except Exception: state["photo_key"] = ""
                 return self.send(200, json.dumps(state).encode())
@@ -857,14 +885,13 @@ def serve(pv, port):
             if self.path == "/control":
                 c = json.loads(body or "{}")
                 if "target" in c:                                        # (the Controls panel: this Mac, or the device)
-                    want = "remote" if c["target"] == "remote" else "local"
-                    if want == "remote" and not pv.remote:
-                        sys.path.insert(0, HERE); import remote; pv.remote = remote.Remote()
-                    if want == "local" and pv.target == "remote": pv.remote.reset(); pv.set_mirror(False)
-                    pv.target = want
-                    if want == "remote": pv.remote.set(stay=False); pv.remote.switch_app(pv.app); pv.set_mirror(True)
+                    target = c["target"]
+                    if target == "remote": target = "hardware"
+                    if target not in ("local", "hardware", "software"):
+                        return self.send(400, b'{"error":"Unknown preview mode"}')
+                    pv.set_target(target)
                     return self.send(200, b"{}")
-                if c.get("panel") and pv.target == "remote":            # (the panel's controls, for the device's countdown)
+                if c.get("panel") and pv.target != "local":            # (the panel's controls, for the device's countdown)
                     r = pv.remote
                     if "hour" in c: r.set(hour=float(c["hour"]) if str(c["hour"]) != "" else None)
                     for k in ("fireworks", "show", "birds", "fireflies", "dolphins", "settings"):
@@ -873,16 +900,17 @@ def serve(pv, port):
                     if "stay" in c: r.set(stay=bool(c["stay"]))
                     return self.send(200, b"{}")
                 # live, no restart: the time of day (the slider, the Time menu), fireworks, the nightly show
-                if "hour" in c: pv.hour = str(c["hour"]); pv.live(hour=float(c["hour"]) if str(c["hour"]) != "" else None)
-                if c.get("fireworks"): pv.live(fireworks=pv.live_state.get("fireworks", 0) + 1)
-                if c.get("birds"): pv.live(birds=pv.live_state.get("birds", 0) + 1)
-                if c.get("fireflies"): pv.live(fireflies=pv.live_state.get("fireflies", 0) + 1)
-                if c.get("dolphins"): pv.live(dolphins=pv.live_state.get("dolphins", 0) + 1)
-                if c.get("settings"): pv.live(settings=pv.live_state.get("settings", 0) + 1)     # (Settings, open now: no long press)
-                if "windows_hold" in c: pv.live(windows_hold=bool(c["windows_hold"]))
-                if c.get("show"): pv.live(show=pv.live_state.get("show", 0) + 1)
-                if "pattern" in c: pv.live(pattern=int(c["pattern"]))                # (the lights' show: one pattern held, or -1)
-                if "stay" in c: pv.live(stay=bool(c["stay"]))                         # (stay on the scene: the app's screens wait)
+                values = {}
+                if "hour" in c:
+                    values["hour"] = float(c["hour"]) if c["hour"] != "" else None
+                for key in ("windows_hold", "stay"):
+                    if key in c:
+                        values[key] = bool(c[key])
+                if "pattern" in c:
+                    values["pattern"] = int(c["pattern"])
+                events = tuple(key for key in ("fireworks", "birds", "fireflies", "dolphins", "settings", "show")
+                               if c.get(key))
+                pv.live(increment=events, **values)
                 # a restart: another app, another date, the background job on or off, or Restart ({})
                 if "now" in c: pv.now = str(c["now"])
                 if "service" in c: pv.service_on = bool(c["service"])
@@ -941,7 +969,7 @@ def main():
     except KeyboardInterrupt: pass
     finally:
         pv.stop()
-        if pv.remote and pv.target == "remote": pv.remote.release()     # (the device's scene moving again, at once)
+        if pv.remote and pv.target != "local": pv.remote.release()     # (the device's scene moving again, at once)
 
 
 if __name__ == "__main__":

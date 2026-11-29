@@ -10,37 +10,46 @@ the last, so a new session never sets one off by itself. Leaving Device puts the
 Pushes are merged (a slider dragged sends the last place only); the port is let go after a few idle
 seconds, so deploy.py and the other board tools can have it.
 
-Mirror (the preview window in Remote): the device's screen, pulled over the same console with the system
-package's fbgrab (half size, compressed; one line when nothing changed) about once a second, handed to
-on_frame as an 800x480 BGRX picture; and the window's presses (touch()), appended to the device's
-/tmp/remote-touch, which its apps read beside the touch screen (apps/system/vacation_touch.py). Presses go
-first: a frame waits. While mirroring, the port stays open.
+Hardware preview pulls framebuffer images with fbgrab and hands BGRX frames to on_frame. Software
+preview pulls draw batches from the countdown and replays them on the Mac. Both use the USB console
+and forward touch events to /tmp/remote-touch. Touches take priority over the next capture.
 """
-import json, os, sys, threading, time
+import base64, json, os, re, subprocess, sys, threading, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "board"))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "apps", "system"))
+from vacation_draw_stream import LEASE, PACKET, MAX_PENDING
+
 LIVE = "/tmp/countdown-live.json"
 # switching the device's app: as `app NAME` does, with the new app's splash (its picture, "Starting" and the
 # pulsing dots, as at boot) put up between stopping the old one and starting it, so the screen says what's
 # happening for the few seconds it takes (the countdown takes the dots down when it draws). Exit 3: not
 # installed. (Here rather than only in the board's `app`: that's in the base system, which needs a reflash.)
-SWITCH = ('( [ -x /apps/NAME/run ] || exit 3; [ "$(cat /apps/current 2>/dev/null)" = NAME ] && exit 0; '
-          '/etc/init.d/S99app stop >/dev/null 2>&1; '
+SWITCH = ('( [ -x /apps/NAME/run ] || exit 3; UNCHANGED'
+          '/etc/init.d/S99app stop >/dev/null 2>&1; AFTER_STOP'
           '( cd /apps/NAME && [ -r splash.sh ] && . ./splash.sh ) >/dev/null 2>&1; '
           'echo NAME > /apps/current.tmp && mv /apps/current.tmp /apps/current && sync; '
           '/etc/init.d/S99app start >/dev/null 2>&1 )')
 IDLE_SECS = 4
+POLL_SECS = {"hardware": 0.02, "software": 0.005}
 REMOTE_TOUCH = "/tmp/remote-touch"
 FBGRAB = "/apps/system/fbgrab"
 FBGRAB_JPEG = "/apps/system/fbgrab-jpeg"          # (a JPEG, a fifth the size: when the base system has libjpeg)
 
 
 class Remote:
-    def __init__(self):
+    def __init__(self, library, framebuffer):
         self.state, self.dirty, self.note = {}, False, ""
         self.want_app = None                                                # (an app to switch the device to: `app NAME`)
         self.mirror, self.touches, self.on_frame = False, [], None          # (the window showing the device: Mirror above)
+        self.streaming = False
+        self.stream_buffer = bytearray()
+        self.frame_arrivals = []
+        self.library, self.framebuffer = library, framebuffer
+        self.renderer, self.session, self.sequence = None, None, 0
+        self.software_at = self.renew_at = 0
+        self.restart = False
         self.grabber = FBGRAB_JPEG
         self.full_at = 0.0                     # (when a whole picture was last asked for, not "the same as before")
         self.cv = threading.Condition()
@@ -52,23 +61,39 @@ class Remote:
 
     def switch_app(self, name):
         """The device to that app too (`app NAME`: now, and at every boot), if it's installed there."""
-        if not name.replace("-", "").isalnum(): return
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", name): return
         with self.cv: self.want_app = name; self.dirty = True; self.cv.notify()
 
     def fire(self, key): self.set(**{key: int(time.time() * 1000)})
 
-    def set_mirror(self, on):
-        """The mirror on or off; on, the countdown holds still (live "still": drawn only when something changes),
-        so there's little to send and the frames come quickly."""
+    def set_mirror(self, mode):
+        """Change capture modes and stop any renderer before handing back the framebuffer."""
         with self.cv:
-            self.mirror = bool(on); self.state["still"] = bool(on); self.dirty = True
-            self.full_at = 0.0                  # (the window starts empty: the first picture whole, whatever fbgrab last sent)
+            if self.mirror == mode:
+                return
+            self.restart = mode == "software"
+            self.mirror = mode
+            self.state["still"] = mode == "hardware"
+            self.stop_renderer()
+            self.session, self.sequence = None, 0
+            self.full_at = self.renew_at = 0
+            self.software_at = time.monotonic()
+            self.dirty = True
             self.cv.notify()
+
+    def stop_renderer(self):
+        if self.renderer is not None:
+            self.renderer.kill()
+            self.renderer.wait()
+            try: self.renderer.stdin.close()
+            except BrokenPipeError: pass
+            self.renderer.stderr.close()
+            self.renderer = None
 
     def touch(self, line):
         """A press from the window ("down X Y", "move X Y", "up X Y"), for the device."""
         p = line.split()
-        if len(p) != 3 or p[0] not in ("down", "move", "up"): return
+        if len(p) != 3 or p[0] not in ("down", "move", "up") or not all(v.isascii() and v.isdecimal() for v in p[1:]): return
         with self.cv:
             if p[0] == "move" and self.touches and self.touches[-1].startswith("move"): self.touches[-1] = line   # (the last place)
             else: self.touches.append(" ".join(p))
@@ -76,20 +101,26 @@ class Remote:
 
     def reset(self):
         """The board back to itself: its own clock, its screens in turn, every pattern; no mirror."""
-        self.set_mirror(False)
-        self.set(hour=None, stay=False, pattern=-1)
+        with self.cv:
+            self.want_app = None
+            self.touches.clear()
+            self.set_mirror(False)
+            self.set(hour=None, stay=False, pattern=-1)
 
     def run(self):
         while True:
             with self.cv:
                 if not (self.dirty or self.touches):
-                    self.cv.wait(0.02 if self.mirror else IDLE_SECS)       # (mirroring: the next frame at once; a press wakes it)
+                    self.cv.wait(POLL_SECS.get(self.mirror, IDLE_SECS))       # (mirroring: the next frame at once; a press wakes it)
                     if not (self.dirty or self.touches or self.mirror): self.close(); continue
                 dirty, st, app, self.dirty, self.want_app = self.dirty, dict(self.state), self.want_app, False, None
                 touches, self.touches = self.touches, []
-            if dirty: self.push(st, app)
+                mode, restart, self.restart = self.mirror, self.restart, False
+            if dirty: self.push(st, app, mode, restart)
             if touches: self.send_touches(touches)
-            elif self.mirror and not dirty: self.grab()
+            elif not dirty:
+                if mode == "hardware": self.grab()
+                elif mode == "software": self.grab_software()
 
     def connect(self):
         import boardlib, serial
@@ -103,6 +134,9 @@ class Remote:
     def send_touches(self, lines):
         try:
             if not self.connect(): return
+            if self.streaming:
+                self.port.write(("\n".join(lines) + "\n").encode())
+                return
             args = " ".join("'%s'" % l for l in lines)                       # (only "down 12 34"-like lines: no ' in them)
             self.run_cmd("f=%s; [ -f $f ] && [ $(wc -c <$f) -gt 65536 ] && : >$f; printf '%%s\\n' %s >>$f" % (REMOTE_TOUCH, args))
         except (Exception, SystemExit) as e:
@@ -110,7 +144,6 @@ class Remote:
 
     def grab(self):
         """One look at the device's screen (fbgrab): to on_frame, unless it's the same as the last."""
-        import base64, zlib
         try:
             if not self.connect(): time.sleep(1); return
             # (ahead of the countdown's drawing: it takes most of the CPU, and fbgrab waited half its time for it)
@@ -138,10 +171,93 @@ class Remote:
             else:
                 img = Image.frombytes("RGB", (w, h), zlib.decompress(data), "raw", "BGR;16")
             img = img.resize((800, 480), Image.BILINEAR)
-            if self.on_frame: self.on_frame(img.tobytes("raw", "BGRX"))
-            self.note = "Showing the device's screen: clicks and presses are touches on it"
+            with self.cv:
+                if self.mirror == "hardware" and self.on_frame:
+                    self.on_frame(img.tobytes("raw", "BGRX"))
+                    self.note = "Hardware preview · clicks and presses go to the device"
         except (Exception, SystemExit) as e:
             self.close(); self.note = "The device: %s" % e
+
+    def grab_software(self):
+        """Read a batch of drawing calls and send it to the local renderer."""
+        try:
+            if not self.connect(): time.sleep(1); return
+            now = time.monotonic()
+            if not self.streaming:
+                with open(os.path.join(HERE, "usb_stream.py"), "rb") as f:
+                    script = base64.b64encode(f.read())
+                for offset in range(0, len(script), 320):
+                    redirect = ">" if offset == 0 else ">>"
+                    chunk = script[offset:offset + 320].decode("ascii")
+                    if self.run_cmd("printf %s '%s' %s /tmp/preview-usb.b64" % ("%s", chunk, redirect)) != 0:
+                        raise OSError("USB helper transfer failed")
+                self.stream_buffer.clear()
+                self.port.write(b"base64 -d /tmp/preview-usb.b64 >/tmp/preview-usb.py && python3 -S /tmp/preview-usb.py; echo __DRAW\"\"EXIT\n")
+                self.streaming = True
+            if now >= self.renew_at:
+                self.port.write(b"ping\n")
+                self.renew_at = now + 2
+            self.stream_buffer.extend(self.port.read(self.port.in_waiting or 1))
+            with self.cv:
+                if self.mirror != "software" or self.restart:
+                    return
+                if self.renderer and self.renderer.poll() is not None:
+                    error = self.renderer.stderr.read().decode(errors="replace").strip()
+                    self.stop_renderer()
+                    self.note = error or "The software renderer exited. Select Local, then Remote Software to reconnect."
+                while True:
+                    end = self.stream_buffer.find(b"\nDRAWEND")
+                    if end < 0:
+                        break
+                    chunk = bytes(self.stream_buffer[:end + 1])
+                    del self.stream_buffer[:end + len(b"\nDRAWEND")]
+                    match = re.search(rb"(?:^|\n)DRAW1 ([0-9a-f-]+) ([0-9]+)\r?\n([^\r\n]+)\r?\n$", chunk)
+                    if match:
+                        self.replay_packet(*match.groups())
+                if b"__DRAWEXIT" in self.stream_buffer or len(self.stream_buffer) > MAX_PENDING * 2:
+                    raise ValueError("USB drawing session ended")
+                if self.session is None and now - self.software_at > 12:
+                    self.note = "Waiting for the device's drawing stream"
+        except (Exception, SystemExit) as e:
+            self.close()
+            self.note = "Software preview: %s" % e
+
+    def replay_packet(self, session, sequence, payload):
+        sequence = int(sequence)
+        if session != self.session:
+            self.stop_renderer()
+            self.frame_arrivals.clear()
+            self.session, self.sequence = session, 0
+            if sequence == 0:
+                self.renderer = subprocess.Popen(
+                    [sys.executable, os.path.join(HERE, "replay.py"), self.library, self.framebuffer],
+                    stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                )
+        if payload == b"unsupported":
+            self.stop_renderer()
+            self.note = "The device sent an unsupported drawing command"
+        elif payload == b"overflow" or sequence != self.sequence:
+            self.stop_renderer()
+            self.note = "Drawing stream fell behind. Select Local, then Remote Software to reconnect."
+        elif self.renderer:
+            decoder = zlib.decompressobj()
+            data = decoder.decompress(base64.b64decode(payload, validate=True), MAX_PENDING + 1)
+            if not decoder.eof or decoder.unused_data or len(data) > MAX_PENDING or not data.endswith(b"\n"):
+                raise ValueError("invalid drawing batch")
+            self.renderer.stdin.write(data)
+            self.renderer.stdin.flush()
+            self.sequence += 1
+            now = time.monotonic()
+            self.frame_arrivals.append((now, data.count(b'["vfx_frame",') + data.count(b'["vfx_ui_flush",')))
+            self.frame_arrivals = [sample for sample in self.frame_arrivals if now - sample[0] <= 3]
+            self.note = "Software preview"
+            if len(self.frame_arrivals) >= 2:
+                elapsed = now - self.frame_arrivals[0][0]
+                frames = sum(count for _, count in self.frame_arrivals[1:])
+                gaps = sorted(b[0] - a[0] for a, b in zip(self.frame_arrivals, self.frame_arrivals[1:]))
+                self.note += " · %.1f frames/s received · %.0f ms p95 batch interval" % (
+                    frames / elapsed, gaps[(95 * len(gaps) - 1) // 100] * 1000)
+
 
     def release(self, secs=4):
         """The preview quitting: the device back to itself (the scene moving again) before the port is let go."""
@@ -150,7 +266,19 @@ class Remote:
         while time.time() < end and (self.dirty or self.mirror): time.sleep(0.1)
         time.sleep(0.5)
 
+    def end_stream(self):
+        if self.streaming:
+            self.port.write(b"quit\n")
+            end = time.monotonic() + 4
+            while b"__DRAWEXIT" not in self.stream_buffer:
+                if time.monotonic() >= end:
+                    raise TimeoutError("USB drawing session did not release the console")
+                self.stream_buffer.extend(self.port.read(self.port.in_waiting or 1))
+            self.streaming = False
+            self.stream_buffer.clear()
+
     def close(self):
+        self.streaming = False
         if self.port:
             try: self.port.close()
             except Exception: pass
@@ -163,27 +291,60 @@ class Remote:
 
     def run_out(self, command, secs=5):
         """A shell command on the board: (its exit status or None, what it printed, with the echoed command)."""
+        self.end_stream()
         p = self.port; p.reset_input_buffer()
         p.write(('%s; echo "__RM""DONE $?"\n' % command).encode())      # (split: the echoed command doesn't match)
-        out, end = b"", time.time() + secs
-        while time.time() < end:
-            out += p.read(65536)
-            i = out.find(b"__RMDONE ")
-            if i >= 0 and b"\n" in out[i:]:
-                try: return int(out[i + 9:].split()[0]), out[:i]
-                except ValueError: return None, out[:i]
-        return None, out
+        out, end = bytearray(), time.monotonic() + secs
+        marker = b"__RMDONE "
+        start = 0
+        while time.monotonic() < end:
+            # Block for the first byte, then drain what is ready without waiting to fill a large read.
+            out.extend(p.read(min(p.in_waiting or 1, 65536)))
+            i = out.find(marker, start)
+            if i >= 0:
+                if out.find(b"\n", i) >= 0:
+                    try: return int(out[i + len(marker):].split()[0]), bytes(out[:i])
+                    except (IndexError, ValueError): return None, bytes(out[:i])
+                start = i
+            else:
+                start = max(0, len(out) - len(marker) + 1)
+        return None, bytes(out)
 
-    def push(self, st, app=None):
+    def push(self, st, app, mode, restart):
         try:
-            if not self.connect(): return
-            if app:                                                        # (first the app: it reads the controls as it starts)
+            if not self.connect():
+                if restart:
+                    with self.cv:
+                        if self.mirror == mode:
+                            self.want_app = self.want_app or app
+                            self.restart = self.dirty = True
+                    time.sleep(1)
+                return
+            js = json.dumps(st, separators=(",", ":"))
+            if self.streaming and mode == "software" and not restart and not app:
+                self.port.write(("state " + js + "\n").encode())
+                return
+            command = "printf '%%s' '%s' > %s.tmp && mv %s.tmp %s" % (js, LIVE, LIVE, LIVE)
+            if mode != "software":
+                command += " && rm -f %s %s %s.sending" % (LEASE, PACKET, PACKET)
+            elif restart or app:
+                command += " && touch %s" % LEASE
+            if app:
                 self.note = "Switching the device to %s…" % app
-                status = self.run_cmd(SWITCH.replace("NAME", app), 40)
-                if status == 3: self.note = "%s isn't installed on the device (Scene Builder: Install on the device)" % app; return
-                if status != 0: self.note = "The device didn't switch to %s" % app; return
-            js = json.dumps(st, separators=(",", ":"))                       # (no ' in it: numbers, true/false, null)
-            status = self.run_cmd("printf '%%s' '%s' > %s.tmp && mv %s.tmp %s" % (js, LIVE, LIVE, LIVE))
-            self.note = ("On the device" + (": %s" % app if app else "")) if status == 0 else "The device didn't take it" + ("" if status is None else " (%d)" % status)
+                unchanged = "" if restart else '[ "$(cat /apps/current 2>/dev/null)" = NAME ] && exit 0; '
+                cleanup = "rm -f %s; " % PACKET if mode == "software" else ""
+                switch = SWITCH.replace("UNCHANGED", unchanged).replace("AFTER_STOP", cleanup).replace("NAME", app)
+                command += " && " + switch
+            status = self.run_cmd(command, 40 if app else 5)
+            if status == 3:
+                self.note = "%s isn't installed on the device (Scene Builder: Install on the device)" % app
+            elif status == 0:
+                if mode != "software":
+                    self.note = "On the device"
+                elif app:
+                    self.software_at = time.monotonic()
+                    self.note = "Waiting for drawing commands…"
+            else:
+                self.note = "The device didn't take the preview controls"
         except (Exception, SystemExit) as e:
             self.close(); self.note = "The device: %s" % e

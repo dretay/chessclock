@@ -81,6 +81,10 @@ class Settings:
                   "hh": now.hour % 12 or 12, "mi": now.minute, "ap": int(now.hour >= 12),
                   "fh": sh % 12 or 12, "fm": sm, "fa": int(sh >= 12)}
         self.mode = c.get("FIREWORKS_MODE", "random")
+        if kind == "app":
+            from magicband import SHOW_EFFECTS, show_effects
+            self.band_options = tuple(SHOW_EFFECTS.items())
+            self.band_effects = show_effects(c)
         try: self.rate = int(c.get("FIREWORKS_EVERY_MIN", "15"))
         except ValueError: self.rate = 15
         self.load_theme_setting(app)
@@ -265,7 +269,7 @@ class Settings:
             self.text("small", "Wiring test", (x0 + x1) // 2, y0 + 27, L.DARK if hot else L.GOLD, "m"); return
         if name == "apps": x0, y0, x1, y1 = box = L.PAGE1_APPS
         else: x0, y0, x1, y1 = box = {1: self.b1, 2: L.PAGE2_BUTTONS, 3: L.PAGE3_BUTTONS, 4: L.WIFI_BUTTONS, 5: L.KB_BUTTONS,
-                                      6: L.PAGE6_BUTTONS}[self.page][name]
+                                      6: L.PAGE6_BUTTONS, 7: L.BAND_BUTTONS}[self.page][name]
         self.bg((x0 - 2, y0 - 2, x1 + 2, y1 + 2)); hot = self.pressed == name; cx = (x0 + x1) // 2
         if name in ("save", "kb_join"):
             self.round(box, 14, (238, 206, 138) if hot else L.GOLD, 255)
@@ -289,7 +293,7 @@ class Settings:
             if name in ("rescan", "forget") and not wifi.present():                     # (no ESP32: check it, restart it)
                 self.text("small", "Check wiring" if name == "rescan" else "Try again", cx, y0 + 25, L.IVORY, "m"); return
             label = {"calibrate": "Touch", "display": "Display ›", "touch": "Calibrate touch", "device": "Device ›", "fireworks": "Fireworks ›", "theme": "Theme ›", "wifi": "WiFi ›", "demo": "Demo show", "apps": "Apps ›",
-                     "rescan": "Rescan", "forget": "Forget network"}[name]
+                     "rescan": "Rescan", "forget": "Forget network", "band": "MagicBand+ ›"}[name]
             self.text("small", label, cx, y0 + 25, L.DIM, "m")
 
     def chip_box(self, row, i):
@@ -335,6 +339,24 @@ class Settings:
         self.text("small", "every app shares these", L.W // 2, 300, L.DIM, "m")
         for b in L.PAGE6_BUTTONS: self.draw_button(b)
 
+    def draw_band_effect(self, slot, i):
+        box = L.band_box(slot, i)
+        effect, label = self.band_options[i]
+        selected = self.band_effects[slot] == effect
+        hot = self.pressed == ("effect", slot, i)
+        self.under_panel(box)
+        if selected: self.round(box, 12, L.GOLD, 255)
+        else: self.round(box, 12, (255, 255, 255), 60 if hot else 18, (255, 255, 255), 70)
+        self.txt.draw("small", label, (box[0] + box[2]) // 2, box[1] + 28, L.DARK if selected else L.IVORY, "m")
+
+    def draw_band_page(self):
+        self.text("title", "MagicBand+", 36, 58, L.IVORY)
+        for slot, panel in enumerate(L.BAND_PANELS):
+            self.panel(panel)
+            self.text("label", L.BAND_LABELS[slot], 40, panel[1] + 32, L.IVORY)
+            for i in range(len(self.band_options)): self.draw_band_effect(slot, i)
+        for button in L.BAND_BUTTONS: self.draw_button(button)
+
     def draw_page(self):
         self.bg((0, 0, L.W, L.H))
         if self.page == 1:
@@ -354,6 +376,8 @@ class Settings:
             self.draw_theme_page()
         elif self.page == 6:
             self.draw_display_page()
+        elif self.page == 7:
+            self.draw_band_page()
         else:
             self.text("title", "Fireworks", 36, 58, L.IVORY)
             self.panel(L.PAGE2_PANEL_A)
@@ -392,6 +416,15 @@ class Settings:
                 return ("bchip", row, max(0, min(n - 1, i)))
             return None
         if self.page == 5: return self.hit_keyboard(x, y)
+        if self.page == 7:
+            if y >= 392:
+                return "back" if x < 268 else "save" if x >= 532 else None
+            for slot in range(len(L.BAND_PANELS)):
+                for i in range(len(self.band_options)):
+                    x0, y0, x1, y1 = L.band_box(slot, i)
+                    if x0 - 4 <= x < x1 + 4 and y0 - 3 <= y < y1 + 3:
+                        return ("effect", slot, i)
+            return None
         if self.page == 3:
             if y >= 400:
                 if x < 268: return "back"
@@ -405,7 +438,7 @@ class Settings:
                 i = self.theme_page * self.per_page() + r * cols + c
                 if 0 <= r < rows and i < len(self.theme_opts): return ("opt", i)
             return None
-        if y >= 382: return "back" if x < 268 else "demo" if x < 532 else "save"
+        if y >= 382: return "back" if x < 214 else "demo" if x < 400 else "band" if x < 586 else "save"
         x0a, y0a, x1a, y1a = L.PAGE2_PANEL_A
         if y0a <= y < y1a and x >= L.CHIP_X0 - 20:
             row = 0 if y < 144 else 1; n = len(L.PAGE2_CHIP_ROWS[row][2])
@@ -430,6 +463,7 @@ class Settings:
             self.draw_header()
         elif isinstance(target, tuple) and target[0] == "chip": self.draw_chip(target[1], target[2])
         elif isinstance(target, tuple) and target[0] == "bchip": self.draw_bchip(target[1], target[2])
+        elif isinstance(target, tuple) and target[0] == "effect": self.draw_band_effect(target[1], target[2])
         elif isinstance(target, tuple) and target[0] == "opt": self.draw_opt(target[1])
         elif isinstance(target, tuple) and target[0] == "net": self.draw_net_row(target[1])
         elif isinstance(target, tuple) and target[0] == "key": self.draw_key(target[1])
@@ -472,13 +506,25 @@ class Settings:
                 for j in range(len(L.PAGE6_ROWS[row][2])): self.draw_bchip(row, j)
             else: self.draw_bchip(row, i)
             return None
+        if isinstance(target, tuple) and target[0] == "effect":
+            slot, i = target[1], target[2]
+            if again:
+                effect = self.band_options[i][0]
+                self.band_effects[slot] = effect
+                self.app.preview_magicband(effect)
+                for j in range(len(self.band_options)): self.draw_band_effect(slot, j)
+            else: self.draw_band_effect(slot, i)
+            return None
         if target: self.draw_button(target)
         if not again: return None
+        if self.page == 7 and target in ("back", "save"):
+            self.app.preview_magicband()
         if target in ("save", "cancel"): return target
         if target == "demo": self.demo = not self.demo; self.draw_button("demo"); return None
         if target == "dev": self.dev_on = not self.dev_on; self.draw_button("dev"); return None
         if target in ("apps", "device"): return target
         if target == "fireworks": self.page = 2; self.draw_page()
+        elif target == "band": self.page = 7; self.draw_page()
         elif target == "theme": self.page = 3; self.draw_page()
         elif target in ("prev", "next"):
             self.theme_page = (self.theme_page + (1 if target == "next" else -1)) % self.pages(); self.draw_page()
@@ -491,7 +537,7 @@ class Settings:
         elif target == "forget" and self.wifi_state[0] != "off": self.start_job("forget", lambda w: w.forget())
         elif target == "kb_cancel": self.page = 4; self.draw_page()
         elif target == "kb_join": self.join(self.join_ssid, self.typed)
-        elif target == "back": self.page = 1; self.app.bright_preview = None; self.draw_page()
+        elif target == "back": self.page = 2 if self.page == 7 else 1; self.app.bright_preview = None; self.draw_page()
         elif target == "display": self.page = 6; self.draw_page()
         elif target in ("calibrate", "touch"): self.calibrate(); self.draw_page()
         return None
@@ -529,6 +575,7 @@ class Settings:
             if now - last_touch > IDLE_SECS: result = "cancel"
             app.tick()
         if self.wpa: self.wpa.close()
+        if self.page == 7 and result != "save": self.app.preview_magicband()
         app.bright_preview = None                                         # (back to the day or night level)
         if result == "device":                                            # device settings, in this process (at once)
             self.opening("Opening device settings...")
@@ -858,6 +905,9 @@ class Settings:
         write_conf_value(path, "TRIP_DATE", "%04d-%02d-%02d" % (v["sy"], v["sm"], v["sd"]))
         write_conf_value(path, "FIREWORKS_MODE", self.mode)
         write_conf_value(path, "FIREWORKS_EVERY_MIN", self.rate)
+        from magicband import SHOW_EFFECT_SETTINGS
+        for key, effect in zip(SHOW_EFFECT_SETTINGS, self.band_effects):
+            write_conf_value(path, key, effect)
         if self.theme and self.theme_opts:                         # the theme's setting (e.g. MAP_SHIP, RIDES)
             val = "|".join(sorted(self.theme_pick)) if self.theme.get("type") == "many" else next(iter(self.theme_pick), "")
             write_conf_value(path, self.theme["key"], val)

@@ -34,7 +34,7 @@ For trying it out:
 import ctypes, datetime, json, math, os, random, signal, subprocess, sys, time
 
 import apps
-from magicband import CUES
+from magicband import CUES, show_effects
 import vacation_touch as touch
 
 FPS = 25
@@ -116,6 +116,7 @@ class App:
         self.device_path = None if os.environ.get("VACATION_CONF") else apps.ensure_device(self.module, self.conf_path)
         self.conf = apps.read_settings(self.conf_path, self.device_path)
         self.magicband_process = None
+        self.magicband_preview_process = None
         mhz = self.conf.get("CPU_MHZ", "").strip()                      # (the CPU clock: CPU_MHZ=600, say)
         if mhz.isdigit() and not os.environ.get("VACATION_SIM_CLOCK") and os.path.exists("/usr/sbin/setcpu"): os.system("setcpu %s" % mhz)
         self.theme_dir = os.environ.get("VACATION_THEME_DIR") or self.module.scene_dir(self.conf)
@@ -125,6 +126,14 @@ class App:
         self.fireworks_on = self.scene.get("fireworks", True) is not False   # (a scene can have none: a trail, a city)
         lib = os.environ.get("VACATION_LIB", os.path.join(apps.SYSTEM, "fx", "libvacfx.so"))
         self.fx = ctypes.CDLL(lib)
+        if not os.environ.get("PREVIEW_DIR") and os.path.exists("/apps/current"):
+            try:
+                from vacation_draw_stream import Recorder, leased
+            except ImportError:
+                pass  # countdown can still run with an older system package
+            else:
+                if leased():
+                    self.fx = Recorder(self.fx)
         self.fx.vfx_selftest.restype = ctypes.c_uint
         self.fx.vfx_stats.restype = ctypes.c_char_p
         self.fb_path = os.environ.get("VACATION_FB", "/dev/fb0")
@@ -382,7 +391,8 @@ class App:
         self.fx.vfx_light(q[0], q[1], q[2], int(smooth(0.35, 0.75, night) * 256), int(night * 256), int(dusk * 256))
         return night
 
-    def magicband_fireworks(self, cue, *, scheduled=False):
+    def magicband_fireworks(self, cue, *, show_slot=None):
+        scheduled = show_slot is not None
         if self.sim:
             return
         if not os.path.isdir("/sys/class/bluetooth/hci0"):
@@ -398,9 +408,26 @@ class App:
                 self.magicband_process.terminate()
                 print(f"MagicBand+: stopped previous repeats for {cue} cue", flush=True)
             script = os.path.join(os.path.dirname(__file__), "magicband.py")
-            self.magicband_process = subprocess.Popen([sys.executable, "-S", script, cue])
+            args = [sys.executable, "-S", script, cue]
+            if scheduled:
+                args.append(show_slot)
+            self.magicband_process = subprocess.Popen(args)
             if scheduled:
                 print(f"MagicBand+: queued {cue} cue", flush=True)
+        except OSError as error:
+            print(f"MagicBand+: {error}", file=sys.stderr)
+
+    def preview_magicband(self, cue="off"):
+        if self.sim:
+            return
+        try:
+            previous = self.magicband_preview_process
+            if previous is not None and previous.poll() is None:
+                previous.terminate()
+            self.magicband_preview_process = None
+            if cue != "off" and os.path.isdir("/sys/class/bluetooth/hci0"):
+                script = os.path.join(os.path.dirname(__file__), "magicband.py")
+                self.magicband_preview_process = subprocess.Popen([sys.executable, "-S", script, cue, "preview"])
         except OSError as error:
             print(f"MagicBand+: {error}", file=sys.stderr)
 
@@ -423,7 +450,9 @@ class App:
     def start_show(self, t):
         """Schedule a show that finishes in under a minute."""
         self.show_until = t + SHOW_DURATION
-        self.show_band = [(t, "opening"), (t + 38, "finale")]
+        opening, finale = show_effects(self.conf)
+        self.show_band = [(at, effect, slot) for at, effect, slot in
+                          ((t, opening, "opening"), (t + 38, finale, "finale")) if effect != "off"]
         self.show = []
         for start, end, cue in ((0, 14, "opening"), (14, 30, "blue"), (30, 48, "red")):
             self.show.append((t + start, 4, 300, 550, cue))
@@ -494,8 +523,8 @@ class App:
                 _, n, g0, g1, cue = self.show.pop(0)
                 self.show_volley(n, g0, g1, cue)
             while self.show_band and self.show_band[0][0] <= t:
-                _, cue = self.show_band.pop(0)
-                self.magicband_fireworks(cue, scheduled=True)
+                _, cue, slot = self.show_band.pop(0)
+                self.magicband_fireworks(cue, show_slot=slot)
             while demo and demo[0][0] <= t: self.fx.vfx_demo(demo.pop(0)[1])
             # press and hold for Settings: a bar fills under the cards
             if tp and total_frames % (1 if self.sim else 2) == 0:

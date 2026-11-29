@@ -1,5 +1,7 @@
 """Fireworks palettes and MagicBand+ broadcasts through Linux Bluetooth management."""
 import ctypes
+import fcntl
+import signal
 import socket
 import struct
 import sys
@@ -23,9 +25,12 @@ ADV_INTERVAL_MAX = 0x40  # 40 ms, as in esp32_magicband
 BURSTS = 3
 BURST_SECONDS = 3
 GAP_SECONDS = 0.25
-# One continuous advertising window per show cue. The opening expires
-# before the rainbow starts, and the rainbow expires at the end of the show.
+# One continuous advertising window per show slot. Leave a gap before the
+# second slot and expire its advertisement at the end of the show.
 SHOW_BROADCAST_SECONDS = {"opening": 34, "finale": 20}
+PREVIEW_SECONDS = 2
+# Timing byte decoded by the reference listener as 3 seconds, with no fade.
+PREVIEW_TIMING = 0x02
 
 # Each color pairs a MagicBand+ palette code with its on-screen RGB.
 GOLD = (0x0F, 0xFFD278)
@@ -43,14 +48,48 @@ CUES = {
     "finale": (RAINBOW, 7),
     "rainbow": (RAINBOW, 3),
 }
+# Shoopity ESP32 broadcaster's circle and red/blue crossfade commands.
+ANIMATION_DATA = {
+    "green-comet": bytes.fromhex("8301E90B0B0F0F5C5D48A5D14532B0"),
+    "crossfade": bytes.fromhex("8301E100E911006F0F554258F44882D1460208D06500B0"),
+}
+SHOW_EFFECTS = {
+    "opening": "Gold & white",
+    "blue": "Blue & lavender",
+    "red": "Red & gold",
+    "rainbow": "Rainbow",
+    "finale": "Rainbow finale",
+    "green-comet": "Green Comet Chase",
+    "crossfade": "Red/Blue Crossfade",
+    "off": "Off",
+}
+SHOW_EFFECT_SETTINGS = {
+    "FIREWORKS_BAND_OPENING": "opening",
+    "FIREWORKS_BAND_FINALE": "finale",
+}
 
 
-def advertisement(cue):
-    """Use the five-color command for all cues, repeating colors as needed."""
-    colors, vibration = CUES[cue]
-    timing = 0x00 if len(colors) == 2 else 0x2E
-    palette = bytes(0xA0 | colors[i % len(colors)][0] for i in range(5))
-    manufacturer = b"\x83\x01\xe9\x09\x00" + bytes([timing, 0x0F]) + palette + bytes([0xB0 | vibration])
+def show_effects(conf):
+    effects = []
+    for key, default in SHOW_EFFECT_SETTINGS.items():
+        effect = conf.get(key, default)
+        if effect == "rainbow-cycle":
+            effect = "crossfade"
+        effects.append(effect if effect in SHOW_EFFECTS else default)
+    return effects
+
+
+def advertisement(cue, *, preview=False):
+    """Wrap a MagicBand+ command in a legacy BLE advertisement."""
+    manufacturer = ANIMATION_DATA.get(cue)
+    if manufacturer is None:
+        colors, vibration = CUES[cue]
+        timing = 0x00 if len(colors) == 2 else 0x2E
+        palette = bytes(0xA0 | colors[i % len(colors)][0] for i in range(5))
+        manufacturer = b"\x83\x01\xe9\x09\x00" + bytes([timing, 0x0F]) + palette + bytes([0xB0 | vibration])
+    if preview:
+        timing_index = manufacturer.index(0xE9, 2) + 3
+        manufacturer = manufacturer[:timing_index] + bytes([PREVIEW_TIMING]) + manufacturer[timing_index + 1:]
     return b"\x02\x01\x06" + bytes([len(manufacturer) + 1, 0xFF]) + manufacturer
 
 
@@ -72,10 +111,13 @@ def command(sock, opcode, parameters=b""):
                 return reply[MGMT_HEADER.size + 3:]
 
 
-def broadcast(cue="rainbow"):
-    data = advertisement(cue)
-    duration = SHOW_BROADCAST_SECONDS.get(cue, BURST_SECONDS)
-    bursts = 1 if cue in SHOW_BROADCAST_SECONDS else BURSTS
+def broadcast(cue="rainbow", show_slot=None):
+    preview = show_slot == "preview"
+    data = advertisement(cue, preview=preview)
+    # Let the kernel expire the instance if the preview process dies abruptly.
+    duration = PREVIEW_SECONDS + 1 if preview else SHOW_BROADCAST_SECONDS.get(show_slot or cue)
+    bursts = 1 if duration is not None else BURSTS
+    duration = duration if duration is not None else BURST_SECONDS
     # Use Linux's constants directly so this also works when Python was
     # built without BlueZ headers.
     with socket.socket(AF_BLUETOOTH, socket.SOCK_RAW, BTPROTO_HCI) as sock:
@@ -99,11 +141,18 @@ def broadcast(cue="rainbow"):
             parameters = struct.pack("<BIHHIIb", instance, ADV_TIMEOUT_AND_INTERVAL,
                                      0, duration, ADV_INTERVAL_MIN, ADV_INTERVAL_MAX, 0)
             command(sock, SET_ADVERTISING_PARAMETERS, parameters)
+            registered = False
             try:
                 command(sock, SET_ADVERTISING_DATA, bytes([instance, len(data), 0]) + data)
-            except OSError:
-                command(sock, REMOVE_ADVERTISING, bytes([instance]))
-                raise
+                registered = True
+                if preview:
+                    print(f"MagicBand+: previewing {cue}", flush=True)
+                    time.sleep(PREVIEW_SECONDS)
+            finally:
+                if preview or not registered:
+                    command(sock, REMOVE_ADVERTISING, bytes([instance]))
+            if preview:
+                return
             if burst == 0:
                 print(f"MagicBand+: started {cue} advertising", flush=True)
             if burst + 1 < bursts:
@@ -111,9 +160,20 @@ def broadcast(cue="rainbow"):
         print(f"MagicBand+: registered {bursts} {cue} advertising window(s) of {duration}s")
 
 
+def stop_preview(signum, frame):
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
     try:
-        broadcast(sys.argv[1] if len(sys.argv) > 1 else "rainbow")
+        if len(sys.argv) == 3 and sys.argv[2] == "preview":
+            signal.signal(signal.SIGTERM, stop_preview)
+            # A rapid tap waits for the previous preview's advertisement to be removed.
+            with open("/tmp/magicband-preview.lock", "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                broadcast(*sys.argv[1:])
+        else:
+            broadcast(*sys.argv[1:])
     except (OSError, IndexError, KeyError, struct.error) as error:
         print(f"MagicBand+: {error}", file=sys.stderr)
         sys.exit(1)

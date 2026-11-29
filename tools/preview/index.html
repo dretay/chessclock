@@ -45,6 +45,15 @@
       <label for="app">App</label>
       <select id="app"></select>
     </div>
+    <div>
+      <label for="target">Controls</label>
+      <select id="target">
+        <option value="local">Local</option>
+        <option value="hardware">Remote Hardware (USB)</option>
+        <option value="software">Remote Software (USB)</option>
+      </select>
+      <p class="note" id="remote-note" hidden></p>
+    </div>
     <div id="timebox">
       <label for="hour">Time of day <span id="hourtext" class="note"></span></label>
       <input type="range" id="hour" min="0" max="24" step="0.05" value="12">
@@ -141,27 +150,51 @@ canvas.addEventListener("pointercancel", e => { if (down) { down = false; send("
 
 // the controls
 const $ = id => document.getElementById(id);
-function control(c) { fetch("/control", { method: "POST", body: JSON.stringify(c) }); }
+function control(c) { return fetch("/control", { method: "POST", body: JSON.stringify(c) }); }
+function panel(c) { return control({ ...c, panel: true }); }
+let changingTarget = false;
+function updateTarget(target) {
+  const remote = target !== "local";
+  $("target").value = target;
+  document.querySelector('label[for="livehour"]').textContent = remote ? "The device's own clock" : "This Mac's clock";
+  $("remote-note").hidden = !remote;
+  $("editmode").disabled = $("undo").disabled = remote;
+  if (remote) $("editmode").value = "";
+}
+$("target").onchange = async () => {
+  const target = $("target").value;
+  if (!changingTarget) {
+    changingTarget = true;
+    $("target").disabled = true;
+    try {
+      await control({ target });
+      updateTarget(target);
+    } finally {
+      $("target").disabled = false;
+      changingTarget = false;
+    }
+  }
+};
 $("app").onchange = () => control({ app: $("app").value });
 function clock(h) { const m = Math.round(h * 60) % 1440; return `${(Math.floor(m / 60) % 12) || 12}:${String(m % 60).padStart(2, "0")} ${m >= 720 ? "PM" : "AM"}`; }
 let hourSent = 0;
 function showHour() { $("hourtext").textContent = $("livehour").checked ? "(now)" : clock(+$("hour").value); }
 $("hour").oninput = () => {                       // (as it's dragged: the scene follows, no restart)
   $("livehour").checked = false; showHour();
-  const t = Date.now(); if (t - hourSent > 80) { hourSent = t; control({ hour: $("hour").value }); }
+  const t = Date.now(); if (t - hourSent > 80) { hourSent = t; panel({ hour: $("hour").value }); }
 };
-$("hour").onchange = () => control({ hour: $("hour").value });
-$("livehour").onchange = () => { showHour(); control({ hour: $("livehour").checked ? "" : $("hour").value }); };
-$("fireworks").onclick = () => control({ fireworks: true });
-function toNight() { $("livehour").checked = false; $("hour").value = 22; showHour(); control({ hour: "22" }); }
+$("hour").onchange = () => panel({ hour: $("hour").value });
+$("livehour").onchange = () => { showHour(); panel({ hour: $("livehour").checked ? "" : $("hour").value }); };
+$("fireworks").onclick = () => panel({ fireworks: true });
+function toNight() { $("livehour").checked = false; $("hour").value = 22; showHour(); panel({ hour: "22" }); }
 $("editmode").onchange = () => {                   // (night, so the lights show)
   const m = editing();
   if (m) toNight();
   $("erasenote").textContent = m === "erase" ? "Drag over lights to rub them out." : m === "add" ? "Click where a light should go." : "";
 };
-$("pattern").onchange = () => { if (+$("pattern").value >= 0) toNight(); control({ pattern: $("pattern").value }); };
+$("pattern").onchange = () => { if (+$("pattern").value >= 0) toNight(); panel({ pattern: $("pattern").value }); };
 $("undo").onclick = () => lightsCall({ undo: true });
-$("show").onclick = () => control({ show: true });
+$("show").onclick = () => panel({ show: true });
 $("now").onchange = () => control({ now: $("now").value ? $("now").value : "" });
 $("today").onclick = () => { $("now").value = ""; control({ now: "" }); };
 $("service").onchange = () => control({ service: $("service").checked });
@@ -176,6 +209,8 @@ async function state() {
     if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
     if (document.activeElement !== sel) sel.value = s.app;
     if (first) { $("livehour").checked = s.hour === ""; if (s.hour !== "") $("hour").value = s.hour; showHour(); $("now").value = s.now; first = false; }
+    if (!changingTarget) updateTarget(s.target);
+    $("remote-note").textContent = s.remote_note;
     $("service").checked = s.service;
     $("svcbox").classList.toggle("disabled", !s.has_service);
     $("timebox").classList.toggle("disabled", !s.countdown);

@@ -62,7 +62,7 @@ found and painted). "Stay on
 the scene" (Controls, and the Scene Builder, which turns it on): the app's other screens wait.
 
 **Controls** works on this Mac's preview (**Local**) or, picked at its top, on the countdown running on
-the device (**Remote: the device (USB)**): the time of day (or the device's own clock), stay on the scene,
+the device (**Remote Hardware** or **Remote Software** over USB): the time of day (or the device's own clock), stay on the scene,
 fireworks, the nightly show, birds and the lights' pattern, over the board's USB console (no network:
 `tools/preview/remote.py` writes `/tmp/countdown-live.json` on the board, in RAM, which the countdown
 looks at a few times a second; about a tenth of a second a change). Back to Local, the device is put back
@@ -73,11 +73,17 @@ is Local only. The console is let go after a few idle seconds, so deploys still 
 
 In Remote, the **window shows the device's screen** and your clicks and presses are touches on it: hold
 two seconds for its Settings, and from there the app picker, Get apps, Device settings, all from the Mac.
-The app here stops while it does (it starts again back in Local). The picture comes over the same USB
-console, from the system package's `fbgrab` (half size, compressed: about a frame a second while the scene
-moves, a line when nothing has), and the presses go into the device's `/tmp/remote-touch`, which its apps
-read beside the touch screen. Still no network: the console stays busy while the window shows the device,
-so a deploy waits for Local.
+The app here stops while it does (it starts again back in Local). Touch events go over the same USB console into the
+device's `/tmp/remote-touch`, which its apps read beside the touch screen. The console stays busy
+during either remote mode, so a deploy waits for Local.
+
+- **Remote Hardware** captures the device framebuffer with the system package's `fbgrab`. It sends a
+  half-size JPEG when available and uses compressed framebuffer data on older systems.
+- **Remote Software** sends the countdown runtime's drawing calls over USB. The Mac replays them with
+  its local drawing library and the checkout's matching app assets. The board still draws its own
+  display and skips framebuffer capture and JPEG encoding. Entering this mode restarts the selected
+  app on the board to capture its display setup. Update the board's `system` and `countdown` packages
+  before using it. Use Hardware to see boot splashes or other output drawn directly to the framebuffer.
 
 **Controls** also has **Birds** (a few cross the sky now, whether or not the scene has them on; the
 builder's Birds card has the same as "Some now"). A screen's **Show now** in the builder saves the list
