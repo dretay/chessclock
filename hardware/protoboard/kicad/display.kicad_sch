@@ -6593,7 +6593,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Bourns_SRN6045TA"
+		(property "Footprint" "Painter:L_MetalLions_MPN4020S"
 			(at 273.05 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -6604,7 +6604,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20250928/CE99CE12FB3A78CB95DDABAACF11FDE2.pdf"
 			(at 273.05 50.8 0)
 			(hide yes)
 			(show_name no)
@@ -6615,7 +6615,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "MetalLions MPN4020S220MT (LCSC C52024163)"
 			(at 273.05 50.8 0)
 			(show_name no)
 			(do_not_autoplace no)

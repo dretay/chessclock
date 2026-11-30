@@ -618,7 +618,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Painter:TMI7003"
+		(symbol "Painter:TMI7003C"
 			(pin_names
 				(offset 1)
 			)
@@ -637,7 +637,7 @@
 					)
 				)
 			)
-			(property "Value" "TMI7003"
+			(property "Value" "TMI7003C"
 				(at 16.51 3.302 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -658,7 +658,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20240902/611D68CD2417B355A6189B6B5F6FD69B.pdf"
+			(property "Datasheet" "https://datasheet.lcsc.com/lcsc/2010161907_TMI-TMI7003C_C840566.pdf"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -680,7 +680,7 @@
 					)
 				)
 			)
-			(symbol "TMI7003_1_1"
+			(symbol "TMI7003C_1_1"
 				(rectangle
 					(start 0 0)
 					(end 33.02 -119.38)
@@ -692,10 +692,10 @@
 						(type background)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -58.42 0)
 					(length 5.08)
-					(name "GND3"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -746,10 +746,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -48.26 0)
 					(length 5.08)
-					(name "GND2A"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -764,10 +764,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -53.34 0)
 					(length 5.08)
-					(name "GND2B"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -890,10 +890,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -38.1 0)
 					(length 5.08)
-					(name "GND1A"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -908,10 +908,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -43.18 0)
 					(length 5.08)
-					(name "GND1B"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -944,10 +944,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -63.5 0)
 					(length 5.08)
-					(name "AGNDA"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -980,10 +980,10 @@
 						)
 					)
 				)
-				(pin power_in line
+				(pin passive line
 					(at -5.08 -68.58 0)
 					(length 5.08)
-					(name "AGNDB"
+					(name "NC"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -1304,7 +1304,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "TMI7003  •  common 5 V input and enable  •  0.6 V feedback reference"
+	(text "TMI7003C  •  common 5 V input and enable  •  0.6 V feedback reference"
 		(exclude_from_sim no)
 		(at 24.13 29.21 0)
 		(effects
@@ -1381,7 +1381,7 @@
 		)
 		(uuid "c408cf45-0bcf-40eb-a976-bd9b500f1759")
 	)
-	(text "TMI7003 pin 16 is NC per rev. 1.2. The Nano drawing connects pin 16 to 5 V."
+	(text "TMI7003C ground return is through exposed pad 21."
 		(exclude_from_sim no)
 		(at 25.4 251.46 0)
 		(effects
@@ -1434,12 +1434,6 @@
 		(uuid "0791b350-a0db-42b7-b955-b5d10efe9608")
 	)
 	(junction
-		(at 96.52 124.46)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "285887cf-2ebb-477d-b72e-0abbfae5209f")
-	)
-	(junction
 		(at 256.54 213.36)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1456,12 +1450,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "385f0a99-3550-4ca3-ab0b-3d880ae8c93a")
-	)
-	(junction
-		(at 96.52 99.06)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "3e351e2a-43c5-4078-b6d8-f443be51f98d")
 	)
 	(junction
 		(at 281.94 133.35)
@@ -1494,18 +1482,6 @@
 		(uuid "5cbb03fa-5cd5-4b8e-9d4b-3323498762a7")
 	)
 	(junction
-		(at 96.52 114.3)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "5dc315f1-eefd-4d66-8988-a5b96fddfa59")
-	)
-	(junction
-		(at 96.52 119.38)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "63630140-208e-405a-8564-6ad54346d947")
-	)
-	(junction
 		(at 281.94 142.24)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -1516,12 +1492,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "6dd89137-4935-412f-9059-202fc3ed7526")
-	)
-	(junction
-		(at 96.52 109.22)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "6e33df93-cb83-45fc-b115-6ef04f6740c4")
 	)
 	(junction
 		(at 50.8 208.28)
@@ -1564,12 +1534,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "8c6d1c41-e531-40ac-b0cd-b9490ec9657f")
-	)
-	(junction
-		(at 96.52 93.98)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "96d0dbac-8917-42c1-80a3-8c8e36aefcd1")
 	)
 	(junction
 		(at 293.37 58.42)
@@ -1618,12 +1582,6 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "e5207a13-2247-41a6-abfd-4d0bdb16e37a")
-	)
-	(junction
-		(at 96.52 104.14)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "f154dfef-8052-4f73-88eb-b390b047d0cf")
 	)
 	(junction
 		(at 69.85 208.28)
@@ -1691,25 +1649,9 @@
 		)
 		(uuid "13a52719-cc30-4347-8588-773587827eee")
 	)
-	(wire
-		(pts
-			(xy 96.52 93.98) (xy 106.68 93.98)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "146ac522-18db-4874-a6d0-14768c98a3bf")
-	)
-	(wire
-		(pts
-			(xy 96.52 114.3) (xy 96.52 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "16f827b4-a995-45c6-a8e7-6b45e3ca5d81")
+	(no_connect
+		(at 106.68 93.98)
+		(uuid "2c6a0b81-ddd8-45c8-b7e1-3a2e844ac806")
 	)
 	(wire
 		(pts
@@ -1871,15 +1813,9 @@
 		)
 		(uuid "3ba78470-3e35-467b-a08c-e03e06c15194")
 	)
-	(wire
-		(pts
-			(xy 96.52 109.22) (xy 106.68 109.22)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3c159cb9-688c-4dc5-9ea2-e96c24f723cc")
+	(no_connect
+		(at 106.68 109.22)
+		(uuid "7616df10-2f24-4cb2-9ccd-96440f395251")
 	)
 	(wire
 		(pts
@@ -2043,16 +1979,6 @@
 	)
 	(wire
 		(pts
-			(xy 96.52 104.14) (xy 96.52 109.22)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "616ece04-b1e2-4e85-859a-60211aa2b48c")
-	)
-	(wire
-		(pts
 			(xy 242.57 213.36) (xy 256.54 213.36)
 		)
 		(stroke
@@ -2081,15 +2007,9 @@
 		)
 		(uuid "6510b327-151a-4c16-be9a-2ac8081a82dc")
 	)
-	(wire
-		(pts
-			(xy 96.52 114.3) (xy 106.68 114.3)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "676b8d5d-c279-4089-8249-6a9e61236514")
+	(no_connect
+		(at 106.68 114.3)
+		(uuid "a3d75fb2-fb42-42f6-9c78-d8df148d8410")
 	)
 	(wire
 		(pts
@@ -2123,16 +2043,6 @@
 	)
 	(wire
 		(pts
-			(xy 96.52 88.9) (xy 96.52 93.98)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6b2d0bac-9f0f-4a71-ab8e-78ccb0cee758")
-	)
-	(wire
-		(pts
 			(xy 281.94 161.29) (xy 281.94 175.26)
 		)
 		(stroke
@@ -2141,15 +2051,9 @@
 		)
 		(uuid "6bdb6f2d-3d16-411e-822f-75770d4c3ba8")
 	)
-	(wire
-		(pts
-			(xy 96.52 119.38) (xy 106.68 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6ed61646-32ea-44dc-9c5e-ce7492da06f5")
+	(no_connect
+		(at 106.68 119.38)
+		(uuid "c93cafa6-16a0-47e4-ba00-7cbf7a785f2b")
 	)
 	(wire
 		(pts
@@ -2181,15 +2085,9 @@
 		)
 		(uuid "7b96e7c0-0a76-4679-9238-665ebca1c767")
 	)
-	(wire
-		(pts
-			(xy 96.52 99.06) (xy 106.68 99.06)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7c7e49b2-1071-4215-a572-3e43c819ee4b")
+	(no_connect
+		(at 106.68 99.06)
+		(uuid "40e22d59-9af5-4224-9445-0c21c821f2c6")
 	)
 	(wire
 		(pts
@@ -2291,15 +2189,9 @@
 		)
 		(uuid "93ef2596-9ac6-4cef-9260-67910b96998c")
 	)
-	(wire
-		(pts
-			(xy 96.52 104.14) (xy 106.68 104.14)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "981f84aa-f0e4-4425-b212-393d691c6b11")
+	(no_connect
+		(at 106.68 104.14)
+		(uuid "0d73fe93-45c5-471f-a606-a36c1b239d93")
 	)
 	(wire
 		(pts
@@ -2380,16 +2272,6 @@
 			(type default)
 		)
 		(uuid "a308462a-ec26-4f4f-b5a2-d34476ddd93a")
-	)
-	(wire
-		(pts
-			(xy 96.52 93.98) (xy 96.52 99.06)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a3176ca2-12c4-4269-b724-44dd7a5e84c1")
 	)
 	(wire
 		(pts
@@ -2553,16 +2435,6 @@
 	)
 	(wire
 		(pts
-			(xy 96.52 119.38) (xy 96.52 124.46)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d571647a-103e-4ebb-826a-68c7c3207c0b")
-	)
-	(wire
-		(pts
 			(xy 190.5 227.33) (xy 190.5 236.22)
 		)
 		(stroke
@@ -2571,25 +2443,9 @@
 		)
 		(uuid "d6c45d61-daff-4f03-9e44-78259d3775a8")
 	)
-	(wire
-		(pts
-			(xy 96.52 109.22) (xy 96.52 114.3)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "da73977f-d715-4dc3-a8d7-a9e0086f07a0")
-	)
-	(wire
-		(pts
-			(xy 96.52 88.9) (xy 106.68 88.9)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e46a81a3-0a47-406b-b777-388c2e78483b")
+	(no_connect
+		(at 106.68 88.9)
+		(uuid "b009f8d1-d25e-42f6-8861-a4b73f3e3fcf")
 	)
 	(wire
 		(pts
@@ -2680,16 +2536,6 @@
 			(type default)
 		)
 		(uuid "f0d8e9d2-f0a6-4e71-bbe6-fe90af517f30")
-	)
-	(wire
-		(pts
-			(xy 96.52 99.06) (xy 96.52 104.14)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f771d72b-c20d-48f5-ab0a-3e68fa2f928d")
 	)
 	(wire
 		(pts
@@ -2906,7 +2752,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Bourns_SRN6045TA"
+		(property "Footprint" "Painter:L_MetalLions_MPN4020S"
 			(at 179.07 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -2917,7 +2763,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20250928/CE99CE12FB3A78CB95DDABAACF11FDE2.pdf"
 			(at 179.07 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -2928,7 +2774,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "MetalLions MPN4020S2R2MT (LCSC C52024157)"
 			(at 179.07 142.24 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4142,7 +3988,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Bourns_SRN6045TA"
+		(property "Footprint" "Painter:L_MetalLions_MPN4020S"
 			(at 179.07 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -4153,7 +3999,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20250928/CE99CE12FB3A78CB95DDABAACF11FDE2.pdf"
 			(at 179.07 58.42 0)
 			(hide yes)
 			(show_name no)
@@ -4164,7 +4010,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "MetalLions MPN4020S2R2MT (LCSC C52024157)"
 			(at 179.07 58.42 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4608,7 +4454,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Bourns_SRN6045TA"
+		(property "Footprint" "Painter:L_MetalLions_MPN4020S"
 			(at 179.07 100.33 0)
 			(hide yes)
 			(show_name no)
@@ -4619,7 +4465,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20250928/CE99CE12FB3A78CB95DDABAACF11FDE2.pdf"
 			(at 179.07 100.33 0)
 			(hide yes)
 			(show_name no)
@@ -4630,7 +4476,7 @@
 				)
 			)
 		)
-		(property "Description" ""
+		(property "Description" "MetalLions MPN4020S2R2MT (LCSC C52024157)"
 			(at 179.07 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4889,7 +4735,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Painter:TMI7003")
+		(lib_id "Painter:TMI7003C")
 		(at 111.76 50.8 0)
 		(unit 1)
 		(body_style 1)
@@ -4909,7 +4755,7 @@
 				)
 			)
 		)
-		(property "Value" "TMI7003"
+		(property "Value" "TMI7003C"
 			(at 128.27 47.498 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4930,7 +4776,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://atta.szlcsc.com/upload/public/pdf/source/20240902/611D68CD2417B355A6189B6B5F6FD69B.pdf"
+		(property "Datasheet" "https://datasheet.lcsc.com/lcsc/2010161907_TMI-TMI7003C_C840566.pdf"
 			(at 111.76 50.8 0)
 			(hide yes)
 			(show_name no)
