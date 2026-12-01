@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 
 import published
 
@@ -58,10 +59,18 @@ def clock_versions():
     )
     cmd = "python3 -S -c " + shlex.quote(query)
     with boardlib.open_port() as serial:
-        boardlib.login(serial)
-        status, body = deploy.on_board(serial, cmd, 15)
+        for _ in range(2):
+            boardlib.login(serial)
+            # Let the USB console finish handing off the prompt before sending the query.
+            time.sleep(0.3)
+            status, body = deploy.on_board(serial, cmd, 30)
+            if status is not None:
+                break
+    if status is None:
+        raise ValueError(f"clock version query timed out on {port} after two attempts")
     if status != 0:
-        raise ValueError("clock did not return its installed versions")
+        detail = body.splitlines()[-1] if body else "no error output"
+        raise ValueError(f"clock version query failed on {port} (exit {status}): {detail}")
     return json.loads(body)
 
 
