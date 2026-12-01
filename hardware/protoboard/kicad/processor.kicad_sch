@@ -10,6 +10,101 @@
 		(company "PhotoPainter | F1C200S")
 	)
 	(lib_symbols
+		(symbol "Painter:Wire_pad"
+			(pin_names
+				(offset 1)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TP"
+				(at 6.35 6.35 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Value" "Wire_pad"
+				(at 6.35 3.302 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Footprint" "Painter:TestPoint_Pad_D1.5mm_WideSilk"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Description" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Wire_pad_1_1"
+				(rectangle
+					(start 0 0)
+					(end 12.7 -8.89)
+					(stroke
+						(width 0.32)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 5.08)
+					(name "PAD"
+						(effects
+							(font
+								(size 1.2 1.2)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Device:C_Small"
 			(pin_numbers
 				(hide yes)
@@ -619,7 +714,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+			(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -8216,7 +8311,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+		(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 			(at 127 59.69 0)
 			(hide yes)
 			(show_name no)
@@ -8524,4 +8619,44 @@
 			)
 		)
 	)
+ (symbol (lib_id "Painter:Wire_pad") (at 383.54 157.48 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "a387ea59-ba3e-4744-b276-210e5c65bc57")
+ (property "Reference" "TP2" (at 383.54 152.40 0) (effects (font (size 1 1))))
+ (property "Value" "GND" (at 383.54 154.94 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 383.54 157.48 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "61c4ba47-e363-45e0-a175-c9f70690ffb7"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/0a626e26-6838-4f6a-a4c7-d97a13df88c0" (reference "TP2") (unit 1)))))
+ (global_label "GND" (shape passive) (at 378.46 162.56 180) (effects (font (size 1 1)) (justify left)) (uuid "601854a2-afc7-4ac9-9c11-ebb2c8eb9596"))
+ (symbol (lib_id "Painter:Wire_pad") (at 383.54 172.72 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "63425932-ff66-47e0-9d80-c6ed7b8a2edb")
+ (property "Reference" "TP3" (at 383.54 167.64 0) (effects (font (size 1 1))))
+ (property "Value" "VCORE_1V1" (at 383.54 170.18 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 383.54 172.72 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "c5f55dd2-8c03-47d2-b2b8-200990c06ec5"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/0a626e26-6838-4f6a-a4c7-d97a13df88c0" (reference "TP3") (unit 1)))))
+ (global_label "VCORE_1V1" (shape passive) (at 378.46 177.8 180) (effects (font (size 1 1)) (justify left)) (uuid "38028bc5-6be9-43ef-8758-b9ea8b2afdd0"))
+ (symbol (lib_id "Painter:Wire_pad") (at 383.54 187.95999999999998 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "96de33dd-edc7-43b8-b8b2-e8485a3b636c")
+ (property "Reference" "TP4" (at 383.54 182.88 0) (effects (font (size 1 1))))
+ (property "Value" "VDDR_2V5" (at 383.54 185.42 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 383.54 187.95999999999998 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "c652bf78-8819-4849-a135-ed96f1a331b4"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/0a626e26-6838-4f6a-a4c7-d97a13df88c0" (reference "TP4") (unit 1)))))
+ (global_label "VDDR_2V5" (shape passive) (at 378.46 193.04 180) (effects (font (size 1 1)) (justify left)) (uuid "21ff6ef4-04b6-4813-8076-1fefb909dbaf"))
+ (symbol (lib_id "Painter:Wire_pad") (at 383.54 203.2 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "b697fddb-7710-4f09-aec9-a12fee08ef27")
+ (property "Reference" "TP5" (at 383.54 198.12 0) (effects (font (size 1 1))))
+ (property "Value" "VIO_3V3" (at 383.54 200.66 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 383.54 203.2 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "22d2f135-0349-46ca-995c-e0cd039e4f49"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/0a626e26-6838-4f6a-a4c7-d97a13df88c0" (reference "TP5") (unit 1)))))
+ (global_label "VIO_3V3" (shape passive) (at 378.46 208.28 180) (effects (font (size 1 1)) (justify left)) (uuid "dd56de76-4086-4b0f-b61f-61907d8d1302"))
+ (symbol (lib_id "Painter:Wire_pad") (at 383.54 218.44 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "13d9c039-f618-4d66-ba8a-917fd310f63f")
+ (property "Reference" "TP8" (at 383.54 213.36 0) (effects (font (size 1 1))))
+ (property "Value" "RESET_N" (at 383.54 215.90 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 383.54 218.44 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "b0c26a4b-5238-43c8-aca2-55eb9062e69c"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/0a626e26-6838-4f6a-a4c7-d97a13df88c0" (reference "TP8") (unit 1)))))
+ (label "RESET_N" (at 378.46 223.52 0) (effects (font (size 1 1)) (justify right bottom)) (uuid "3392cb45-ae54-47cf-98c9-cef24768bf13"))
 )

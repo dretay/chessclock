@@ -706,7 +706,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+			(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2307,7 +2307,7 @@
 				(pin bidirectional line
 					(at 43.18 -30.48 180)
 					(length 5.08)
-					(name "USB_DM"
+					(name "USB_N"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -2325,7 +2325,7 @@
 				(pin bidirectional line
 					(at 43.18 -22.86 180)
 					(length 5.08)
-					(name "USB_DP"
+					(name "USB_P"
 						(effects
 							(font
 								(size 1.2 1.2)
@@ -2621,7 +2621,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Painter:USB3190_Micro-B"
+		(symbol "Painter:USB_MicroB_105133-0001"
 			(pin_names
 				(offset 1)
 			)
@@ -2640,7 +2640,7 @@
 					)
 				)
 			)
-			(property "Value" "USB3190_Micro-B"
+			(property "Value" "Molex 105133-0001"
 				(at 15.24 3.302 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2661,7 +2661,7 @@
 					)
 				)
 			)
-			(property "Datasheet" "https://gct.co/connector/usb3190"
+			(property "Datasheet" "https://www.molex.com/content/dam/molex/molex-dot-com/products/automated/en-us/salesdrawingpdf/105/105133/1051330001_sd.pdf"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2683,7 +2683,7 @@
 					)
 				)
 			)
-			(symbol "USB3190_Micro-B_1_1"
+			(symbol "USB_MicroB_105133-0001_1_1"
 				(rectangle
 					(start 0 0)
 					(end 30.48 -44.45)
@@ -3487,7 +3487,7 @@
 		)
 		(uuid "6b6558fa-c12c-4875-9cef-ccaad343693c")
 	)
-	(text "USB3190 power contacts are rated at 1.8 A. Verify total load with both speakers, backlight and Wi-Fi active."
+	(text "Molex 105133-0001 is JLCPCB C782257. Verify total load with both speakers, backlight and Wi-Fi active."
 		(exclude_from_sim no)
 		(at 24.13 255.27 0)
 		(effects
@@ -4648,7 +4648,7 @@
 		)
 		(uuid "3cf0d8b9-5801-4403-81df-f9790da03a0c")
 	)
-	(label "USB_DP"
+	(label "USB_P"
 		(at 120.65 203.2 0)
 		(effects
 			(font
@@ -4658,7 +4658,7 @@
 		)
 		(uuid "4cdb8419-b041-4b5a-acb0-f5325b526063")
 	)
-	(label "USB_DP"
+	(label "USB_P"
 		(at 186.69 203.2 0)
 		(effects
 			(font
@@ -4748,7 +4748,7 @@
 		)
 		(uuid "b41ac4ce-465a-4068-918b-a6297c625245")
 	)
-	(label "USB_DM"
+	(label "USB_N"
 		(at 120.65 210.82 0)
 		(effects
 			(font
@@ -4778,7 +4778,7 @@
 		)
 		(uuid "def090ba-63c8-4a0d-8f68-c30258d3b9b3")
 	)
-	(label "USB_DM"
+	(label "USB_N"
 		(at 186.69 210.82 0)
 		(effects
 			(font
@@ -5328,7 +5328,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Painter:USB3190_Micro-B")
+		(lib_id "Painter:USB_MicroB_105133-0001")
 		(at 217.17 186.69 0)
 		(unit 1)
 		(body_style 1)
@@ -5348,7 +5348,7 @@
 				)
 			)
 		)
-		(property "Value" "USB3190_Micro-B"
+		(property "Value" "Molex 105133-0001"
 			(at 232.41 183.388 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5358,7 +5358,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Painter:USB3190_review"
+		(property "Footprint" "Painter:USB_Micro-B_Molex-105133-0001"
 			(at 217.17 186.69 0)
 			(hide yes)
 			(show_name no)
@@ -5369,7 +5369,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://gct.co/connector/usb3190"
+		(property "Datasheet" "https://www.molex.com/content/dam/molex/molex-dot-com/products/automated/en-us/salesdrawingpdf/105/105133/1051330001_sd.pdf"
 			(at 217.17 186.69 0)
 			(hide yes)
 			(show_name no)
@@ -5707,7 +5707,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+		(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 			(at 30.48 63.5 0)
 			(hide yes)
 			(show_name no)
@@ -6353,7 +6353,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+		(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 			(at 69.85 180.34 0)
 			(hide yes)
 			(show_name no)

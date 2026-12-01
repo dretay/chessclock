@@ -549,7 +549,7 @@
     "last_paths": {
       "idf": "",
       "netlist": "",
-      "plot": "",
+      "plot": "../../../../../Desktop/protoboard/",
       "specctra_dsn": "",
       "step": "",
       "vrml": ""

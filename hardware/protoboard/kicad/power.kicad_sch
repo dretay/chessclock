@@ -10,6 +10,101 @@
 		(company "PhotoPainter | F1C200S")
 	)
 	(lib_symbols
+		(symbol "Painter:Wire_pad"
+			(pin_names
+				(offset 1)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TP"
+				(at 6.35 6.35 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Value" "Wire_pad"
+				(at 6.35 3.302 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Footprint" "Painter:TestPoint_Pad_D1.5mm_WideSilk"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.15 1.15)
+					)
+				)
+			)
+			(property "Description" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Wire_pad_1_1"
+				(rectangle
+					(start 0 0)
+					(end 12.7 -8.89)
+					(stroke
+						(width 0.32)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 5.08)
+					(name "PAD"
+						(effects
+							(font
+								(size 1.2 1.2)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1 1)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Device:C_Small"
 			(pin_numbers
 				(hide yes)
@@ -5338,4 +5433,20 @@
 			)
 		)
 	)
+ (symbol (lib_id "Painter:Wire_pad") (at 345.44 157.48 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "a27ad07a-0c40-42ed-af08-ab61f271b6d1")
+ (property "Reference" "TP6" (at 345.44 152.40 0) (effects (font (size 1 1))))
+ (property "Value" "VBUS_5V" (at 345.44 154.94 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 345.44 157.48 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "a7168fa0-9713-4d9b-8aae-7c04aed11b0d"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/d8411d57-4f67-4f95-92ad-bc92bc4b26cd" (reference "TP6") (unit 1)))))
+ (global_label "VBUS_5V" (shape passive) (at 340.36 162.56 180) (effects (font (size 1 1)) (justify left)) (uuid "0eea2070-5edb-4949-af99-f0255e4d6473"))
+ (symbol (lib_id "Painter:Wire_pad") (at 345.44 172.72 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "0bc47181-daa5-43e1-b55d-4f6eff457138")
+ (property "Reference" "TP9" (at 345.44 167.64 0) (effects (font (size 1 1))))
+ (property "Value" "GND" (at 345.44 170.18 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 345.44 172.72 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "281b8dbf-d3b3-4f93-81ca-0a50baa4b858"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/d8411d57-4f67-4f95-92ad-bc92bc4b26cd" (reference "TP9") (unit 1)))))
+ (global_label "GND" (shape passive) (at 340.36 177.80 180) (effects (font (size 1 1)) (justify left)) (uuid "1286aa03-3952-45df-9c47-ec91668693d8"))
 )

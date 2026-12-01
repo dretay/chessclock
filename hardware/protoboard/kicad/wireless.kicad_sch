@@ -867,7 +867,7 @@
 					)
 				)
 			)
-			(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+			(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -3117,7 +3117,7 @@
 					)
 				)
 			)
-			(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+			(property "Footprint" "Painter:TestPoint_Pad_D1.5mm_WideSilk"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -5852,7 +5852,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:ArtInChip_QFN-88-1EP_10x10mm_P0.4mm_EP6.74x6.74mm"
+		(property "Footprint" "Painter:F1C200S_QFN-88-1EP_10x10mm_P0.4mm"
 			(at 31.75 63.5 0)
 			(hide yes)
 			(show_name no)
@@ -6629,7 +6629,7 @@
 				)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_Pad_D1.5mm"
+		(property "Footprint" "Painter:TestPoint_Pad_D1.5mm_WideSilk"
 			(at 353.06 224.79 0)
 			(hide yes)
 			(show_name no)
@@ -7341,4 +7341,12 @@
 			)
 		)
 	)
+ (symbol (lib_id "Painter:Wire_pad") (at 345.44 157.48 0) (unit 1)
+ (in_bom no) (on_board yes) (in_pos_files no) (dnp no) (uuid "485c8080-88fd-4e04-a204-a8825a34a6a1")
+ (property "Reference" "TP7" (at 345.44 152.40 0) (effects (font (size 1 1))))
+ (property "Value" "ESP_3V3" (at 345.44 154.94 0) (effects (font (size 1 1))))
+ (property "Footprint" "Painter:ProbePad_1mm" (at 345.44 157.48 0) (hide yes) (effects (font (size 1 1))))
+ (pin "1" (uuid "e82493c1-f930-4659-a267-79759c2a8b03"))
+ (instances (project "PhotoPainter" (path "/d807df6e-7b1f-4f51-9738-04c92cb068f0/82d525fe-ac00-4cd8-9494-547185e3f256" (reference "TP7") (unit 1)))))
+ (label "ESP_3V3" (at 340.36 162.56 0) (effects (font (size 1 1)) (justify right bottom)) (uuid "57f37581-2d12-4085-a158-6cbbf59567b3"))
 )
