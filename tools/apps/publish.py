@@ -2,7 +2,7 @@
 """Publish apps to the catalog the boards install from (Settings > Apps > Get apps): GitHub Releases.
 
     tools/apps/publish.py [--key KEY] [--repo OWNER/NAME] [--passphrase-stdin] [--base [--images DIR]] [--install [--reboot]] [NAME ...]
-    e.g. tools/apps/publish.py system countdown castle cruise
+    e.g. tools/apps/publish.py system countdown castle cruise chess
          tools/apps/publish.py --base castle          (a base system update, and an app, together)
          tools/apps/publish.py --install system       (published, then installed on the frame over USB too)
 

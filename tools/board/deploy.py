@@ -11,7 +11,7 @@
          `bootslot install`, tried at the next start (--reboot: now), kept once it has run a minute,
          else back to the slot that works (docs/system.md, "Updates"). --force: not a newer version.
 
-NAME: an app in apps/ (system, countdown: the countdown runtime, castle, cruise, ...). Each is laid out by
+NAME: an app in apps/ (chess, countdown: the countdown runtime, castle, cruise). Each is laid out by
 tools/apps/layout.py (compiled for the board in the build container where it needs it).
 
 - Without --signed (the developer's way): copied to /apps/NAME with push_to_board.py, only the files
