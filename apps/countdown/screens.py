@@ -20,7 +20,7 @@ import json, sys
 
 TYPES = {
     "waits":   {"file": "parks/board.py",    "class": "WaitsScreen",   "fetch": "parks/waits.py",   "every": 300},
-    "weather": {"file": "weather/screen.py", "class": "WeatherScreen", "fetch": "weather/fetch.py", "every": 1800},
+    "weather": {"file": "weather/screen.py", "class": "WeatherScreen", "fetch": "weather/fetch.py", "every": 3600},
     "ships":   {"file": "ships/screen.py",   "class": "MapScreen",     "fetch": "ships/fetch.py",   "every": 1800},
 }
 

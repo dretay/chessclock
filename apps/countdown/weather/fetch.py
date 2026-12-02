@@ -1,7 +1,8 @@
 """The weather for a countdown app's weather screen (screen.py), from Open-Meteo (free, no key, for
 non-commercial use; it asks for a credit, which the screen shows), into $APP_DATA/weather.json.
 
-The app's service (the runtime's screens.sh) runs this with --once about every half hour; it fetches and
+The app's service (the runtime's screens.sh) runs this with --once about every hour (Open-Meteo's forecasts
+change hourly; each fetch costs the countdown a few seconds of stutter); it fetches and
 exits, so its Python takes memory only for the seconds of a fetch. The place: the app's app.json weather
 screen ({"type": "weather", "place": ..., "lat": ..., "lon": ..., "units": "F" or "C"}; the app's folder
 is the current directory). Exit status: 0 fetched, 1 couldn't (the service waits longer each time), 2 no
@@ -15,16 +16,17 @@ weather.json, written whole each time (the screen just rereads it):
     settings for more or fewer, up to 16. rain: the chance of rain or snow, %; precip: how much, inches or mm;
     snow: how much snow, inches or cm)
 codes: the WMO weather codes (0 clear ... 95 thunderstorm: screen.py has their words and pictures).
-Standard library only (urllib over TLS).
+Standard library only (TLS through the runtime's fetchlib.py).
 """
-import json, os, ssl, sys, time, urllib.parse, urllib.request
+import json, os, sys, time
+
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))    # (the runtime's folder: fetchlib)
+import fetchlib
 
 DATA = os.environ.get("APP_DATA", ".")
 OUT = os.path.join(DATA, "weather.json")
 API = "https://api.open-meteo.com/v1/forecast"
-CA_FILE = "/etc/ssl/certs/ca-certificates.crt"           # Buildroot's ca-certificates
-CTX = ssl.create_default_context(cafile=CA_FILE if os.path.exists(CA_FILE) else None)
-EVERY = 30 * 60
+EVERY = 60 * 60
 
 
 def place():
@@ -44,8 +46,7 @@ def fetch(where):
          "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,sunrise,sunset",
          "temperature_unit": "fahrenheit" if units == "F" else "celsius", "wind_speed_unit": "mph" if units == "F" else "kmh",
          "precipitation_unit": "inch" if units == "F" else "mm"}
-    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(q), headers={"User-Agent": "licheepi-vacation-countdown"})
-    with urllib.request.urlopen(req, timeout=30, context=CTX) as r: d = json.load(r)
+    d = json.loads(fetchlib.get(API + "?" + fetchlib.query(q), {"User-Agent": "licheepi-vacation-countdown"}))
     cur, day = d.get("current", {}), d.get("daily", {})
     days = []
     for i, date in enumerate(day.get("time", [])):

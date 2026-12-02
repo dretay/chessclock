@@ -215,6 +215,7 @@ class App:
         self.wall_base = datetime.datetime.fromisoformat(os.environ["VACATION_NOW"]) if os.environ.get("VACATION_NOW") else None
         self.sim_start_wall = datetime.datetime.now(); self.mono_start = time.monotonic()
         self.running = True
+        self.drawn = False
         signal.signal(signal.SIGTERM, lambda *a: setattr(self, "running", False))
 
     def load_conf(self):
@@ -257,6 +258,22 @@ class App:
             except ValueError: secs = 60.0
             self.playlist.append((cls, secs, spec))
         self.next_screen = 0
+        if getattr(self, "drawn", False): self.write_fetch_plan()       # (a screen switched on or off in Settings)
+
+    def write_fetch_plan(self):
+        """Tell the app's service (screens.sh) which fetchers the switched-on screens need: "name every path"
+        lines in its notes folder. It waits for this before fetching anything, so the first fetch (a Python
+        with TLS: several MB) doesn't land while the countdown is still loading."""
+        notes = os.path.join(os.environ.get("TMPDIR") or "/tmp", "screens-" + os.path.basename(os.path.abspath(self.module.dir)))
+        lines, seen = [], set()
+        for _, _, spec in self.playlist:
+            if spec.get("fetch") and spec["fetch"] not in seen:
+                seen.add(spec["fetch"]); lines.append("%s %d %s\n" % (spec.get("type"), spec.get("every", 1800), spec["fetch"]))
+        try:
+            os.makedirs(notes, exist_ok=True)
+            with open(os.path.join(notes, "plan.tmp"), "w") as f: f.write("".join(lines))
+            os.replace(os.path.join(notes, "plan.tmp"), os.path.join(notes, "plan"))
+        except OSError as e: print("countdown: couldn't write the fetch plan:", e, flush=True)
 
     # time: real, or a preview's frame-by-frame clock
     def now(self): return self.clock if self.sim else time.monotonic()
@@ -581,6 +598,7 @@ class App:
                     time.sleep(0.05); frames = busy = 0; last_log = now
                     continue
             busy += self.fx.vfx_frame(t_ms); frames += 1; total_frames += 1
+            if not self.drawn: self.drawn = True; self.write_fetch_plan()     # (the first picture's up: the service can start fetching)
             if stop_after and total_frames >= stop_after: break
             if self.sim:
                 self.tick()

@@ -3,8 +3,8 @@ into $APP_DATA/schedule.json for the fleet map (map.py), which places each ship 
 between its arrival and departure, or partway along the leg between two ports.
 
 Part of the countdown runtime: the "ships" screen type's fetcher, run by the app's service (the runtime's
-screens.sh; with no WiFi it sleeps) with --once every half hour, in the app's folder; it fetches only the ships that are due: each about every 12 hours, and soon after its
-sailing ends (for the next one). The schedules come from CruiseMapper's ship pages (the current sailing's
+screens.sh; with no WiFi it sleeps) with --once, in the app's folder; it fetches only the ships that are due: each about every 12 hours, and soon after its
+sailing ends (for the next one), and tells screens.sh when the next one is due, so no Python runs in between. The schedules come from CruiseMapper's ship pages (the current sailing's
 table: ports, with local arrival and departure times), one page every few seconds; each port's place from
 its page there, once (kept in ports.json). Each leg's route through the water (around Florida rather than
 across it), worked out from map/sea.bin (tools/themegen/build_sea.py), once per pair of ports (routes.json).
@@ -14,8 +14,11 @@ time yet (TLS needs it). Without --once it loops by itself (for a desktop). SCHE
 (comma-separated names). The CruiseMapper page layout is what it reads: if they change it, this says so
 in the log ("couldn't read") and the map keeps the last schedule.
 """
-import calendar, datetime, heapq, json, math, os, re, ssl, sys, time, urllib.request
+import calendar, datetime, heapq, json, math, os, re, sys, time
 from array import array
+
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))    # (the runtime's folder: fetchlib)
+import fetchlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.environ.get("APP_DATA", "/apps/data/cruise")
@@ -29,9 +32,8 @@ SHIPS = {"Disney Magic": "Disney-Magic-684", "Disney Wonder": "Disney-Wonder-692
          "Disney Wish": "Disney-Wish-2127", "Disney Treasure": "Disney-Treasure-2128",
          "Disney Destiny": "Disney-Destiny-2129", "Disney Adventure": "Disney-Adventure-2103"}
 UA = "Mozilla/5.0 (compatible; countdown-clock/1.0)"
-CA_FILE = "/etc/ssl/certs/ca-certificates.crt"           # Buildroot's ca-certificates
-CTX = ssl.create_default_context(cafile=CA_FILE if os.path.exists(CA_FILE) else None)
 EVERY, AFTER_END, PAUSE = 12 * 3600, 3600, 4             # a ship's schedule: how often, after its sailing ends; between pages
+RETRY = 1800                                             # a ship that couldn't be read: again after this
 MONTHS = {m: i + 1 for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
 
 
@@ -50,8 +52,7 @@ def save(path, obj):
 
 
 def get(path):
-    req = urllib.request.Request(SITE + path, headers={"User-Agent": UA, "Accept-Language": "en"})
-    with urllib.request.urlopen(req, timeout=30, context=CTX) as r: return r.read().decode("utf-8", "replace")
+    return fetchlib.get(SITE + path, {"User-Agent": UA, "Accept-Language": "en"}).decode("utf-8", "replace")
 
 
 def text(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>|&nbsp;", " ", h)).replace("&amp;", "&").strip()
@@ -261,12 +262,19 @@ def parse_day(s):
     except KeyError: return None
 
 
-def due(entry, now):
-    if not entry: return True
-    if now - entry.get("fetched", 0) >= EVERY: return True
+def due_at(entry):
+    """When a ship's schedule is next due: EVERY after it was fetched, or once its sailing has ended (and
+    AFTER_END has passed since the fetch), for its next one. 0: now (never fetched)."""
+    if not entry: return 0
+    fetched = entry.get("fetched", 0)
+    at = fetched + EVERY
     stops = entry.get("stops") or []
     end = stops and (stops[-1].get("arrive") or stops[-1].get("depart"))
-    return bool(end and now > end and now - entry.get("fetched", 0) >= AFTER_END)    # (its next sailing)
+    if end: at = min(at, max(end + 1, fetched + AFTER_END))
+    return at
+
+
+def due(entry, now): return now >= due_at(entry)
 
 
 def fetch_once():
@@ -275,11 +283,14 @@ def fetch_once():
     if now < 1.7e9:
         say("waiting for the clock (network time)"); return 2
     out = load(OUT, {}); ships = out.setdefault("ships", {})
-    ports, routes = load(PORTS_FILE, {}), load(ROUTES_FILE, {})
-    try: sea = Sea()
-    except (OSError, ValueError, IndexError): sea = None
     only = [n.strip() for n in os.environ.get("SCHEDULE_SHIPS", "").split(",") if n.strip()]
-    names = [n for n in SHIPS if (not only or n in only) and due(ships.get(n), now)]
+    wanted = [n for n in SHIPS if not only or n in only]
+    names = [n for n in wanted if due(ships.get(n), now)]
+    retry = {}                                                           # (ships that failed: when to try again)
+    if names:
+        ports, routes = load(PORTS_FILE, {}), load(ROUTES_FILE, {})     # (only now: nothing to read when none is due)
+        try: sea = Sea()
+        except (OSError, ValueError, IndexError): sea = None
     failed = 0
     for n, name in enumerate(names):
         if n: time.sleep(PAUSE)
@@ -289,9 +300,12 @@ def fetch_once():
             s = entry["stops"]
             say("%s: %s" % (name, "%s, %d stops, %s to %s" % (entry["title"] or "a sailing", len(s), s[0]["name"], s[-1]["name"]) if s else "no sailing now"))
         except Exception as e:                                           # (any one ship: the others still get theirs)
-            failed += 1; say("%s: couldn't read its schedule: %s" % (name, e))
+            failed += 1; say("%s: couldn't read its schedule: %s" % (name, e)); retry[name] = time.time() + RETRY
         out["updated"] = time.time(); save(OUT, out)
-    return 1 if failed and failed == len(names) else 0
+    if failed and failed == len(names): return 1
+    now = time.time()
+    fetchlib.next_run(min(retry.get(n) or due_at(ships.get(n)) for n in wanted) - now if wanted else EVERY)
+    return 0
 
 
 def main():

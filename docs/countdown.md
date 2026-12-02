@@ -114,14 +114,18 @@ app's `app.json` (`apps/countdown/screens.py`), any number, in order, each for i
 `{"type": "waits"}` (a park's ride wait times), `{"type": "weather", "place": ..., "lat": ..., "lon":
 ..., "units": "F"}` (the forecast for planning a hike: now, which days bring rain or snow, and ten days
 in cards, each with its rain (how likely) or snow (how much); the trip's day outlined in gold; from Open-Meteo, free, no key, credited on the screen; `apps/countdown/weather/`). An app's
-`service` is `exec ../countdown/screens.sh`: the fetchers its screens need, one at a time, each as often
-as its type says (ride waits every 5 minutes, the weather every half hour), so only one Python is ever
-fetching. (A screen of an app's own: `{"file", "class"}`, as the cruise's fleet map, for now.)
+`service` is `exec ../countdown/screens.sh`: the fetchers its switched-on screens need, one at a time
+(so only one Python is ever fetching), each as often as its type says (the weather hourly, the ships'
+schedules when the next one's due, ride waits every 5 minutes while the park's open and hourly when it
+isn't). On the 32 MB board a fetch means swapping, so the loop keeps out of the countdown's way: it
+waits for the countdown's first picture (the countdown writes the list of fetchers then), runs no
+Python until there's a network and a clock, and fetches over TLS with the runtime's small
+`fetchlib.py` rather than `urllib`, whose import alone is about 5 s on the board. (A screen of an app's own: `{"file", "class"}`, as the cruise's fleet map, for now.)
 
 **The parks' wait times** are the runtime's (`apps/countdown/parks/`), shared by every
 park app: the board (`board.py`, the "waits" screen type), and ride
 waits, park hours and show times from ThemeParks.wiki (`waits.py`, free, no key; fetched every 5
-minutes by the shared fetcher loop (`screens.sh`), then it exits, so it takes memory only
+minutes while the park's open, hourly otherwise, by the shared fetcher loop (`screens.sh`), then it exits, so it takes memory only
 for the seconds of a fetch) into `/apps/data/<app>/waits.json`, else the app's `waits_example.json`.
 The park is the app's `app.json` `"park": {"id": ThemeParks.wiki id, "name": ...}`;
 `"short_names"` shortens long ride names. Settings > Theme: the rides the board shows (`RIDES`);

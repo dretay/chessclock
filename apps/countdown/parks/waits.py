@@ -2,10 +2,12 @@
 $APP_DATA/waits.json. Part of the countdown runtime: any countdown app whose app.json has a "park"
 uses it (the castle, EPCOT...).
 
-The app's service (parks/service: S99app runs it beside the app; with no WiFi it sleeps) runs this with
---once every few minutes: the park's live data (each ride's status and standby wait, the shows'
-times), and its schedule (opening hours) when the one it has is over an hour old; then it exits, so
-its Python and TLS take memory only for the seconds of a fetch (the countdown and WiFi leave little).
+The app's service (the runtime's screens.sh: S99app runs it beside the app; with no WiFi it sleeps) runs
+this with --once: the park's live data (each ride's status and standby wait, the shows' times), and its
+schedule (opening hours) when the one it has is over an hour old; then it exits, so its Python and TLS
+take memory only for the seconds of a fetch (the countdown and WiFi leave little). Every 5 minutes while
+the park is open (from 15 minutes before it opens to 15 after it closes); otherwise hourly, or just
+before it opens if that's sooner: each fetch costs the countdown a few seconds of stutter.
 Exit status: 0 fetched, 1 couldn't (the service waits longer each time), 2 no network time yet.
 Without --once it loops by itself (for trying it on a desktop). ThemeParks.wiki's API is free and
 needs no key. The park: PARK in the app's countdown.conf if set, else its app.json "park": {"id": ...}
@@ -17,18 +19,21 @@ waits.json, written whole each time (the screen just rereads it):
      "rides": [{"name": ..., "status": "OPERATING" | "DOWN" | "CLOSED" | "REFURBISHMENT",
                 "wait": minutes or null, "updated": unix time}, ...],
      "shows": [{"name": ..., "times": ["2026-11-22T20:00:00-05:00", ...]}, ...]}
-Standard library only (urllib over TLS).
+Standard library only (TLS through the runtime's fetchlib.py).
 """
-import datetime, json, os, random, ssl, sys, time, urllib.request
+import datetime, json, os, sys, time
+
+sys.path.insert(1, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))    # (the runtime's folder: fetchlib)
+import fetchlib
 
 DATA = os.environ.get("APP_DATA", "/apps/data/castle")           # (the app's own data)
 OUT = os.path.join(DATA, "waits.json")
 CONF_FILE = os.path.join(DATA, "countdown.conf")
 API = "https://api.themeparks.wiki/v1/entity/"
 MAGIC_KINGDOM = "75ea578a-adc8-4116-a54d-dccb60765ef9"
-CA_FILE = "/etc/ssl/certs/ca-certificates.crt"           # Buildroot's ca-certificates
 STATE = os.path.join(DATA, ".waits-state")              # between runs: {"hours", "hours_at", "said", "said_at"}
 LIVE_EVERY, SCHEDULE_EVERY, LOG_EVERY = 5 * 60, 60 * 60, 60 * 60
+CLOSED_EVERY, MARGIN = 60 * 60, 15 * 60                 # (outside opening hours; how long before and after them counts as open)
 
 
 def load_state():
@@ -60,13 +65,8 @@ def read_conf():
     return conf
 
 
-CTX = ssl.create_default_context(cafile=CA_FILE if os.path.exists(CA_FILE) else None)
-
-
 def get(path):
-    req = urllib.request.Request(API + path, headers={"User-Agent": "licheepi-vacation-countdown"})
-    with urllib.request.urlopen(req, timeout=30, context=CTX) as r:
-        return json.load(r)
+    return json.loads(fetchlib.get(API + path, {"User-Agent": "licheepi-vacation-countdown"}))
 
 
 def iso_time(text):
@@ -82,6 +82,17 @@ def today_hours(schedule):
     for s in days:
         if s.get("date") == today: return [s.get("openingTime"), s.get("closingTime")]
     return None
+
+
+def next_fetch(hours, now):
+    """Seconds until the next fetch: LIVE_EVERY while the park is open (with MARGIN either side), else
+    CLOSED_EVERY, or until just before it opens if that's sooner."""
+    if hours and hours[0] and hours[1]:
+        opens, closes = iso_time(hours[0]), iso_time(hours[1])
+        if opens and closes:
+            if opens - MARGIN <= now <= closes + MARGIN: return LIVE_EVERY
+            if now < opens - MARGIN: return max(LIVE_EVERY, min(CLOSED_EVERY, opens - MARGIN - now))
+    return CLOSED_EVERY
 
 
 def snapshot(park, live, hours):
@@ -114,10 +125,11 @@ def fetch_once(park, state):
             state["hours"], state["hours_at"] = today_hours(get(park + "/schedule")), time.time()
         data = snapshot(park, get(park + "/live"), state.get("hours"))
         write(data)
-    except (OSError, ValueError) as e:                             # (urllib's errors are OSErrors)
+    except (OSError, ValueError) as e:                             # (fetchlib's errors are OSErrors)
         log(state, "can't fetch: %s" % e); return 1
     up = sum(1 for r in data["rides"] if r["status"] == "OPERATING")
     log(state, "%s: %d rides open of %d" % (data["park"], up, len(data["rides"])))
+    fetchlib.next_run(next_fetch(state.get("hours"), time.time()))
     return 0
 
 
@@ -134,10 +146,11 @@ def main():
         status = fetch_once(park, state)
         save_state(state)
         return status
+    import random
     state, wait = {}, 30
     while True:
         status = fetch_once(park, state)
-        if status == 0: wait = 30; time.sleep(LIVE_EVERY)
+        if status == 0: wait = 30; time.sleep(next_fetch(state.get("hours"), time.time()))
         elif status == 2: time.sleep(10)
         else: time.sleep(wait + random.uniform(0, wait / 2)); wait = min(wait * 2, 900)
 
