@@ -11,6 +11,8 @@ cradle. Everything is in one parametric OpenSCAD file,
 | `back.stl` | 137.5 x 96.6 mm, pod 6.5 mm deep | inside face down (the pod's roof bridges ~28 mm) |
 | `cradle.stl` | 84 x 62 x 43 mm | base down |
 
+There is also a [7" version](#7-version-adafruit-2354).
+
 No supports needed. PLA, 0.2 mm layers, 3+ walls (so the screws bite), ~20%
 infill.
 
@@ -59,3 +61,38 @@ openscad -D 'part="cradle"' -o cradle.stl frame.scad
 ```
 
 `part="assembly"` shows everything in place, for checking.
+
+## 7" version (Adafruit 2354)
+
+[`frame-7in.scad`](frame-7in.scad) includes `frame.scad` and overrides it for
+Adafruit's [7" 800x480 TFT with resistive touch](https://www.adafruit.com/product/2354).
+Same parts and assembly, except the back cover takes **6** screws.
+
+| Part | Size | Print |
+|---|---|---|
+| `frame-7in.stl` | 188.7 x 125.8 x 11 mm | front face down |
+| `back-7in.stl` | 184.7 x 121.8 mm, pod 6.1 mm deep | inside face down |
+| `cradle-7in.stl` | 110 x 75 x 54 mm | base down |
+
+It needs a print bed bigger than 189 mm (it doesn't fit a 180 mm one). The
+visible area is 1.5 mm off-centre on this panel, so the frame is wider on one
+side of it to keep the left and right borders even.
+
+The dimensions come from the [panel's datasheet](https://cdn-shop.adafruit.com/product-files/2354/Datasheet+.pdf)
+(page 5), not from a panel in hand, and Adafruit changed supplier in January
+2023. Before printing, measure the outline, where the ribbon's tail is (34.08
+mm from the left edge, seen from the front) and its length (65 mm); then fold
+the ribbon and plug the board in, to check the board ends up where the pod is
+and that the contacts face the right way.
+
+**Backlight:** this panel is rated for about 9.9 V at 140 mA, far more than a
+5" panel. Expect it to be dim on a backlight driver set for around 20 mA, as
+the protoboard's is (5.1 ohm sense resistor).
+
+Export as above, with `-7in` on the file names:
+
+```sh
+openscad -D 'part="frame"'  -o frame-7in.stl  frame-7in.scad
+openscad -D 'part="back"'   -o back-7in.stl   frame-7in.scad
+openscad -D 'part="cradle"' -o cradle-7in.stl frame-7in.scad
+```

@@ -31,6 +31,9 @@ fi
 	usr/share/fbclock usr/share/vacation var/lib/fbclock var/lib/vacation \
 	usr/lib/python3.*/site-packages/fbclock.pyc usr/lib/python3.*/site-packages/vacation*.pyc \
 	etc/init.d/S40network)
+# files the overlay used to have, under names it no longer uses (Buildroot copies the overlay in but never
+# takes anything out): udhcpc's network time hook was "ntpd", whose `killall ntpd` stopped the new "ntp"'s ntpd
+(cd "$OUT/target" && rm -f usr/share/udhcpc/default.script.d/ntpd)
 
 # what Buildroot can't see changing: when these inputs change, start that package over
 STATE=$OUT/.input-hashes; touch "$STATE"
@@ -50,6 +53,7 @@ redo bootscript 'rm -f "$OUT"/build/host-uboot-tools-*/.stamp_built "$OUT"/build
 redo esp-hosted 'rm -rf "$OUT"/build/esp-hosted-*' package/esp-hosted-nano
 redo modinstall 'rm -rf "$OUT"/build/modinstall-*' package/modinstall
 redo python3 'rm -rf "$OUT"/build/python3-3*' configs/licheepi_nano_defconfig      # (and wifi=, for its TLS)
+redo tzdata-zones 'rm -rf "$OUT"/build/tzdata-* "$OUT"/build/host-tzdata-*' configs/licheepi_nano_defconfig   # (the zones, BR2_TARGET_TZ_ZONELIST: made by host-tzdata)
 # linux-firmware's install is cheap and depends on the kernel config: always
 rm -f "$OUT"/build/linux-firmware-*/.stamp_built "$OUT"/build/linux-firmware-*/.stamp_*installed
 

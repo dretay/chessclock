@@ -6,7 +6,7 @@ The SD card holds a **base system** and, separately, the **apps** that run on it
 |---|---|---|---|
 | 1 (FAT, 8 MB) | — | U-Boot's boot script and its environment (`uboot.env`: which root slot) | Buildroot |
 | 2 (ext4, 128 MB) | `/` (slot A) | the base system: Linux (its kernel and device tree in `/boot`), BusyBox, Python, the app launcher, `modinstall` and the keys it trusts | Buildroot (`configs/`, `board/`, `package/`) |
-| 3 (ext4, 128 MB) | `/apps` | the apps, their settings and logs, the swap file | `board/licheepi_nano/post-image.sh`, from `apps/` |
+| 3 (ext4, 8 GB) | `/apps` | the apps, their settings and logs, the swap file (the image's filesystem is 128 MB: the board grows it to fill the partition at its first start, `S00app`) | `board/licheepi_nano/post-image.sh`, from `apps/` |
 | 4 (ext4, 128 MB) | `/` (slot B) | the base system again: the slot a base update goes to ([system](system.md), "Updates") | Buildroot |
 
 The base system knows nothing about any one app, so changing an app never means rebuilding the
@@ -20,7 +20,7 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `epcot` | [apps/epcot](../apps/epcot) | the EPCOT countdown, with live ride waits (placeholder scene for now) |
 | `cruise` | [apps/cruise](../apps/cruise) | the Disney cruise countdown, with the fleet map (the ships from their itineraries; [countdown apps](countdown.md)) |
 | `countdown` | [apps/countdown](../apps/countdown/README.md) | the runtime the countdown apps run on (never started by itself) |
-| `system` | `apps/system` | what every app shares: the drawing library, Settings' pages, **Device settings** (date and time, display, touch, WiFi), the app picker and Get apps; the countdown runtime runs on it, and the chess clock uses its screens |
+| `system` | `apps/system` | what every app shares: the drawing library, Settings' pages, **Device settings** (date and time, time zone, display, touch, WiFi), the app picker and Get apps; the countdown runtime runs on it, and the chess clock uses its screens |
 
 ## On the board
 
@@ -44,7 +44,8 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `modinstall APP.tar.gz` | check a signed app and install it (below) |
 
 **Device settings** (Settings > Device › in every app; `/apps/system/device`) are the device's, shared
-by every app: today's date and time, Display (day and night brightness; Calibrate touch) and WiFi. An
+by every app: today's date and time, the time zone, Display (day and night brightness; Calibrate touch)
+and WiFi. An
 app's own Settings keep only its own (a countdown's trip date, fireworks and theme; the chess clock's
 rotation).
 

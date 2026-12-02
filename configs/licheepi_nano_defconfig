@@ -114,6 +114,10 @@ BR2_PACKAGE_MPG123=y
 # libjpeg: the Mac's Remote mirror (the system package's fbgrab-jpeg: a fifth the size of its zlib frames)
 BR2_PACKAGE_JPEG=y
 BR2_PACKAGE_LIBJPEG=y
+# resize2fs: S00app grows the apps' filesystem (128 MB in the image) to fill its partition (8 GB)
+BR2_PACKAGE_E2FSPROGS=y
+BR2_PACKAGE_E2FSPROGS_RESIZE2FS=y
+# BR2_PACKAGE_E2FSPROGS_FSCK is not set
 # the kernel has no networking, so no network startup script
 # BR2_PACKAGE_IFUPDOWN_SCRIPTS is not set
 # only DejaVu Sans is used
@@ -179,5 +183,5 @@ BR2_PACKAGE_LINUX_FIRMWARE=y
 BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/licheepi_nano/busybox.fragment"
 # the time zone, so network time (UTC) shows as local time
 BR2_TARGET_TZ_INFO=y
-BR2_TARGET_TZ_ZONELIST="northamerica"
+BR2_TARGET_TZ_ZONELIST="northamerica europe asia australasia etcetera"
 BR2_TARGET_LOCALTIME="America/New_York"

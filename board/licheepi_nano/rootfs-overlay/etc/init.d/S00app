@@ -7,13 +7,18 @@
 # The CPU clock: 600 MHz (the F1C100s's own is 408; 600 ran cleanly in testing, and the countdown's
 # log reports a "self-check" each minute), or CPU_MHZ in the device's settings, /apps/data/device.conf
 # (a multiple of 24; 408 for the chip's own). Set before the splash, so the rest of the boot is quicker.
-# Also makes the folders the read-only base system keeps its few writable things in (/apps/data/system).
+# Also makes the folders the read-only base system keeps its few writable things in (/apps/data/system),
+# among them the time zone: /etc/localtime points at /apps/data/system/localtime, a link to the zone
+# (Settings > Device > Time zone), made here pointing at New York if it isn't there or leads nowhere.
+# And the apps' filesystem grown to fill its partition when it's smaller (the image's is 128 MB in an 8 GB
+# partition: genimage.cfg), once, in the background (a minute or so: resize2fs, while it's mounted).
 #
 
 case "$1" in
 	start)
 		mount -t ext4 -o noatime /dev/mmcblk0p3 /apps 2>/dev/null
 		mkdir -p /apps/data/system/seedrng
+		[ -e /apps/data/system/localtime ] || ln -sfn /usr/share/zoneinfo/America/New_York /apps/data/system/localtime
 		MHZ=600
 		if [ -r /apps/data/device.conf ]; then
 			while IFS='=' read -r KEY VALUE; do [ "$KEY" = CPU_MHZ ] && [ -n "$VALUE" ] && MHZ=$VALUE; done < /apps/data/device.conf
@@ -25,6 +30,13 @@ case "$1" in
 			# (sourced in a subshell rather than run: starting a program is slow on this CPU)
 			( cd "/apps/$A" && APP_DATA=/apps/data/$A && . ./splash.sh )
 		fi
+		(
+			P=$(cat /sys/class/block/mmcblk0p3/size 2>/dev/null)             # (512-byte sectors)
+			set -- $(df -k /apps 2>/dev/null | tail -1)
+			[ -n "$P" ] && [ -n "$2" ] && [ $(($2 * 2)) -lt $((P * 9 / 10)) ] && command -v resize2fs >/dev/null &&
+				{ echo "growing /apps: $(($2 / 1024)) MB to fill its $((P / 2048)) MB partition"; resize2fs /dev/mmcblk0p3; df -k /apps; } \
+				>/apps/data/system/resize.log 2>&1
+		) </dev/null >/dev/null 2>&1 &
 		;;
 	stop|restart|reload)
 		;;

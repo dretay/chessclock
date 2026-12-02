@@ -767,6 +767,66 @@ class PipeTouch:
         return out
 
 
+REMOTE_TOUCH = "/tmp/remote-touch"
+
+
+class RemoteTouch:
+    """Presses from the Mac's previewer, mirroring the device (tools/preview/remote.py, over the USB console):
+    "down X Y", "move X Y" and "up X Y" lines, in the screen's own pixels, appended to a file in RAM (as the
+    system package's vacation_touch.py reads them). Lines already there when it starts were for an app before."""
+
+    rotated = False
+
+    def __init__(self, path=REMOTE_TOUCH):
+        self.path = path
+        try: self.at = os.path.getsize(path)
+        except OSError: self.at = 0
+        self.buf = b""
+
+    def poll(self):
+        try: size = os.path.getsize(self.path)
+        except OSError: return []
+        if size < self.at: self.at, self.buf = 0, b""          # (emptied by the Mac: from the start again)
+        if size == self.at: return []
+        with open(self.path, "rb") as f:
+            f.seek(self.at); data = f.read(size - self.at)
+        self.at = size; self.buf += data
+        out = []
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            p = line.split()
+            if len(p) == 3 and p[0] in (b"down", b"move", b"up") and p[1].isdigit() and p[2].isdigit():
+                x, y = min(int(p[1]), 799), min(int(p[2]), 479)
+                if self.rotated: x, y = 799 - x, 479 - y           # (the Mac shows the screen as it is)
+                out.append((p[0].decode(), x, y, x, y))
+        return out
+
+
+class WithRemote:
+    """The touch chip, and the Mac's previewer beside it: either one's presses."""
+
+    def __init__(self, real, remote):
+        self.real, self.remote = real, remote
+
+    @property
+    def rotated(self): return self.remote.rotated
+
+    @rotated.setter
+    def rotated(self, value):
+        self.remote.rotated = value
+        if self.real: self.real.rotated = value
+
+    def poll(self):
+        return (self.real.poll() if self.real else []) + self.remote.poll()
+
+    @property
+    def samples(self): return self.real.samples if self.real else []   # (a press in progress on the chip)
+
+    def __getattr__(self, name):                                   # (samples, cfg, ...: the chip's)
+        if self.real is None: raise AttributeError(name)
+        return getattr(self.real, name)
+
+
 # ------------------------------------------------------------- time setter
 
 # the app picker (the countdown runtime's; see docs/apps.md): Settings > Apps opens it, when it's there
@@ -1130,15 +1190,18 @@ class Touch:
         self.cfg = cfg
 
     @classmethod
-    def open(cls, width, height):
+    def open(cls, width, height, remote=True):
+        """The touch chip (on the board, with the Mac previewer's presses too unless remote is False), or the
+        desktop previewer's pipe."""
         if os.environ.get("FBCLOCK_TOUCH_PIPE"):
             return PipeTouch(os.environ["FBCLOCK_TOUCH_PIPE"])
         bus = os.environ.get("FBCLOCK_TOUCH_BUS", "/dev/i2c-0")
         try:
-            return cls(bus, width, height)
+            real = cls(bus, width, height)
         except OSError as e:
             print("fbclock: no touch chip on %s: %s" % (bus, e), flush=True)
-            return None
+            real = None
+        return WithRemote(real, RemoteTouch()) if remote else real
 
     def _measure(self, cmd):
         os.write(self.fd, bytes([cmd]))
@@ -2097,7 +2160,7 @@ def preview(path):
 
 def touch_debug():
     fb = Framebuffer(os.environ.get("FBCLOCK_DEVICE", "/dev/fb0"))
-    t = Touch.open(fb.width, fb.height)
+    t = Touch.open(fb.width, fb.height, remote=False)
     if not t:
         raise SystemExit("touch chip not responding")
     print("tap the screen corners; Ctrl-C to stop", flush=True)

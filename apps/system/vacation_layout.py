@@ -30,6 +30,22 @@ PAGE1_SPLITS_APP = [(156, "cancel"), (317, "fireworks"), (479, "theme"), (640, "
 PAGE1_BUTTONS_DEVICE = {"cancel": (24, 404, 150, 458), "display": (162, 412, 306, 450), "wifi": (318, 412, 462, 450),
                         "dev": (474, 412, 634, 450), "save": (646, 404, 776, 458)}
 PAGE1_SPLITS_DEVICE = [(156, "cancel"), (312, "display"), (468, "wifi"), (640, "dev"), (9999, "save")]
+# the device's page 1, under today's date and time: the time zone (tap it: page 8) and how the network time is doing
+ZONE_PANEL = (20, 236, 780, 384)
+ZONE_BUTTON = (182, 252, 764, 314)
+ZONE_STATUS_Y = 358
+
+# ---- page 8: time zones (the device's), a grid of chips like page 3's; tapping one picks it and goes back
+# (zoneinfo name, label). The base system has the zones of BR2_TARGET_TZ_ZONELIST (configs/licheepi_nano_defconfig).
+ZONES = [("America/New_York", "US Eastern"), ("America/Chicago", "US Central"), ("America/Denver", "US Mountain"),
+         ("America/Phoenix", "Arizona"), ("America/Los_Angeles", "US Pacific"), ("America/Anchorage", "Alaska"),
+         ("Pacific/Honolulu", "Hawaii"), ("America/Halifax", "Atlantic"), ("America/Puerto_Rico", "Puerto Rico"),
+         ("America/Mexico_City", "Mexico City"), ("Etc/UTC", "UTC"), ("Europe/London", "London"),
+         ("Europe/Paris", "Paris"), ("Europe/Athens", "Athens"), ("Asia/Dubai", "Dubai"),
+         ("Asia/Shanghai", "Shanghai"), ("Asia/Tokyo", "Tokyo"), ("Australia/Sydney", "Sydney")]
+PAGE8_PANEL = (20, 74, 780, 394)
+ZONE_GRID = (36, 90, 3, 6, 42, 8)                               # x0, y0, columns, rows, chip height, gap
+PAGE8_BUTTONS = {"back": (36, 404, 236, 458)}
 PAGE1_SPLITS = [(156, "cancel"), (278, "display"), (398, "fireworks"), (518, "theme"), (640, "wifi"), (9999, "save")]   # bottom row, by x
 
 # ---- page 6: display (the device's settings: every app's)
@@ -100,12 +116,13 @@ def columns(row_cols, top):
 
 # every fixed piece of text, by font (numbers are drawn digit by digit)
 STRINGS = {
-    "title": ["Settings", "Fireworks", "Touch calibration", "Theme settings", "WiFi", "Apps", "Display", "Get apps", "Device", "MagicBand+"],
+    "title": ["Settings", "Fireworks", "Touch calibration", "Theme settings", "WiFi", "Apps", "Display", "Get apps", "Device", "MagicBand+", "Time zone"],
     "label": ["Sail date", "Today", "Schedule", "Random", "Show time", " days to go", " day to go",
               "Today's the day!", "Already sailed", "Saved", "No changes", "Calibrated",
               "Tap the centre of the cross (1 of 4)", "Tap the centre of the cross (2 of 4)",
               "Tap the centre of the cross (3 of 4)", "Tap the centre of the cross (4 of 4)",
-              "That didn't look right: nothing changed", "Opening apps...", "Daytime", "Night", "Opening device settings...", *BAND_LABELS],
+              "That didn't look right: nothing changed", "Opening apps...", "Daytime", "Night", "Opening device settings...", *BAND_LABELS,
+              "Time zone", *[t for _, t in ZONES]],
     "small": ["date & time", "bursts", "nightly show", "back to the countdown", "Calibrate touch", "Fireworks ›",
               "Demo show", "Demo show on exit", "fireworks!", "MagicBand+ ›",
               "Theme ›", "Nothing to set for this theme", "Apps ›", "one moment", "Device ›", "back to the app", "Display ›", "brightness", "every app shares these", "Developer: on", "Developer: off", "Get apps ›", "Install", "Update", "Installed",
@@ -113,9 +130,10 @@ STRINGS = {
               "Connected to ", "No WiFi hardware (is the ESP32 connected?)", "Check wiring", "Try again", "Wiring test", "Listening to the wires...", "Tap a network to join it",
               "open", "shift", "del", "123", "abc", "space", "Join", "Password for ", "Joining...",
               "Couldn't connect: check the password", "Saved on the board", "No networks found",
-              "WiFi isn't running yet"],
+              "WiFi isn't running yet",
+              "Network time: waiting for WiFi", "Network time: no WiFi on this board", "Network time: in step, checked "],
     "button": ["Cancel", "Save", "‹ Back", "Join", "‹", "›"],
-    "chip": [t for _, t in SCHEDULES] + [t for _, t in RATES] + sorted({t for _, t in BRIGHT_DAY + BRIGHT_NIGHT}),
+    "chip": [t for _, t in SCHEDULES] + [t for _, t in RATES] + sorted({t for _, t in BRIGHT_DAY + BRIGHT_NIGHT}) + [t for _, t in ZONES],
     "value": MONTHS + ["AM", "PM"],
 }
 # ---- the fleet map (the runtime's ships/screen.py; the chart itself is tools/themegen/build_map.py)

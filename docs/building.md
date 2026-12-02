@@ -62,12 +62,13 @@ tools/build/build.sh [--wifi] [--app castle] [--fresh]
 ```sh
 tools/board/flash_sd.sh build/images            # macOS: the base system, to both root slots; the apps stay
 tools/board/flash_sd.sh --all build/images      # the whole card: apps and their settings reset too
-tools/board/flash_sd.sh --relayout build/images # the whole card, the apps and their settings kept (once, for a card from before the two slots)
+tools/board/flash_sd.sh --relayout build/images # the whole card, the apps and their settings kept (once, for a card laid out by an older build: before the two slots, or the 128 MB apps partition)
 tools/board/flash_sd.sh --uboot build/images    # ... and U-Boot (when it or uboot.fragment changed)
 ```
 
 It finds the one external disk, refuses internal or very large ones, shows the card and asks first.
-`--all` is needed the first time (or if the partition sizes change).
+`--all` is needed the first time; `--relayout` when the partition sizes change, the apps kept. The apps
+partition is 8 GB but mostly empty, so only the parts of the image with something in them are written.
 
 Without the card, over USB: `tools/board/deploy.py --base --reboot build/images-wifi`: a signed update
 to the base system, written to the root slot not running and kept once it has started and run a minute

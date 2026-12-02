@@ -51,6 +51,19 @@ another speed, set `CPU_MHZ` (a multiple of 24) in the device's settings, `/apps
 `setcpu MHZ` changes it until the next reboot, and `devmem 0x01C20000` shows it (24 MHz x (bits 8-12,
 plus 1)).
 
+**The time.** The board has no clock battery. Every few minutes the countdown saves the time on the
+card (`/apps/data/system/clock`), and sets the clock back to it at the next start, so after a power cut
+it's only behind by how long the board was off. With WiFi, network time puts it right: `ntpd`
+(`pool.ntp.org`) starts once DHCP has an address (udhcpc's hook,
+`/usr/share/udhcpc/default.script.d/ntp`; started any earlier, it can't look up its servers and only
+tries again minutes later). Its event script, `/usr/sbin/ntp-event`, saves the time it gets on the
+card too, and touches `/var/run/ntp-synced`, which Settings > Device › shows as "in step, checked
+...". **The time zone**: `/etc/localtime` leads to `/apps/data/system/localtime`, a link to the
+zone's file that `S00app` makes (New York) if it's missing, and Settings > Device › **Time zone**
+changes (the zones in `BR2_TARGET_TZ_ZONELIST`; the list on the page is `ZONES` in
+`apps/system/vacation_layout.py`). An app started afterwards uses the new zone; the countdown, which
+runs Device settings in its own process, uses it at once.
+
 **Security.** No network logins: the board has no ssh server (not even in the WiFi build), and root has
 no usable password. The consoles (UART0, and the micro-USB port as a USB serial port) give a root shell
 straight away: whoever can plug a cable into the board can use it, as with any appliance. Apps install
@@ -69,8 +82,8 @@ running, and reads it back off the card to check it. Then that slot is tried at 
 partition): once its app has run a minute, S99app runs `bootslot confirm` and it's the one that works;
 three starts without that (a kernel that won't load, a panic, a hang the watchdog ends) and U-Boot goes
 back to the other, the one that worked, and says so (`bootslot status`: "failed"). `bootslot` on the
-board shows and changes all this. A card from before the slots is laid out again once, its apps kept:
-`tools/board/flash_sd.sh --relayout`. U-Boot and `boot.scr` aren't part of a slot: they change only by
+board shows and changes all this. A card laid out by an older build (before the slots, or with the 128 MB apps partition) is laid out
+again once, its apps kept: `tools/board/flash_sd.sh --relayout`. U-Boot and `boot.scr` aren't part of a slot: they change only by
 flashing the card.
 
 **Surviving power cuts and hangs.** The base system is mounted read-only (`ro` in the boot script's

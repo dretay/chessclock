@@ -8,14 +8,15 @@
           ship to follow on the map, the castle's rides to show), as chips, a page at a time
   Page 4  WiFi: the networks in range, and which one the board is on (vacation_wifi.py); tapping one
           opens page 5, a keyboard for its password. Joining saves it on the board straight away.
-  and a touch calibration screen.
+  and a touch calibration screen. Device settings (kind "device") have their own page 1 (today's date and
+  time, the time zone and how the network time is doing), page 6 (the display) and page 8 (time zones).
 
 It runs inside the countdown program, drawing with the C library (vacfx.c's vfx_ui_*) from text
 pre-drawn on a desktop (tools/themegen/build_ui.py; layout in vacation_layout.py): no Pillow, so
 it opens at once. Save writes vacation.conf (and sets the clock if today's date or time were
 changed); Cancel, or a minute and a half untouched, leaves everything as it was.
 """
-import calendar, datetime, json, os, threading
+import calendar, datetime, json, os, threading, time
 
 import vacation_layout as L
 
@@ -47,6 +48,51 @@ LOCKED = os.path.join(os.environ.get("PICKER_DATA") or "/apps/data", "locked")  
 
 
 def has_picker(): return os.access(PICKER, os.X_OK) and not os.environ.get("VACATION_SIM_CLOCK")
+
+
+# The time zone: /etc/localtime (read-only, like the rest of the base system) leads to this link on the apps
+# partition, which leads to the zone's file (board/licheepi_nano/post-build.sh; S00app makes it the first time).
+ZONEINFO = "/usr/share/zoneinfo"
+ZONE_LINK = os.path.join(os.environ.get("PICKER_DATA") or "/apps/data", "system", "localtime")
+NTP_SYNCED = os.environ.get("VACATION_NTP_FILE", "/var/run/ntp-synced")   # (ntpd's event script touches it: /usr/sbin/ntp-event)
+
+
+def current_zone():
+    """The zone the clock shows, e.g. "America/New_York"."""
+    for path in (ZONE_LINK, "/etc/localtime"):
+        try: target = os.readlink(path)
+        except OSError: continue
+        if "zoneinfo/" in target: return target.split("zoneinfo/", 1)[1]
+    return "America/New_York"
+
+
+def zone_label(name): return dict(L.ZONES).get(name) or name.split("/")[-1].replace("_", " ")
+
+
+def set_zone(name):
+    """Point the link at the zone (safe against a power cut mid-change), and use it in this program at once (and in
+    any it starts): glibc doesn't read /etc/localtime again by itself."""
+    target = os.path.join(ZONEINFO, name)
+    if not os.path.isfile(target): print("settings: no time zone %s on this system" % name, flush=True); return False
+    try:
+        os.makedirs(os.path.dirname(ZONE_LINK), exist_ok=True)
+        tmp = ZONE_LINK + ".tmp"
+        if os.path.lexists(tmp): os.remove(tmp)
+        os.symlink(target, tmp); os.replace(tmp, ZONE_LINK); os.sync()
+    except OSError as e: print("settings: time zone: %s" % e, flush=True); return False
+    os.environ["TZ"] = ":" + target; time.tzset()
+    print("settings: time zone %s" % name, flush=True); return True
+
+
+def ntp_status():
+    """How the network time is doing, for the device's page 1."""
+    try: checked = os.path.getmtime(NTP_SYNCED)
+    except OSError: checked = None
+    if checked is not None:
+        t = time.localtime(checked)
+        return "Network time: in step, checked %d:%02d %s" % (t.tm_hour % 12 or 12, t.tm_min, "PM" if t.tm_hour >= 12 else "AM")
+    if os.environ.get("VACATION_WIFI_FAKE") or os.path.isdir("/sys/class/net/wlan0"): return "Network time: waiting for WiFi"
+    return "Network time: no WiFi on this board"
 
 
 
@@ -109,6 +155,8 @@ class Settings:
         self.cols2 = L.columns(L.PAGE2_ROW_B[2], L.PAGE2_ROW_B[1])
         # developer mode (Device page): on, any app runs; off, only signed ones (the board's `app lock`: DATA/locked)
         self.dev_on = self.dev_was = not os.path.exists(LOCKED)
+        self.zone = self.zone_was = current_zone()        # the time zone (device page 1, page 8)
+        self.next_ntp = 0.0                               # (page 1's network time line: redrawn every few seconds)
         self.ids = {}; self.txt = Text(self.fx)
 
     # ---------------------------------------------------------------- the theme's setting (page 3)
@@ -267,9 +315,15 @@ class Settings:
             self.under_panel((x0 - 2, y0 - 2, x1 + 2, y1 + 2))
             self.round(box, 12, L.GOLD if hot else (255, 255, 255), 150 if hot else 30, L.GOLD, 200)
             self.text("small", "Wiring test", (x0 + x1) // 2, y0 + 27, L.DARK if hot else L.GOLD, "m"); return
+        if name == "zone":                                  # (the device's page 1: the time zone, on its panel)
+            x0, y0, x1, y1 = box = L.ZONE_BUTTON; hot = self.pressed == name
+            self.under_panel((x0 - 2, y0 - 2, x1 + 2, y1 + 2))
+            self.round(box, 12, (255, 255, 255), 60 if hot else 18, (255, 255, 255), 70)
+            self.txt.draw("label", zone_label(self.zone), x0 + 22, y0 + 41, L.GOLD)
+            self.text("button", "›", x1 - 26, y0 + 40, L.IVORY, "m"); return
         if name == "apps": x0, y0, x1, y1 = box = L.PAGE1_APPS
         else: x0, y0, x1, y1 = box = {1: self.b1, 2: L.PAGE2_BUTTONS, 3: L.PAGE3_BUTTONS, 4: L.WIFI_BUTTONS, 5: L.KB_BUTTONS,
-                                      6: L.PAGE6_BUTTONS, 7: L.BAND_BUTTONS}[self.page][name]
+                                      6: L.PAGE6_BUTTONS, 7: L.BAND_BUTTONS, 8: L.PAGE8_BUTTONS}[self.page][name]
         self.bg((x0 - 2, y0 - 2, x1 + 2, y1 + 2)); hot = self.pressed == name; cx = (x0 + x1) // 2
         if name in ("save", "kb_join"):
             self.round(box, 14, (238, 206, 138) if hot else L.GOLD, 255)
@@ -339,6 +393,50 @@ class Settings:
         self.text("small", "every app shares these", L.W // 2, 300, L.DIM, "m")
         for b in L.PAGE6_BUTTONS: self.draw_button(b)
 
+    # ---- the time zone: on the device's page 1, and page 8 to choose one
+    def draw_zone_panel(self):
+        x0, y0, x1, y1 = L.ZONE_PANEL
+        self.panel(L.ZONE_PANEL)
+        self.text("label", "Time zone", 40, y0 + 56, L.IVORY)
+        self.draw_button("zone")
+        self.draw_ntp_status()
+
+    def draw_ntp_status(self):
+        if self.page != 1 or self.kind != "device": return
+        box = (L.ZONE_BUTTON[0] - 4, L.ZONE_STATUS_Y - 22, L.ZONE_PANEL[2] - 8, L.ZONE_STATUS_Y + 8); self.under_panel(box)
+        self.txt.draw("small", ntp_status(), L.ZONE_BUTTON[0] + 4, L.ZONE_STATUS_Y, L.DIM)
+
+    def zone_box(self, i):
+        x0, y0, cols, rows, ch, gap = L.ZONE_GRID
+        cw = (L.W - 2 * x0 - (cols - 1) * gap) // cols; c, r = i % cols, i // cols
+        x = x0 + c * (cw + gap); y = y0 + r * (ch + gap)
+        return (x, y, x + cw, y + ch)
+
+    def draw_zone(self, i):
+        box = self.zone_box(i); name, label = L.ZONES[i]
+        on, hot = name == self.zone, self.pressed == ("zone", i)
+        self.under_panel((box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1))
+        if on: self.round(box, 12, L.GOLD, 255)
+        else: self.round(box, 12, (255, 255, 255), 60 if hot else 18, (255, 255, 255), 70)
+        self.txt.draw("chip", label, (box[0] + box[2]) // 2, box[1] + 29, L.DARK if on else L.IVORY, "m")
+
+    def draw_zone_page(self):
+        self.text("title", "Time zone", 36, 58, L.IVORY)
+        self.panel(L.PAGE8_PANEL)
+        for i in range(len(L.ZONES)): self.draw_zone(i)
+        for b in L.PAGE8_BUTTONS: self.draw_button(b)
+
+    def pick_zone(self, name):
+        """A zone chosen (saved with Save): back to page 1, today's time shown in it unless it was set by hand."""
+        self.zone = name
+        if not self.clock_changed:
+            try:
+                from zoneinfo import ZoneInfo
+                now = datetime.datetime.now(ZoneInfo(name))
+                self.v.update(tm=now.month, td=now.day, ty=now.year, hh=now.hour % 12 or 12, mi=now.minute, ap=int(now.hour >= 12))
+            except Exception as e: print("settings: time in %s: %s" % (name, e), flush=True)
+        self.page = 1; self.draw_page()
+
     def draw_band_effect(self, slot, i):
         box = L.band_box(slot, i)
         effect, label = self.band_options[i]
@@ -366,6 +464,7 @@ class Settings:
                 self.panel((20, top, L.W - 20, top + 148)); self.txt.draw("label", label, 40, top + 84, L.IVORY)
                 if self.kind == "device": self.text("small", "date & time", 40, top + 109, L.DIM)
             for k in self.cols1: self.draw_col(k)
+            if self.kind == "device": self.draw_zone_panel()
             for b in self.b1: self.draw_button(b)
             if self.kind == "app" and has_picker(): self.draw_button("apps")
         elif self.page == 4:
@@ -378,6 +477,8 @@ class Settings:
             self.draw_display_page()
         elif self.page == 7:
             self.draw_band_page()
+        elif self.page == 8:
+            self.draw_zone_page()
         else:
             self.text("title", "Fireworks", 36, 58, L.IVORY)
             self.panel(L.PAGE2_PANEL_A)
@@ -398,6 +499,7 @@ class Settings:
         """Generous on purpose: a resistive screen's aim drifts."""
         if self.page == 1:
             if y >= 372: return next(name for edge, name in self.s1 if x < edge)
+            if self.kind == "device" and L.ZONE_PANEL[1] <= y < L.ZONE_PANEL[3]: return "zone"
             ax0, _, ax1, ay1 = L.PAGE1_APPS
             if self.kind == "app" and y < ay1 + 12 and ax0 - 12 <= x < ax1 + 12 and has_picker(): return "apps"
             for _, top, cols in self.rows1:
@@ -407,6 +509,14 @@ class Settings:
                             return ("up", c[0]) if y < top + 74 else ("down", c[0])
             return None
         if self.page == 4: return self.hit_wifi(x, y)
+        if self.page == 8:
+            if y >= 400: return "back" if x < 268 else None
+            x0, y0, cols, rows, ch, gap = L.ZONE_GRID
+            if y >= y0 - gap // 2:
+                cw = (L.W - 2 * x0 - (cols - 1) * gap) // cols
+                c = max(0, min(cols - 1, (x - x0 + gap // 2) // (cw + gap))); r = (y - y0 + gap // 2) // (ch + gap)
+                if 0 <= r < rows and r * cols + c < len(L.ZONES): return ("zone", r * cols + c)
+            return None
         if self.page == 6:
             if y >= 382: return "back" if x < 268 else "touch" if x < 532 else "save"
             x0, y0, x1, y1 = L.PAGE6_PANEL
@@ -465,6 +575,7 @@ class Settings:
         elif isinstance(target, tuple) and target[0] == "bchip": self.draw_bchip(target[1], target[2])
         elif isinstance(target, tuple) and target[0] == "effect": self.draw_band_effect(target[1], target[2])
         elif isinstance(target, tuple) and target[0] == "opt": self.draw_opt(target[1])
+        elif isinstance(target, tuple) and target[0] == "zone": self.draw_zone(target[1])
         elif isinstance(target, tuple) and target[0] == "net": self.draw_net_row(target[1])
         elif isinstance(target, tuple) and target[0] == "key": self.draw_key(target[1])
         elif target: self.draw_button(target)
@@ -487,6 +598,10 @@ class Settings:
                 else: self.theme_pick = {name}
             first = self.theme_page * self.per_page()
             for i in range(first, min(len(self.theme_opts), first + self.per_page())): self.draw_opt(i)
+            return None
+        if isinstance(target, tuple) and target[0] == "zone":
+            if again: self.pick_zone(L.ZONES[target[1]][0])
+            else: self.draw_zone(target[1])
             return None
         if isinstance(target, tuple) and target[0] == "chip":
             if again:
@@ -539,6 +654,7 @@ class Settings:
         elif target == "kb_join": self.join(self.join_ssid, self.typed)
         elif target == "back": self.page = 2 if self.page == 7 else 1; self.app.bright_preview = None; self.draw_page()
         elif target == "display": self.page = 6; self.draw_page()
+        elif target == "zone": self.page = 8; self.draw_page()
         elif target in ("calibrate", "touch"): self.calibrate(); self.draw_page()
         return None
 
@@ -569,6 +685,8 @@ class Settings:
                     was, self.pressed, repeat_at = self.pressed, None, None
                     result = self.release(was, x, y)
             if self.page in (4, 5): self.wifi_tick(now)
+            if self.page == 1 and self.kind == "device" and now >= self.next_ntp:
+                self.next_ntp = now + 5; self.draw_ntp_status()
             if repeat_at and now >= repeat_at and self.pressed:
                 repeat_at = now + REPEAT_EVERY; self.press(self.pressed)
             fx.vfx_ui_flush()
@@ -916,8 +1034,8 @@ class Settings:
 
     def save_device(self):
         """The device's settings (every app's): the brightness (device.conf), developer mode (DATA/locked: off,
-        only signed apps run, from the next start, which is when Device settings close), and the clock if it was
-        changed."""
+        only signed apps run, from the next start, which is when Device settings close), the time zone, and the
+        clock if it was changed (in the zone chosen: so the zone first)."""
         v = self.v
         if self.dev_on != self.dev_was:
             try:
@@ -928,6 +1046,9 @@ class Settings:
         if self.bright != [self.app.day_bright, self.app.night_bright]:
             dev = self.app.device_path or self.app.conf_path
             write_conf_value(dev, "DAY_BRIGHTNESS", self.bright[0]); write_conf_value(dev, "NIGHT_BRIGHTNESS", self.bright[1])
+        if self.zone != self.zone_was:
+            if self.app.sim: print("settings: (preview) would set the time zone to", self.zone, flush=True)
+            else: set_zone(self.zone)
         if self.clock_changed:
             h = v["hh"] % 12 + (12 if v["ap"] else 0)
             stamp = "%04d-%02d-%02d %02d:%02d:00" % (v["ty"], v["tm"], v["td"], h, v["mi"])

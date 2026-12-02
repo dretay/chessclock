@@ -10,7 +10,7 @@ EXT="${BR2_EXTERNAL_LICHEEPI_NANO_PATH}"
 # build's Python is the board's version) so the first start isn't slow. They go unsigned: the image
 # is where they come from. DEFAULT_APP (the Dockerfile's APP) is the one that starts at first boot;
 # `app NAME` on the board, or Settings > Apps, switches.
-APPS_SIZE=128M
+APPS_SIZE=128M      # (the filesystem in the image: the partition is 8 GB (genimage.cfg), and S00app grows it to fit)
 APPS_ROOT="${BUILD_DIR}/apps-root"
 rm -rf "${APPS_ROOT}"
 mkdir -p "${APPS_ROOT}/data"
@@ -21,7 +21,7 @@ done
 echo "${DEFAULT_APP:-castle}" > "${APPS_ROOT}/current"
 "${HOST_DIR}/bin/python3" -m compileall -q -o 0 -o 2 "${APPS_ROOT}"     # (-o 2: for the python3 -OO the countdown and system run)
 rm -f "${BINARIES_DIR}/apps.ext4"
-"${HOST_DIR}/sbin/mkfs.ext4" -q -L apps -d "${APPS_ROOT}" -E root_owner=0:0 "${BINARIES_DIR}/apps.ext4" "${APPS_SIZE}"
+"${HOST_DIR}/sbin/mkfs.ext4" -q -T default -L apps -d "${APPS_ROOT}" -E root_owner=0:0 "${BINARIES_DIR}/apps.ext4" "${APPS_SIZE}"
 
 # the base system's version, beside the images: tools/apps/pack.py --base names and signs its update with it
 cp "${EXT}/board/licheepi_nano/VERSION" "${BINARIES_DIR}/base-version"

@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# Network time, once there's a network: udhcpc runs this (its default.script's hooks) with what just
+# happened. Started on a new lease rather than with WiFi (S35wifi), because ntpd that starts before
+# there's an address can't look up its servers, and only tries again minutes later; meanwhile the
+# clock is the one saved before the last power cut (the board has no clock battery).
+# ntp-event records each time it hears the time from the network.
+# (Not named ntpd: `killall ntpd` would stop this script itself.)
+#
+case "$1" in
+	bound)
+		killall ntpd 2>/dev/null
+		ntpd -S /usr/sbin/ntp-event -p pool.ntp.org
+		;;
+	renew)
+		pidof ntpd >/dev/null || ntpd -S /usr/sbin/ntp-event -p pool.ntp.org
+		;;
+esac
+exit 0

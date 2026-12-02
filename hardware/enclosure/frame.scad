@@ -17,6 +17,9 @@
 //   openscad -D 'part="cradle"' -o cradle.stl frame.scad
 // part="assembly" shows everything in place (for checking, not printing).
 //
+// The defaults are for the 5" panel. frame-7in.scad includes this file and
+// overrides them for Adafruit's 7" panel.
+//
 // Coordinates: x across the screen, y up the screen (as seen from the front),
 // z from the front face (z = 0) towards the back. The panel outline is
 // centred on x = y = 0, and its ribbon cable leaves the bottom edge.
@@ -56,6 +59,8 @@ back_t = 1.6;        // back cover thickness (sits flush in a recess)
 rebate_wall = 2.0;   // frame wall left outside the back cover's recess
 corner_r = 3;        // outer corner rounding
 chamfer = 1.0;       // bevel on the window's front edge
+even_sides = true;   // widen the frame's narrower side when active_dx isn't 0, so
+                     // the left and right borders around the window match
 
 /* [Screws: M3 self-tapping] */
 pilot_d = 2.5;       // pilot hole in the frame
@@ -63,6 +68,7 @@ pilot_depth = 6.5;
 clear_d = 3.4;       // clearance hole in the back cover
 head_d = 6.2;        // countersunk head diameter
 head_depth = 1.4;
+mid_screws = false;  // also one in the middle of the top and bottom (bigger frames)
 
 /* [Lichee Pi Nano pod] - where the board sits, seen from the front */
 nano_w = 25.4;
@@ -88,6 +94,8 @@ usb_h = 8;
 /* [Desk cradle] */
 tilt = 15;           // lean back from vertical
 cradle_w = 84;
+cradle_depth = 45;   // how far the base reaches behind the frame
+arm_h = 42;          // height of the back supports (must end below the pod)
 arm_w = 16;          // the back supports are two arms either side of the pod
 
 $fn = 48;
@@ -98,8 +106,8 @@ pocket_x0 = -panel_w / 2 - fit;
 pocket_x1 = panel_w / 2 + fit;
 pocket_y0 = -panel_h / 2 - fit - ribbon_room;
 pocket_y1 = panel_h / 2 + fit;
-outer_x0 = pocket_x0 - border;
-outer_x1 = pocket_x1 + border;
+outer_x0 = pocket_x0 - border - (even_sides ? max(0, -2 * active_dx) : 0);
+outer_x1 = pocket_x1 + border + (even_sides ? max(0, 2 * active_dx) : 0);
 outer_y0 = pocket_y0 - border;
 outer_y1 = pocket_y1 + border;
 panel_back = front_t + panel_t;               // z of the panel's back face
@@ -109,7 +117,8 @@ cover_x0 = outer_x0 + rebate_wall;            // the cover sits inside this
 cover_x1 = outer_x1 - rebate_wall;
 cover_y0 = outer_y0 + rebate_wall;
 cover_y1 = outer_y1 - rebate_wall;
-screws = [for (sx = [outer_x0 + border / 2 + 0.5, outer_x1 - border / 2 - 0.5])
+screws = [for (sx = concat([outer_x0 + border / 2 + 0.5, outer_x1 - border / 2 - 0.5],
+                           mid_screws ? [(outer_x0 + outer_x1) / 2] : []))
           for (sy = [outer_y0 + border / 2 + 0.5, outer_y1 - border / 2 - 0.5]) [sx, sy]];
 // pod, inside and out
 pod_in = [nano_w + 2 * pod_clear + pod_slack_x, nano_h + 2 * pod_clear + pod_slack];
@@ -200,13 +209,13 @@ B = F + gw * across;                          // back-bottom corner, resting low
 module cradle_slot() { polygon([F, B, B + 200 * up, F + 200 * up]); }
 
 module cradle_base() {                        // base, front lip and a low back ledge
-    square([B[0] + 45, 5]);
+    square([B[0] + cradle_depth, 5]);
     square([F[0] + 2, 13]);
     polygon([B + [-1, -B[1]], B + [3, -B[1]], B + 6 * up + [3, 0], B + 6 * up + [-1, 0]]);
 }
 
 module cradle_support() {                     // the tall support behind the frame
-    polygon([B + [-1, -B[1]], B + [24, -B[1]], B + 42 * up + [6, 0], B + 42 * up + [-1, 0]]);
+    polygon([B + [-1, -B[1]], B + [24, -B[1]], B + arm_h * up + [6, 0], B + arm_h * up + [-1, 0]]);
 }
 
 module cradle() {

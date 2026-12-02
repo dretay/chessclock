@@ -64,12 +64,30 @@ start() {
 	fi
 }
 
+# stop_tree PIDFILE: a restart loop and everything it started, which share its process group (start-stop-daemon
+# -b gives the loop a session of its own). Not just the loop and its child: a shell such as the countdown's
+# screens.sh only acts on SIGTERM once the command it's waiting for (a fetch) finishes, and that went on
+# running beside the next start, holding memory the board doesn't have. Waits up to 5 s for them to go,
+# then SIGKILL. 0: there was something to stop.
+stop_tree() {
+	p=$(cat "$1" 2>/dev/null) && [ -n "$p" ] || return 1
+	g=$(awk '{print $5}' "/proc/$p/stat" 2>/dev/null)
+	if [ -z "$g" ] || [ "$g" -le 1 ] || [ "$g" = "$(awk '{print $5}' /proc/$$/stat)" ]; then
+		start-stop-daemon -K -q -p "$1"; return                        # (not a group of its own: the loop alone)
+	fi
+	kill -s TERM -"$g" 2>/dev/null || return 1
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		kill -s 0 -"$g" 2>/dev/null || return 0
+		sleep 0.5
+	done
+	kill -s KILL -"$g" 2>/dev/null
+	return 0
+}
+
 stop() {
 	printf "Stopping app: "
-	start-stop-daemon -K -q -p "$SVCPIDFILE"
-	start-stop-daemon -K -q -p "$SVCRUNPIDFILE"
-	start-stop-daemon -K -q -p "$PIDFILE"
-	start-stop-daemon -K -q -p "$APPPIDFILE" && echo "OK" || echo "FAIL"
+	stop_tree "$SVCPIDFILE"
+	stop_tree "$PIDFILE" && echo "OK" || echo "FAIL"
 	rm -f "$PIDFILE" "$APPPIDFILE" "$SVCPIDFILE" "$SVCRUNPIDFILE"
 }
 

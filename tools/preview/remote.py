@@ -45,6 +45,7 @@ class Remote:
         self.mirror, self.touches, self.on_frame = False, [], None          # (the window showing the device: Mirror above)
         self.streaming = False
         self.stream_buffer = bytearray()
+        self.screen_app = None                 # (software preview of an app that sends no drawing: its screen instead)
         self.frame_arrivals = []
         self.library, self.framebuffer = library, framebuffer
         self.renderer, self.session, self.sequence = None, None, 0
@@ -76,6 +77,7 @@ class Remote:
             self.state["still"] = mode == "hardware"
             self.stop_renderer()
             self.session, self.sequence = None, 0
+            self.screen_app = None
             self.full_at = self.renew_at = 0
             self.software_at = time.monotonic()
             self.dirty = True
@@ -158,25 +160,31 @@ class Remote:
                 if self.grabber == FBGRAB_JPEG: self.grabber = FBGRAB; return   # (no libjpeg on the device yet: the bigger kind)
                 self.note = "The device's system package is too old to show its screen: update it (Get apps, or Install)"; time.sleep(3); return
             if b"FBSAME" in out or status != 0: return
-            i = max(out.find(b"FBGRAB "), out.find(b"FBJPEG ")); j = out.find(b"FBEND")
-            if i < 0 or j < 0: return
-            head, body = out[i:j].split(b"\n", 1)
-            kind = head.split()[0]
-            w, h, n = (int(v) for v in head.split()[1:4])
-            data = base64.b64decode(b"".join(body.split()))
-            if len(data) != n: return                                       # (a garbled read: the next one)
-            from PIL import Image
-            if kind == b"FBJPEG":
-                import io; img = Image.open(io.BytesIO(data)).convert("RGB")
-            else:
-                img = Image.frombytes("RGB", (w, h), zlib.decompress(data), "raw", "BGR;16")
-            img = img.resize((800, 480), Image.BILINEAR)
-            with self.cv:
-                if self.mirror == "hardware" and self.on_frame:
-                    self.on_frame(img.tobytes("raw", "BGRX"))
-                    self.note = "Hardware preview · clicks and presses go to the device"
+            if self.show_grab(out, "hardware"):
+                self.note = "Hardware preview · clicks and presses go to the device"
         except (Exception, SystemExit) as e:
             self.close(); self.note = "The device: %s" % e
+
+    def show_grab(self, out, mode):
+        """A picture of the device's screen (fbgrab's "FBGRAB/FBJPEG w h n", base64, "FBEND") to on_frame, while the
+        window is mirroring in that mode. False if there wasn't a whole one."""
+        i = max(out.find(b"FBGRAB "), out.find(b"FBJPEG ")); j = out.find(b"FBEND", i)
+        if i < 0 or j < 0: return False
+        head, body = out[i:j].split(b"\n", 1)
+        kind = head.split()[0]
+        w, h, n = (int(v) for v in head.split()[1:4])
+        data = base64.b64decode(b"".join(body.split()))
+        if len(data) != n: return False                                  # (a garbled read: the next one)
+        from PIL import Image
+        if kind == b"FBJPEG":
+            import io; img = Image.open(io.BytesIO(data)).convert("RGB")
+        else:
+            img = Image.frombytes("RGB", (w, h), zlib.decompress(data), "raw", "BGR;16")
+        img = img.resize((800, 480), Image.BILINEAR)
+        with self.cv:
+            if self.mirror != mode or not self.on_frame: return False
+            self.on_frame(img.tobytes("raw", "BGRX"))
+        return True
 
     def grab_software(self):
         """Read a batch of drawing calls and send it to the local renderer."""
@@ -205,6 +213,23 @@ class Remote:
                     error = self.renderer.stderr.read().decode(errors="replace").strip()
                     self.stop_renderer()
                     self.note = error or "The software renderer exited. Select Local, then Remote Software to reconnect."
+                # (an app that draws straight to the screen, the chess clock: pictures of it instead, as the
+                # hardware preview shows; usb_stream.py says which with "DRAWAPP NAME draws|screen")
+                for m in re.finditer(rb"DRAWAPP (\S+) (draws|screen)", self.stream_buffer):
+                    self.screen_app = m.group(1).decode() if m.group(2) == b"screen" else None
+                    if self.screen_app: self.stop_renderer(); self.session, self.sequence = None, 0
+                while True:
+                    i = max(self.stream_buffer.find(b"FBJPEG "), self.stream_buffer.find(b"FBGRAB "))
+                    j = self.stream_buffer.find(b"FBEND", i) if i >= 0 else -1
+                    if j < 0: break
+                    block = bytes(self.stream_buffer[i:j + len(b"FBEND")])
+                    del self.stream_buffer[i:j + len(b"FBEND")]
+                    self.cv.release()
+                    try: shown = self.show_grab(block, "software")
+                    finally: self.cv.acquire()
+                    if shown and self.screen_app:
+                        self.note = "Software preview · %s draws straight to its screen: showing the screen itself" % self.screen_app
+                self.stream_buffer[:] = re.sub(rb"DRAWAPP \S+ (?:draws|screen)\r?\n|FBSAME\r?\n", b"", self.stream_buffer)
                 while True:
                     end = self.stream_buffer.find(b"\nDRAWEND")
                     if end < 0:
@@ -216,7 +241,7 @@ class Remote:
                         self.replay_packet(*match.groups())
                 if b"__DRAWEXIT" in self.stream_buffer or len(self.stream_buffer) > MAX_PENDING * 2:
                     raise ValueError("USB drawing session ended")
-                if self.session is None and now - self.software_at > 12:
+                if self.session is None and not self.screen_app and now - self.software_at > 12:
                     self.note = "Waiting for the device's drawing stream"
         except (Exception, SystemExit) as e:
             self.close()
@@ -279,6 +304,7 @@ class Remote:
 
     def close(self):
         self.streaming = False
+        self.screen_app = None
         if self.port:
             try: self.port.close()
             except Exception: pass

@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# ntpd -S runs this with what happened: "step" (the clock was set), "stratum" (in step with a
+# server), "periodic" (still in step, every 11 minutes or so), or "unsync". When the time came from
+# the network: /var/run/ntp-synced's time says when (Settings > Device shows it), and the time is
+# saved on the SD card for after a power cut (/apps/data/system/clock, as the countdown saves it).
+#
+case "$1" in
+	step|stratum|periodic)
+		touch /var/run/ntp-synced
+		C=/apps/data/system/clock
+		[ -d "${C%/*}" ] && date +%s > "$C.ntp" && mv -f "$C.ntp" "$C"   # (its own temporary name: the countdown writes $C.tmp)
+		;;
+	unsync)
+		rm -f /var/run/ntp-synced
+		;;
+esac
+exit 0

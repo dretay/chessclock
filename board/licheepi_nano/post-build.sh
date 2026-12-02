@@ -18,5 +18,10 @@ rm -f "${TARGET_DIR}/etc/init.d/S50crond"
 cp "${BR2_EXTERNAL_LICHEEPI_NANO_PATH}/board/licheepi_nano/VERSION" "${TARGET_DIR}/etc/base-version"
 mkdir -p "${TARGET_DIR}/mnt/boot"
 
+# - the time zone (Settings > Device > Time zone): /etc/localtime leads to a link on the apps partition,
+#   which S00app makes (New York) and Device settings change. (Without the partition: UTC.)
+ln -sfn /apps/data/system/localtime "${TARGET_DIR}/etc/localtime"
+rm -f "${TARGET_DIR}/etc/timezone"
+
 mkdir -p "${TARGET_DIR}/etc/default"
 echo 'SEEDRNG_ARGS="--seed-dir=/apps/data/system/seedrng"' > "${TARGET_DIR}/etc/default/seedrng"
