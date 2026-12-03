@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# WiFi: the Pi Zero W's own chip (brcmfmac, loaded by mdev), then wpa_supplicant and DHCP, as the Nano's
+# ESP32 WiFi does (package/esp-hosted-nano/S35wifi: the networks on the apps partition, network time
+# once DHCP has an address). In the background, so the boot isn't held up.
+#
+
+LOG=/var/log/wifi.log
+CONF=/etc/wpa_supplicant.conf
+grep -q " /apps " /proc/mounts && CONF=/apps/data/wifi/wpa_supplicant.conf
+
+start_wifi() {
+	n=0
+	while [ ! -d /sys/class/net/wlan0 ]; do
+		n=$((n + 1)); [ $n -gt 30 ] && { echo "wifi: no wlan0 (brcmfmac didn't start: dmesg)"; return 1; }
+		sleep 1
+	done
+	ip link set wlan0 up
+	# the chip's power saving off: with it (brcmfmac turns it on), pings lost one in five, 10-80 ms, and
+	# a copy over SSH crawled at 15-60 KB/s, then dropped (tried on the board, 3 Dec 2026). A powered
+	# display, so the few milliwatts don't matter
+	iw dev wlan0 set power_save off 2>/dev/null || echo "wifi: couldn't turn power saving off"
+	if [ ! -f "$CONF" ]; then
+		mkdir -p "$(dirname "$CONF")"
+		(umask 077 && cp /etc/wpa_supplicant.conf "$CONF")
+	fi
+	wpa_supplicant -B -i wlan0 -c "$CONF" -P /var/run/wpa_supplicant.pid
+	udhcpc -b -i wlan0 -p /var/run/udhcpc.wlan0.pid -x hostname:"$(hostname)"
+	echo "wifi: wlan0 up"
+}
+
+case "$1" in
+	start)
+		printf "Starting wifi: "
+		mkdir -p /var/log
+		( start_wifi ) >>$LOG 2>&1 &
+		echo "OK (in the background, see $LOG)"
+		;;
+	stop)
+		printf "Stopping wifi: "
+		killall ntpd udhcpc wpa_supplicant 2>/dev/null
+		ip link set wlan0 down 2>/dev/null
+		echo "OK"
+		;;
+	restart)
+		"$0" stop; sleep 1; "$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"; exit 1
+		;;
+esac

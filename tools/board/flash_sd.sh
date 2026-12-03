@@ -5,7 +5,8 @@
 #   DIST_DIR   the build's output (with sdcard.img, boot.vfat, rootfs.ext4, ...)
 #   (default)  the base system only: the boot partition (1) and both root slots (2 and 4), so the
 #              apps and their settings (partition 3) stay as they are; slot A starts
-#   --uboot    U-Boot too (needed when uboot.fragment or U-Boot itself changed)
+#   --uboot    U-Boot too (needed when uboot.fragment or U-Boot itself changed). The Pi Zero W's
+#              (build/images-pi0w) is on its boot partition, written each time: no --uboot
 #   --relayout the whole sdcard.img, the apps and their settings kept: once, for a card laid out by an
 #              older build (before the two root slots, or a smaller apps partition). They're copied off
 #              the card first and back after; the board grows their filesystem to fill the partition.
@@ -31,9 +32,14 @@ DIST=${args[0]}
 DISK=${args[1]}
 [ -n "$DIST" ] || { sed -n '2,15p' "$0"; exit 1; }
 [ -n "$all" ] && [ -n "$relayout" ] && { echo "--all or --relayout, not both"; exit 1; }
-for f in sdcard.img boot.vfat rootfs.ext4 apps.ext4 u-boot-sunxi-with-spl.bin; do
+BOARD=$(cat "$DIST/board" 2>/dev/null || echo licheepi-nano)
+need="sdcard.img boot.vfat rootfs.ext4 apps.ext4"
+[ "$BOARD" = licheepi-nano ] && need="$need u-boot-sunxi-with-spl.bin"
+for f in $need; do
 	[ -f "$DIST/$f" ] || { echo "no $f in $DIST (is it a build's output folder?)"; exit 1; }
 done
+[ -n "$uboot" ] && [ "$BOARD" != licheepi-nano ] && { echo "--uboot: the $BOARD's U-Boot is on the boot partition, written anyway"; uboot=; }
+echo "a build for: $BOARD$( [ -f "$DIST/display" ] && echo ", display: $(cat "$DIST/display")")$( [ -f "$DIST/usb" ] && echo ", USB: $(cat "$DIST/usb")")"
 
 if [ -z "$DISK" ]; then
 	disks=$(diskutil list external physical | sed -n 's|^\(/dev/disk[0-9]*\) .*|\1|p')

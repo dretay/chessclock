@@ -1,0 +1,71 @@
+#!/bin/sh
+#
+# SSH, for the developer (in place of Buildroot's own S50dropbear): dropbear, only while the device is in
+# developer mode. Until a key is in /apps/data/system/ssh/authorized_keys, root's password logs in (the
+# initial one, "root": configs/pi0w_defconfig), once, to add one (tools/board/ssh_setup.py ADDRESS); with
+# a key there, keys only: no passwords at all. (The password itself stays in the read-only /etc/shadow,
+# but nothing takes it any more: the consoles are shells without a login.) Both only while
+# the device is in developer mode (no /apps/data/locked: Settings > Device > Developer, or `app unlock`).
+# A loop checks every few seconds and starts or stops it as that changes. Its host key is made the first
+# time and kept on the apps partition, so the Mac knows it across base updates. Physical access stays the
+# trust otherwise: the consoles (USB, the header UART) are root shells without a password, as on the Nano.
+#
+
+KEYS=/apps/data/system/ssh
+HOSTKEY=$KEYS/dropbear_ed25519_host_key
+PID=/var/run/dropbear.pid
+WATCH=/var/run/dropbear-watch.pid
+
+running() { [ -f $PID ] && kill -0 "$(cat $PID)" 2>/dev/null; }
+# keys only once there's a key (a line with one in authorized_keys)
+mode() { grep -qE '^(ssh-|ecdsa-)' $KEYS/authorized_keys 2>/dev/null && echo keys || echo password; }
+
+watch() {
+	while true; do
+		if [ ! -f /apps/data/locked ] && grep -q " /apps " /proc/mounts; then
+			want=$(mode)
+			# (a key just added: started again with keys only. Stopping the server leaves its sessions:
+			# the one that added the key carries on)
+			if running && [ "$want" != "$(cat $PID.mode 2>/dev/null)" ]; then
+				kill "$(cat $PID)"; rm -f $PID; sleep 1
+			fi
+			if ! running; then
+				mkdir -p $KEYS && chmod 700 $KEYS
+				[ -f $HOSTKEY ] || dropbearkey -t ed25519 -f $HOSTKEY >/dev/null 2>&1
+				# -s -g: no password logins at all (with a key); -R not used (the host key's on the apps
+				# partition, -r)
+				if [ "$want" = keys ]; then
+					dropbear -s -g -r $HOSTKEY -P $PID -p 22 && echo "ssh: on (developer mode), keys only"
+				else
+					dropbear -r $HOSTKEY -P $PID -p 22 && echo "ssh: on (developer mode), the initial password until a key is added"
+				fi
+				echo "$want" > $PID.mode
+			fi
+		elif running; then
+			kill "$(cat $PID)"; rm -f $PID; echo "ssh: off (signed apps only)"
+		fi
+		sleep 5
+	done
+}
+
+case "$1" in
+	start)
+		printf "Starting ssh (developer mode only): "
+		mkdir -p /var/log
+		( watch ) </dev/null >>/var/log/ssh.log 2>&1 &
+		echo $! > $WATCH
+		echo "OK"
+		;;
+	stop)
+		printf "Stopping ssh: "
+		[ -f $WATCH ] && kill "$(cat $WATCH)" 2>/dev/null; rm -f $WATCH
+		running && kill "$(cat $PID)"; rm -f $PID
+		echo "OK"
+		;;
+	restart|reload)
+		"$0" stop; "$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"; exit 1
+		;;
+esac

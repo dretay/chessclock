@@ -1,0 +1,6 @@
+#!/bin/sh
+# serial-shell TTY: a root shell on /dev/TTY at 115200, as the Nano's consoles are (physical access is the
+# trust: board/licheepi_nano/post-build.sh); without the port (the Pi's header UART with the LCD: its pins
+# are the display's), nothing, so init doesn't start it again and again.
+[ -c "/dev/$1" ] || exec sleep 2147483647
+exec getty -n -l /bin/sh -L 115200 "$1" vt100

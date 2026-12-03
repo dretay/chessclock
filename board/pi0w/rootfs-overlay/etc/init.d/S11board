@@ -1,0 +1,27 @@
+#!/bin/sh
+#
+# The Pi Zero W's differences from the Nano, for what the apps expect (after mdev, S10mdev):
+# - the touch chip's bus as /dev/i2c-0, where the apps look for it (VACATION_TOUCH_BUS, FBCLOCK_TOUCH_BUS):
+#   here it's software I2C on GPIO 26/27 (config.txt), whose number Linux picks
+# - the CPU's speed: the kernel's default governor (bcmrpi_defconfig's powersave) holds it at its lowest,
+#   700 MHz; ondemand gives the 1 GHz when it's busy (always, with the countdown drawing), as Raspberry Pi
+#   OS sets it. The firmware still slows it down itself if it gets too hot.
+#
+case "$1" in
+	start)
+		if [ ! -e /dev/i2c-0 ]; then
+			for d in /sys/class/i2c-dev/i2c-*; do
+				[ -e "$d/name" ] || continue
+				case "$(cat "$d/name")" in *i2c-gpio*|*i2c@*) ln -sfn "/dev/${d##*/}" /dev/i2c-0; break ;; esac
+			done
+		fi
+		for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+			[ -w "$g" ] && echo ondemand > "$g"
+		done
+		;;
+	stop|restart|reload)
+		;;
+	*)
+		echo "Usage: $0 {start}"; exit 1
+		;;
+esac

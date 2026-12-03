@@ -11,8 +11,9 @@ Pushes are merged (a slider dragged sends the last place only); the port is let 
 seconds, so deploy.py and the other board tools can have it.
 
 Hardware preview pulls framebuffer images with fbgrab and hands BGRX frames to on_frame. Software
-preview pulls draw batches from the countdown and replays them on the Mac. Both use the USB console
-and forward touch events to /tmp/remote-touch. Touches take priority over the next capture.
+preview pulls draw batches from the countdown and replays them on the Mac. Both use the board's console
+(its USB port, the CP2102, or SSH over its WiFi: boardlib.find_port, looked for again each time it
+connects) and forward touch events to /tmp/remote-touch. Touches take priority over the next capture.
 """
 import base64, json, os, re, subprocess, sys, threading, time, zlib
 
@@ -55,6 +56,7 @@ class Remote:
         self.full_at = 0.0                     # (when a whole picture was last asked for, not "the same as before")
         self.cv = threading.Condition()
         self.port = None
+        self.via = "USB"                                  # (how it's connected, for the notes)
         threading.Thread(target=self.run, daemon=True).start()
 
     def set(self, **kw):
@@ -127,9 +129,15 @@ class Remote:
     def connect(self):
         import boardlib, serial
         if self.port: return True
-        dev = boardlib.board_usb_port()
-        if not dev: self.note = "No device on USB (its micro-USB port, plugged into this Mac)"; return False
-        self.port = serial.Serial(dev, boardlib.BAUD, timeout=0.02)
+        dev = boardlib.find_port()
+        if dev.startswith("ssh://"):                        # (over the board's WiFi: tools/board/ssh_setup.py)
+            self.port = boardlib.SshPort(dev[len("ssh://"):], timeout=0.02)
+            self.via = "WiFi (%s)" % dev.split("@")[-1]
+        elif os.path.exists(dev):
+            self.port = serial.Serial(dev, boardlib.BAUD, timeout=0.02)
+            self.via = "USB" if dev == boardlib.board_usb_port() else "serial"
+        else:
+            self.note = "No device: its USB port plugged into this Mac, or SSH over WiFi (tools/board/ssh_setup.py)"; return False
         boardlib.login(self.port)
         return True
 
@@ -161,7 +169,7 @@ class Remote:
                 self.note = "The device's system package is too old to show its screen: update it (Get apps, or Install)"; time.sleep(3); return
             if b"FBSAME" in out or status != 0: return
             if self.show_grab(out, "hardware"):
-                self.note = "Hardware preview · clicks and presses go to the device"
+                self.note = "Hardware preview over %s · clicks and presses go to the device" % self.via
         except (Exception, SystemExit) as e:
             self.close(); self.note = "The device: %s" % e
 

@@ -204,7 +204,7 @@ def get_apps(fx, t, tp, start, scene, ui_dir):
         return
     # (the apps; a runtime only when it's installed and the catalog has a newer one: the system package
     # itself, say, with this page in it)
-    entries = [a for a in cat.get("apps", []) if a.get("kind") != "runtime" or catalog.status(a, ROOT) == "Update"]
+    entries = [a for a in cat.get("apps", []) if catalog.for_this_board(a) and (a.get("kind") != "runtime" or catalog.status(a, ROOT) == "Update")]
     entries.sort(key=lambda a: a.get("kind") != "runtime")             # (runtime updates first: on page 1)
     base = catalog.base_entry(cat)
     state = catalog.slots() if base else {}

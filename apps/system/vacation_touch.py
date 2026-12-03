@@ -4,6 +4,11 @@ Touch: the board's NS2009 resistive touch chip, polled over I2C (the same chip a
 tested reading sequence as the chess clock's, apps/chess/fbclock.py). Calibration comes from the
 TOUCH_* keys in vacation.conf.
 
+EvdevTouch: without the chip, a touch screen Linux has as an input device (/dev/input/event*: one with
+absolute X and Y, such as a USB touch controller: Adafruit's TFP401 HDMI board's, on the Pi Zero W built
+with tools/build/build.sh --usb-touch). Calibrated the same way (TOUCH_*, Settings > Calibrate touch), its
+raw readings the device's own; it's looked for again every few seconds, so it can be plugged in later.
+
 ScriptTouch: for previews on a desktop. Reads presses from a file, one per line:
     START_SECONDS X Y HOLD_SECONDS
 (# starts a comment). Times are on the shared preview clock (VACATION_SIM_CLOCK), so a script can
@@ -11,7 +16,7 @@ open Settings, tap through it and come back to the countdown.
 
 poll() returns a list of events: ("down", x, y), ("move", x, y), ("up", x, y).
 """
-import fcntl, os, time
+import fcntl, os, struct, time
 
 
 class Touch:
@@ -47,7 +52,7 @@ class Touch:
             real = cls(bus, conf)
         except OSError as e:
             print("vacation: no touch chip on %s: %s" % (bus, e), flush=True)
-            real = None
+            real = EvdevTouch(conf) if os.path.isdir("/sys/class/input") else None
         # (the Mac's Remote, over USB: presses written into REMOTE_TOUCH, beside the real ones)
         return WithRemote(real, RemoteTouch(REMOTE_TOUCH)) if os.path.isdir("/apps/system") else real
 
@@ -93,6 +98,98 @@ class Touch:
         if self.quiet < 2 or now - self.last_pressed < self.RELEASE_SECS: return []
         was_down, self.down, self.samples, self.quiet = self.down, False, [], 0
         return [("up",) + self.pos] if was_down else []
+
+
+class EvdevTouch:
+    """A touch screen that's a Linux input device (see the module docstring): its absolute X/Y (or the
+    first multi-touch contact's) and BTN_TOUCH (or BTN_LEFT: a controller that says it's a mouse), as
+    down/move/up in screen pixels."""
+    EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
+    ABS_X, ABS_Y, ABS_MT_X, ABS_MT_Y = 0x00, 0x01, 0x35, 0x36
+    BTN_LEFT, BTN_TOUCH = 0x110, 0x14A
+    EVENT = struct.Struct("llHHi")                 # struct input_event: time (two longs), type, code, value
+    RESCAN_SECS = 3
+
+    def __init__(self, conf, width=800, height=480):
+        self.width, self.height = width, height
+        self.fd, self.name, self.next_scan = None, None, 0.0
+        self.x = self.y = 0; self.touching = self.down = False
+        self.pos, self.raw, self.buf = (0, 0), (0, 0), b""
+        self.conf = conf
+        self.cfg = self._cfg(0, 4095, 0, 4095)
+        self._find()
+
+    def _cfg(self, x0, x1, y0, y1):
+        def num(k, d):
+            try: return int(self.conf.get(k, d))
+            except (ValueError, TypeError): return d
+        return {k: num(k, d) for k, d in (("TOUCH_X_MIN", x0), ("TOUCH_X_MAX", x1), ("TOUCH_Y_MIN", y0),
+                                           ("TOUCH_Y_MAX", y1), ("TOUCH_SWAP_XY", 0))}
+
+    @staticmethod
+    def _absinfo(fd, code):
+        """(min, max) of an absolute axis: EVIOCGABS(code), struct input_absinfo (six ints)."""
+        buf = bytearray(24)
+        fcntl.ioctl(fd, (2 << 30) | (24 << 16) | (ord("E") << 8) | (0x40 + code), buf)
+        return struct.unpack("6i", buf)[1:3]
+
+    def _find(self):
+        """Open the first input device with absolute X and Y (a touch screen, not a keyboard or the HDMI's
+        remote control)."""
+        self.next_scan = time.monotonic() + self.RESCAN_SECS
+        base = "/sys/class/input"
+        for ev in sorted(os.listdir(base) if os.path.isdir(base) else [], key=lambda n: (len(n), n)):
+            if not ev.startswith("event"): continue
+            try:
+                bits = int(open(os.path.join(base, ev, "device", "capabilities", "abs")).read().split()[-1], 16)
+            except (OSError, ValueError, IndexError): continue
+            if bits & 3 != 3: continue
+            try:
+                fd = os.open("/dev/input/" + ev, os.O_RDONLY | os.O_NONBLOCK)
+                (x0, x1), (y0, y1) = self._absinfo(fd, self.ABS_X), self._absinfo(fd, self.ABS_Y)
+            except OSError: continue
+            try: self.name = open(os.path.join(base, ev, "device", "name")).read().strip()
+            except OSError: self.name = ev
+            self.fd, self.cfg = fd, self._cfg(x0, x1, y0, y1)
+            print("vacation: touch: %s (/dev/input/%s, x %d-%d, y %d-%d)" % (self.name, ev, x0, x1, y0, y1), flush=True)
+            return True
+        return False
+
+    def to_screen(self, rx, ry):
+        return Touch.to_screen(self, rx, ry)
+
+    def poll(self, now=None):
+        if self.fd is None:
+            if time.monotonic() < self.next_scan or not self._find(): return []
+        try:
+            data = os.read(self.fd, self.EVENT.size * 64)
+        except BlockingIOError:
+            return []
+        except OSError:                                              # (unplugged: look for it again)
+            try: os.close(self.fd)
+            except OSError: pass
+            self.fd = None; self.buf = b""
+            was_down, self.down, self.touching = self.down, False, False
+            print("vacation: touch: %s went away" % self.name, flush=True)
+            return [("up",) + self.pos] if was_down else []
+        self.buf += data
+        out, n = [], self.EVENT.size
+        while len(self.buf) >= n:
+            _, _, typ, code, value = self.EVENT.unpack(self.buf[:n]); self.buf = self.buf[n:]
+            if typ == self.EV_ABS:
+                if code in (self.ABS_X, self.ABS_MT_X): self.x = value
+                elif code in (self.ABS_Y, self.ABS_MT_Y): self.y = value
+            elif typ == self.EV_KEY and code in (self.BTN_TOUCH, self.BTN_LEFT):
+                self.touching = value != 0
+            elif typ == self.EV_SYN and code == 0:                   # (SYN_REPORT: one whole reading)
+                p = self.to_screen(self.x, self.y)
+                if self.touching and not self.down:
+                    self.down, self.raw, self.pos = True, (self.x, self.y), p; out.append(("down",) + p)
+                elif self.touching and abs(p[0] - self.pos[0]) + abs(p[1] - self.pos[1]) >= 4:
+                    self.pos = p; out.append(("move",) + p)
+                elif not self.touching and self.down:
+                    self.down = False; out.append(("up",) + self.pos)
+        return out
 
 
 class ScriptTouch:

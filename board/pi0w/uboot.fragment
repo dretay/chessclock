@@ -1,0 +1,12 @@
+# Changes on top of mainline U-Boot's rpi_0_w_defconfig
+
+# boot straight away, no key press to stop it, no USB scan (the Nano's uboot.fragment)
+CONFIG_BOOTDELAY=-2
+# CONFIG_USE_PREBOOT is not set
+CONFIG_USE_BOOTCOMMAND=y
+CONFIG_BOOTCOMMAND="load mmc 0:1 ${scriptaddr} boot.scr && source ${scriptaddr}"
+CONFIG_CMD_SETEXPR=y
+# the environment the size the board's fw_env.config says (the Nano's: board/licheepi_nano/rootfs-overlay)
+CONFIG_ENV_SIZE=0x10000
+# (its video stays on: the Pi's board code needs it for the device tree's simple-framebuffer, and it's
+# over in a moment, Linux's display taking over)

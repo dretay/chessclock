@@ -125,6 +125,19 @@ def pack(name, key=None, board=True):
 BOARD = "licheepi-nano"
 
 
+def board_of(images):
+    """The board a build's output folder is for (its board file, from post-image.sh; before there was one:
+    the Nano)."""
+    try: return open(os.path.join(images, "board")).read().strip() or BOARD
+    except OSError: return BOARD
+
+
+def base_name(images, version):
+    """The base update's name: base-VERSION for the Nano (as it always was), base-BOARD-VERSION for another."""
+    b = board_of(images)
+    return "base-%s" % version if b == BOARD else "base-%s-%s" % (b, version)
+
+
 def pack_base(images, key=None, out_dir=None):
     """A base system update from a build's output folder: (the .img.gz, the .sig or None)."""
     img, vfile = os.path.join(images, "rootfs.ext4"), os.path.join(images, "base-version")
@@ -133,7 +146,7 @@ def pack_base(images, key=None, out_dir=None):
     version = open(vfile).read().strip()
     assert version and all(c.isdigit() or c == "." for c in version), "base-version: numbers and dots (%r)" % version
     out_dir = out_dir or os.path.join(REPO, "build", "packages"); os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, "base-%s.img.gz" % version)
+    out = os.path.join(out_dir, "%s.img.gz" % base_name(images, version))
     image_size, image_sha = file_hash(img)
     with open(img, "rb") as src, open(out + ".part", "wb") as f:
         with gzip.GzipFile(fileobj=f, mode="wb", compresslevel=6, mtime=0, filename="") as gz:
@@ -141,7 +154,7 @@ def pack_base(images, key=None, out_dir=None):
     os.replace(out + ".part", out)
     print("%s: base %s, %d bytes (%d unpacked)" % (os.path.relpath(out, REPO), version, os.path.getsize(out), image_size))
     if not key: return out, None
-    meta = {"id": "base", "name": "Base system", "version": version, "api": 1, "kind": "base", "board": BOARD,
+    meta = {"id": "base", "name": "Base system", "version": version, "api": 1, "kind": "base", "board": board_of(images),
             "image-size": image_size, "image-sha512": image_sha}
     sig = sign(out, meta, key)
     print("signed:", os.path.relpath(sig, REPO))

@@ -1,0 +1,40 @@
+# The Pi's boot firmware's settings (the boot partition's config.txt): it starts U-Boot, which runs
+# boot.scr (the root slot: boot.cmd). The display is display.txt's (below): display-lcd.txt or
+# display-hdmi.txt, picked when building (tools/build/build.sh --board pi0w --display lcd|hdmi); to
+# change it on a card, copy the other one over display.txt on the boot partition.
+# https://www.raspberrypi.com/documentation/computers/config_txt.html
+
+kernel=u-boot.bin
+arm_64bit=0
+start_file=start.elf
+fixup_file=fixup.dat
+
+# no rainbow square, no waiting
+disable_splash=1
+boot_delay=0
+
+# the GPU keeps only what KMS needs (the display's memory comes from CMA, Linux's)
+gpu_mem=64
+
+# the mini UART on GPIO 14 (TX, header pin 8) and 15 (RX, pin 10) set up by the firmware: U-Boot needs it
+# (without it U-Boot stops before it prints or draws anything: tried on the board, 3 Dec 2026), and it's
+# where U-Boot's messages go. Linux's console is the USB port (ttyGS0, as on the Nano); Bluetooth keeps the
+# good UART (ttyAMA0), on its own pins. With the LCD, Linux gives GPIO 14/15 back to the display
+# (display-lcd.txt: uart1=off).
+enable_uart=1
+
+# the micro-USB port marked USB: a USB device (the Mac's serial port, ttyGS0), not a host. Built with
+# --usb-touch (post-image.sh): dr_mode=host, for a USB touch controller (the TFP401 HDMI board's); the
+# console is then the header UART's (pins 8 and 10)
+dtoverlay=dwc2,dr_mode=peripheral
+
+# no analogue sound on the Pi Zero (its PWM pins: the display, the backlight)
+dtparam=audio=off
+
+# the touch chip (NS2009, I2C address 0x48): software I2C on GPIO 26 (SDA) and 27 (SCL), free with either
+# display. board/pi0w/rootfs-overlay/etc/init.d/S11board makes it /dev/i2c-0, as on the Nano. It needs
+# pull-ups: 4.7k from each line to 3.3 V (the Nano had none on its bus and every transfer timed out).
+dtoverlay=i2c-gpio,i2c_gpio_sda=26,i2c_gpio_scl=27
+
+[all]
+include display.txt

@@ -63,6 +63,15 @@ def board(command, secs=60):
         port.close()                                                        # (push_to_board.py opens it too)
 
 
+def board_id():
+    """Which board is plugged in (its /etc/board: licheepi-nano, pi0w; a base system from before the file:
+    the Nano). Sets BOARD for tools/apps/layout.py, so what's compiled is compiled for it."""
+    status, out = board("cat /etc/board 2>/dev/null || echo licheepi-nano", 30)
+    b = (out or "").strip().split()[-1] if status == 0 and (out or "").strip() else "licheepi-nano"
+    os.environ["BOARD"] = b
+    return b
+
+
 def push(pairs, force=False):
     cmd = [sys.executable, os.path.join(HERE, "push_to_board.py"), "--keep-running"] + (["--force"] if force else []) + pairs
     if subprocess.run(cmd).returncode: sys.exit("copying to the board failed")
@@ -85,6 +94,9 @@ def deploy_base(a):
     if status is None or status: sys.exit("the board can't take base updates yet:\n%s" % (out or "no answer"))
     print(out)
     import pack
+    here, built = board_id(), pack.board_of(images)
+    if here != built: sys.exit("%s is a build for %s, and the board is %s: the build for it (tools/build/build.sh%s)" % (
+        os.path.relpath(images, REPO), built, here, " --board pi0w" if here == "pi0w" else " --wifi"))
     if pass_stdin: pack._passphrases[key] = sys.stdin.readline().rstrip("\n")
     pkg, sig = pack.pack_base(images, key)
     size = os.path.getsize(pkg) + os.path.getsize(sig)
@@ -138,6 +150,7 @@ def main(argv=None):
     import importlib.util                                                       # (pyserial there? before asking for the passphrase)
     if not importlib.util.find_spec("serial"): sys.exit("%s has no pyserial: run it with uv run (tools/setup.sh; see docs/tools.md)" % sys.executable)
 
+    if board_id() != "licheepi-nano": print("the board is a %s: compiling for it" % os.environ["BOARD"])
     if signed:
         import pack
         if pass_stdin:                                                         # (the previewer's: one line on stdin, not a prompt)

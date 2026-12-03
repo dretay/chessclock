@@ -101,6 +101,17 @@ def main():
         expect("base: Update (newer than the running one)", catalog.base_status(b) == "Update", catalog.base_status(b))
         expect("base: none on a card without slots", catalog.base_status(b, {}) is None)
         expect("base: another board's is ignored", catalog.base_entry(dict(cat, base=dict(b, board="orangepi"))) is None)
+        pi = dict(b, board="pi0w", version="2025.02.20.9")
+        expect("base: each board's from \"bases\"", catalog.base_entry(dict(cat, bases={"pi0w": pi, "licheepi-nano": b})) == b)
+        nano, catalog.BOARD = catalog.BOARD, "pi0w"
+        try:
+            expect("  the Pi's on a Pi", catalog.base_entry(dict(cat, bases={"pi0w": pi, "licheepi-nano": b})) == pi)
+            expect("  and not the Nano's \"base\"", catalog.base_entry(cat) is None)
+            expect("apps: a Pi isn't offered the Nano's compiled ones", not catalog.for_this_board({"id": "system"})
+                   and catalog.for_this_board({"id": "castle"}) and catalog.for_this_board({"id": "system", "board": "pi0w"}))
+        finally:
+            catalog.BOARD = nano
+        expect("apps: the Nano is offered them all", catalog.for_this_board({"id": "system"}) and catalog.for_this_board({"id": "castle"}))
         seen = []
         out = catalog.install_base(b, work, progress=lambda f: seen.append(f), say=lambda s: seen.append(s))
         expect("base: installs it into the other slot", open(slot_b, "rb").read(len(image)) == image, out)

@@ -1,0 +1,27 @@
+# On top of the Pi kernel's bcmrpi_defconfig
+
+# the display built in, not modules: the app's splash (S00app) draws before mdev loads modules (S10mdev)
+CONFIG_DRM=y
+CONFIG_DRM_VC4=y
+CONFIG_SND=y
+CONFIG_SND_SOC=y
+CONFIG_BACKLIGHT_CLASS_DEVICE=y
+CONFIG_DRM_PANEL_SIMPLE=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_BACKLIGHT_PWM=y
+CONFIG_PWM_BCM2835=y
+# the touch chip's bus (software I2C) and /dev/i2c-N
+CONFIG_I2C_GPIO=y
+CONFIG_I2C_CHARDEV=y
+# the screen is the app's alone: no text console or penguin on it
+# CONFIG_FRAMEBUFFER_CONSOLE is not set
+# CONFIG_LOGO is not set
+
+# the USB port as a serial port (ttyGS0), built in so it's there at once, as on the Nano
+CONFIG_USB_DWC2=y
+CONFIG_USB_GADGET=y
+CONFIG_USB_G_SERIAL=y
+
+# the watchdog (S01watchdog), swap (S01swap: off on this board, it has the memory)
+CONFIG_BCM2835_WDT=y
+CONFIG_WATCHDOG=y

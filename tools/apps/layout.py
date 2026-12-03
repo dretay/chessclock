@@ -15,6 +15,10 @@ The board's compiler comes from tools/build/build.sh's build tree (its licheepi-
 base image licheepi-nano-mybase:2025.02) when that's there; otherwise from the base image alone (DEV_IMAGE,
 default licheepi-nano-mybase:2025.02: its own first build has the same compiler). Apple's `container`,
 or else Docker. --local: no container: $CC (default cc, the desktop's own) compiles, for the Mac or inside the build itself.
+
+BOARD (environment): which board's compiler, licheepi-nano (default) or pi0w (the Pi Zero W: ARMv6 with
+hardware floating point, its own build tree, licheepi-out-pi0w-2025, from tools/build/build.sh --board
+pi0w; tools/board/deploy.py sets it from the board it's plugged into).
 """
 import fnmatch, json, os, shutil, subprocess, sys
 
@@ -52,9 +56,12 @@ def _in_container(name, script):
     runner = shutil.which("container") or shutil.which("docker")
     if not runner: sys.exit("needs Apple's container tool or Docker, to compile %s for the board" % name)
     volume = None
-    if os.path.basename(runner) == "container" and "DEV_IMAGE" not in os.environ:
-        for v in ("licheepi-out-wifi-2025", "licheepi-out-2025"):
+    pi = os.environ.get("BOARD") == "pi0w"
+    if os.path.basename(runner) == "container" and ("DEV_IMAGE" not in os.environ or pi):
+        for v in (("licheepi-out-pi0w-2025",) if pi else ("licheepi-out-wifi-2025", "licheepi-out-2025")):
             if subprocess.run([runner, "volume", "inspect", v], capture_output=True).returncode == 0: volume = v; break
+    if pi and not volume:                                       # (the base image's own compiler is the Nano's)
+        sys.exit("compiling %s for the Pi Zero W needs its build tree: tools/build/build.sh --board pi0w, once" % name)
     where = (["-v", "%s:/root/buildroot" % volume, os.environ.get("BASE_IMAGE", "licheepi-nano-mybase:2025.02")] if volume
              else [os.environ.get("DEV_IMAGE", "licheepi-nano-mybase:2025.02")])
     r = subprocess.run([runner, "run", "--rm", "-v", "%s:/src" % REPO] + where + ["sh", "-c", "CC=%s; %s" % (BOARD_CC, script)],

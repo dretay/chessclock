@@ -79,7 +79,10 @@ def main():
         m = layout.manifest(n)
         if gh("release", "view", "%s-%s" % (n, m["version"]), "-R", repo, check=False).returncode == 0:
             sys.exit("%s %s is already published: bump its version in apps/%s/app.json" % (n, m["version"], n))
-    base_published = with_base and gh("release", "view", "base-%s" % base_version, "-R", repo, check=False).returncode == 0
+    base_board = pack.board_of(images) if with_base else None
+    if names and os.environ.get("BOARD", pack.BOARD) != pack.BOARD:
+        sys.exit("the catalog's apps are the Nano's (its compiler): publish them without BOARD=%s" % os.environ["BOARD"])
+    base_published = with_base and gh("release", "view", pack.base_name(images, base_version), "-R", repo, check=False).returncode == 0
 
     tmp = tempfile.mkdtemp(prefix="publish-")
     # the catalog as it is (if there is one yet)
@@ -104,11 +107,14 @@ def main():
         print("published %s" % tag)
 
     if with_base:
-        tag = "base-%s" % base_version
+        tag = pack.base_name(images, base_version)
         url = "https://github.com/%s/releases/download/%s/" % (repo, tag)
-        name = "base-%s.img.gz" % base_version
+        name = "%s.img.gz" % tag
+        # (each board's base: "bases" by board; the Nano's also as "base", where boards from before "bases" look)
+        bases = catalog.setdefault("bases", {})
+        if catalog.get("base") and pack.BOARD not in bases: bases[pack.BOARD] = catalog["base"]
         if base_published:                                # (already a release: the catalog points at it again)
-            if (catalog.get("base") or {}).get("version") == base_version:
+            if (bases.get(base_board) or {}).get("version") == base_version:
                 sys.exit("base %s is already published, and in the catalog: bump board/licheepi_nano/VERSION and rebuild" % base_version)
             assets = json.loads(gh("release", "view", tag, "-R", repo, "--json", "assets").stdout)["assets"]
             size = next((x["size"] for x in assets if x["name"] == name), None)
@@ -118,10 +124,11 @@ def main():
             pkg, sig = pack.pack_base(images, key)
             gh("release", "create", tag, pkg, sig, "-R", repo, "--title", "Base system %s" % base_version,
                "--notes", "The base system %s for the %s, signed (tools/apps/publish.py --base). Install it from the board: "
-               "Settings > Apps > Get apps > Base system." % (base_version, pack.BOARD))
+               "Settings > Apps > Get apps > Base system." % (base_version, base_board))
             size = os.path.getsize(pkg)
             print("published %s" % tag)
-        catalog["base"] = {"version": base_version, "board": pack.BOARD, "size": size, "url": url + name, "sig": url + name + ".sig"}
+        bases[base_board] = {"version": base_version, "board": base_board, "size": size, "url": url + name, "sig": url + name + ".sig"}
+        if base_board == pack.BOARD: catalog["base"] = bases[base_board]
 
     catalog["apps"].sort(key=lambda e: e["id"])
     catalog["updated"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -133,7 +140,7 @@ def main():
            "--notes", "The catalog boards install apps from (catalog.json, signed: catalog.json.sig). Updated by tools/apps/publish.py.")
     gh("release", "upload", CATALOG_TAG, path, path + ".sig", "-R", repo, "--clobber")
     print("catalog: %d apps%s -> https://github.com/%s/releases/tag/%s" % (
-        len(catalog["apps"]), ", base %s" % catalog["base"]["version"] if catalog.get("base") else "", repo, CATALOG_TAG))
+        len(catalog["apps"]), "".join(", base %s (%s)" % (b["version"], k) for k, b in sorted((catalog.get("bases") or {}).items())), repo, CATALOG_TAG))
     shutil.rmtree(tmp, ignore_errors=True)
     if install:                                             # (the passphrase is pack's already: not asked again)
         sys.path.insert(0, os.path.join(REPO, "tools", "board")); import deploy

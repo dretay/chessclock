@@ -12,7 +12,7 @@ MODINSTALL_LICENSE_FILES = monocypher/LICENCE.md
 MODINSTALL_DEPENDENCIES = zlib
 
 define MODINSTALL_BUILD_CMDS
-	$(TARGET_CC) $(TARGET_CFLAGS) -Os -Wall -o $(@D)/modinstall $(@D)/modinstall.c \
+	$(TARGET_CC) $(TARGET_CFLAGS) -Os -Wall -DBOARD='"$(call qstrip,$(BR2_PACKAGE_MODINSTALL_BOARD))"' -o $(@D)/modinstall $(@D)/modinstall.c \
 		$(@D)/monocypher/monocypher.c $(@D)/monocypher/monocypher-ed25519.c $(TARGET_LDFLAGS) -lz
 endef
 

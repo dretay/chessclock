@@ -94,6 +94,7 @@ rendering every scene and comparing it pixel for pixel with the last time.
 | [docs/tools.md](docs/tools.md) | the Mac tools: setup, the preview and Scene Builder, deploying, checking |
 | [docs/apps.md](docs/apps.md) | what an app is: laid out, started, switched, signed, installed, the catalog, developer mode |
 | [docs/system.md](docs/system.md) | how the system works: kernel, device tree, boot, memory, sound, security |
+| [docs/pi-zero-w.md](docs/pi-zero-w.md) | the same system on a Raspberry Pi Zero W: building (LCD or HDMI), wiring the panel |
 | [docs/wifi.md](docs/wifi.md) | WiFi through an ESP32: wiring, firmware, the wiring check and wiring test |
 | [docs/building.md](docs/building.md) | building the base system and flashing the card |
 | [apps/countdown/README.md](apps/countdown/README.md), [apps/chess/README.md](apps/chess/README.md) | the countdown runtime, and the chess clock |

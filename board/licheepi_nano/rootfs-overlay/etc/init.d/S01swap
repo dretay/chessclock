@@ -19,6 +19,8 @@ ZRAM_MB=0
 case "$1" in
 	start)
 		[ -e /proc/swaps ] || exit 0                    # (a kernel without swap)
+		read -r _ KB _ < /proc/meminfo                  # (MemTotal: a board with the memory (the Pi Zero W's 512 MB) needs none)
+		[ "$KB" -lt 131072 ] || exit 0
 		if [ "$ZRAM_MB" -gt 0 ] && [ -e /sys/block/zram0/disksize ]; then
 			echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null
 			echo ${ZRAM_MB}M > /sys/block/zram0/disksize

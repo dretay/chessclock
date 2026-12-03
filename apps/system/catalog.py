@@ -20,7 +20,16 @@ CA_FILE = "/etc/ssl/certs/ca-certificates.crt"           # (Buildroot's ca-certi
 MODINSTALL = os.environ.get("MODINSTALL", "modinstall")
 BOOTSLOT = os.environ.get("BOOTSLOT", "bootslot")
 BASE_VERSION = os.environ.get("BASE_VERSION_FILE", "/etc/base-version")
-BOARD = "licheepi-nano"
+def _board():
+    """This board (/etc/board: licheepi-nano, pi0w); a base system from before the file: the Nano."""
+    try: return open("/etc/board").read().strip() or "licheepi-nano"
+    except OSError: return "licheepi-nano"
+
+
+BOARD = _board()
+# the catalog's apps with compiled code in them (the system package: its drawing library) are built for the
+# Nano (ARMv5); the Pi Zero W can't load them. Its own come with its base system.
+COMPILED = {"system"}
 
 
 class CatalogError(Exception):
@@ -103,6 +112,7 @@ def install(entry, catalog, root, work, progress=None, say=None):
     if rt and runtime_api(root, rt) < entry.get("api", 0):
         dep = next((a for a in catalog.get("apps", []) if a["id"] == rt), None)
         if not dep: raise CatalogError("%s needs the %s runtime, and the catalog hasn't got it" % (entry["name"], rt))
+        if not for_this_board(dep): raise CatalogError("%s needs a newer %s than this board's: a base system update" % (entry["name"], rt))
         install(dep, catalog, root, work, progress, say)
     if say: say("Downloading %s" % entry["name"])
     os.makedirs(work, exist_ok=True)
@@ -121,9 +131,17 @@ def install(entry, catalog, root, work, progress=None, say=None):
 
 
 # ---------------------------------------------------------------- the base system (A/B slots)
+def for_this_board(entry):
+    """Whether an app in the catalog runs on this board: its "board" if it names one; the compiled ones
+    (COMPILED) are the Nano's."""
+    board = entry.get("board") or ("licheepi-nano" if entry.get("id") in COMPILED else None)
+    return board in (None, BOARD)
+
+
 def base_entry(cat):
-    """The catalog's base system update for this board, or None."""
-    b = cat.get("base")
+    """The catalog's base system update for this board, or None ("bases" by board; before that, "base",
+    the Nano's)."""
+    b = (cat.get("bases") or {}).get(BOARD) or cat.get("base")
     return b if isinstance(b, dict) and b.get("board") == BOARD and b.get("version") and b.get("url") and b.get("sig") else None
 
 

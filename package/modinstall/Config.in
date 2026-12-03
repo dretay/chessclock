@@ -5,3 +5,12 @@ config BR2_PACKAGE_MODINSTALL
 	  Checks an app's Ed25519 signature against
 	  the keys in /etc/modules/trusted.keys, and installs it into
 	  /apps. See docs/apps.md.
+
+config BR2_PACKAGE_MODINSTALL_BOARD
+	string "the board's name, for base updates"
+	default "licheepi-nano"
+	depends on BR2_PACKAGE_MODINSTALL
+	help
+	  A base system update names the board it's for (tools/apps/pack.py
+	  --base, from the build's images/board); modinstall --base takes only
+	  one for this board. licheepi-nano, or pi0w.

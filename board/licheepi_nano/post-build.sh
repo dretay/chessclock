@@ -16,6 +16,9 @@ rm -f "${TARGET_DIR}/etc/init.d/S50crond"
 # - the base system's version (board/licheepi_nano/VERSION: bumped for each base update; modinstall --base
 #   installs only a newer one), and where bootslot mounts the boot partition (its uboot.env) for a moment
 cp "${BR2_EXTERNAL_LICHEEPI_NANO_PATH}/board/licheepi_nano/VERSION" "${TARGET_DIR}/etc/base-version"
+# - which board this is (modinstall, the app catalog and tools/board/deploy.py ask; the Pi Zero W's
+#   post-build.sh, run after this one, says pi0w)
+echo licheepi-nano > "${TARGET_DIR}/etc/board"
 mkdir -p "${TARGET_DIR}/mnt/boot"
 
 # - the time zone (Settings > Device > Time zone): /etc/localtime leads to a link on the apps partition,
