@@ -39,7 +39,7 @@ class SshPort:
     def __init__(self, target, timeout=0.05):
         self.timeout = timeout
         self.proc = subprocess.Popen(["ssh", "-tt", "-e", "none", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
-                                      "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=6", "-o", "ConnectTimeout=10", target],
+                                      "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=6", "-o", "ConnectTimeout=20", "-o", "ConnectionAttempts=3", target],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
         self.out, self.inp = self.proc.stdout.fileno(), self.proc.stdin.fileno()
 
@@ -101,7 +101,18 @@ BAUD = int(os.environ.get("CLOCK_BAUD", "115200"))   # UART0's own is 115200 (se
 
 
 def open_port(timeout=0.05):
-    if SSH: return SshPort(PORT[len("ssh://"):], timeout)
+    if SSH:
+        # (a lossy WiFi link: a connection that dies while it's being set up is tried again, up to 3 times)
+        for attempt in range(3):
+            port = SshPort(PORT[len("ssh://"):], timeout)
+            try:
+                port.write(b"\n")
+                if b"# " in read_until(port, b"# ", 25): return port
+            except serial.SerialException:
+                pass
+            port.close()
+            if attempt < 2: print("(ssh to the board: no answer, trying again)", flush=True)
+        raise serial.SerialException("ssh to %s: no shell after 3 tries: is it in developer mode, and on the network?" % PORT[len("ssh://"):])
     return serial.Serial(PORT, BAUD, timeout=timeout)
 
 

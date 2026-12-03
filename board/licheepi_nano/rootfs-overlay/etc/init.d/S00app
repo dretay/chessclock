@@ -19,7 +19,9 @@ case "$1" in
 		mount -t ext4 -o noatime /dev/mmcblk0p3 /apps 2>/dev/null
 		mkdir -p /apps/data/system/seedrng
 		[ -e /apps/data/system/localtime ] || ln -sfn /usr/share/zoneinfo/America/New_York /apps/data/system/localtime
-		MHZ=600
+		# (600: the Nano's. Another board (the Pi Zero W) only with CPU_MHZ set: there it's the most the CPU
+		# runs at, and the Nano's 600 would hold it at its slowest)
+		MHZ=600; grep -q suniv /proc/device-tree/compatible 2>/dev/null || MHZ=
 		if [ -r /apps/data/device.conf ]; then
 			while IFS='=' read -r KEY VALUE; do [ "$KEY" = CPU_MHZ ] && [ -n "$VALUE" ] && MHZ=$VALUE; done < /apps/data/device.conf
 		fi

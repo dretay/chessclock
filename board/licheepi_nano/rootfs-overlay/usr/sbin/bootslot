@@ -24,13 +24,26 @@ other() { [ "$1" = a ] && echo b || echo a; }
 device() { [ "$1" = b ] && echo /dev/mmcblk0p4 || echo /dev/mmcblk0p2; }
 mounted() { grep -q " $MNT " /proc/mounts; }
 
+# one bootslot at a time: the lock is a folder with its process id in it. A lock whose process is gone (one
+# killed by a signal it couldn't clean up after) is taken over; HUP too: a console or SSH session that drops
+# hangs up on it (tried on the Pi, 3 Dec 2026: an SSH connection lost mid "bootslot status" left the lock,
+# and every bootslot after waited on it)
 lock() {
 	n=0
 	until mkdir "$LOCK" 2>/dev/null; do
+		owner=$(cat "$LOCK/pid" 2>/dev/null)
+		if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+			echo "bootslot: taking over the lock of $owner, which is gone" >&2
+			rm -rf "$LOCK"; continue
+		fi
+		# (no pid yet: one just made it, or a bootslot from before the pid file; gone after a while all the same)
+		if [ -z "$owner" ] && [ $n -ge 10 ]; then rm -rf "$LOCK"; continue; fi
 		n=$((n + 1)); [ $n -lt 300 ] || die "busy (another bootslot is running: $LOCK)"
 		sleep 1
 	done
-	trap 'mounted && umount "$MNT"; rmdir "$LOCK" 2>/dev/null' EXIT INT TERM
+	echo $$ > "$LOCK/pid"
+	trap 'mounted && umount "$MNT"; rm -rf "$LOCK"' EXIT
+	trap 'exit 1' INT TERM HUP PIPE
 }
 
 # fat ro|rw: the boot partition mounted at MNT, that way

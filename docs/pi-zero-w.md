@@ -128,9 +128,12 @@ show it. Its backlight is its own (no brightness setting). Touch: the NS2009 on 
   The MagicBand+ works through BlueZ as it does with the ESP32.
 - **No sound**: the Pi Zero has no audio output of its own (its PWM pins are the display's and the
   backlight's). With HDMI, a sound card might appear for the display; the apps are silent otherwise.
-- **No CPU clock setting**: `setcpu` does nothing on this board (it's the F1C100s's registers);
-  Settings' CPU setting has no effect. The Pi runs at up to 1 GHz: `S11board` sets the `ondemand`
-  governor (the kernel's default, `powersave`, held it at 700 MHz).
+- **The CPU clock**: up to 1 GHz, as fast as it's needed: `S11board` sets the `ondemand` governor (the
+  kernel's default, `powersave`, held it at 700 MHz). `CPU_MHZ` in `device.conf` (`setcpu`) is the most
+  it runs at here (700 to 1000 MHz, in 100 MHz steps), not a clock to set as on the Nano. Measured on the
+  board (3 Dec 2026, the cruise's daytime scene): 25 fps (the countdown's own limit), a frame drawn in
+  13 ms (the sea's ripple 7.8, the copy to the screen 3.5), a third of the CPU; `-O3` changed nothing,
+  and the ripple's time is its scattered reads, which the ARM1176's SIMD instructions don't help.
 - **No swap**: `S01swap` makes none on a board with the memory.
 - **The serial console** is the USB port's (ttyGS0). Use the port marked **USB** (not PWR) for the Mac,
   with a data cable (a charge-only one powers the Pi and shows nothing); it powers the Pi too. The
