@@ -66,13 +66,37 @@ openscad -D 'part="cradle"' -o cradle.stl frame.scad
 
 [`frame-7in.scad`](frame-7in.scad) includes `frame.scad` and overrides it for
 Adafruit's [7" 800x480 TFT with resistive touch](https://www.adafruit.com/product/2354).
-Same parts and assembly, except the back cover takes **6** screws.
+Same frame, but the back comes in two pieces and the cradle is wider:
 
 | Part | Size | Print |
 |---|---|---|
 | `frame-7in.stl` | 188.7 x 125.8 x 11 mm | front face down |
-| `back-7in.stl` | 184.7 x 121.8 mm, pod 6.1 mm deep | inside face down |
-| `cradle-7in.stl` | 110 x 75 x 54 mm | base down |
+| `back-7in.stl` | 184.7 x 121.8 x 4.9 mm (plate 2 mm + pads) | outside face down (pads up) |
+| `carrier-7in.stl` | 110 x 90 x 23.5 mm | roof down |
+| `cradle-7in.stl` | 160 x 75 x 54 mm | base down |
+
+* **Back plate** (`back-7in`): screws into the frame's recess with **6** M3 x 6
+  mm countersunk self-tapping screws, like the 5" cover. Instead of foam, pads
+  on its inner face (3 mm wide, just inside the panel's outline, clear of the
+  ribbon) reach 0.4 mm past the panel's back face, so screwing it down clamps
+  the panel's rim against the front lip. Change `pad_press` if it's too loose
+  or too tight. It has an opening for the carrier.
+* **Board carrier** (`carrier-7in`): a box for a 90 x 70 mm protoboard with M3
+  holes in its corners, up to 15 mm tall with parts on. The board screws to 5
+  mm standoffs on the roof with 4 **M3 x 6** self-tapping screws, parts facing
+  the panel; the ribbon comes up through the plate's opening to it. Its tail
+  lands about 3-23 mm from the board's right edge (seen from the back), at the
+  bottom. The carrier is held by 4 **M3 x 8** countersunk self-tapping screws
+  put in from the panel side of the plate, so fit it before the plate goes in.
+  There's a notch for the power cable at the top of the opening, and vent
+  slots in the roof.
+* The cradle's arms sit either side of the carrier.
+
+Check `pcb_hole_inset` (2.5 mm from the board's edges to the hole centres)
+against your protoboard before printing the carrier; `carrier_x`/`carrier_y`
+move it, `cable_side` moves the cable notch, and `pcb_w`/`pcb_h` swapped
+stand it portrait (it then reaches the cradle's arms; move them with
+`cradle_w`).
 
 It needs a print bed bigger than 189 mm (it doesn't fit a 180 mm one). The
 visible area is 1.5 mm off-centre on this panel, so the frame is wider on one
@@ -94,5 +118,6 @@ Export as above, with `-7in` on the file names:
 ```sh
 openscad -D 'part="frame"'  -o frame-7in.stl  frame-7in.scad
 openscad -D 'part="back"'   -o back-7in.stl   frame-7in.scad
+openscad -D 'part="carrier"' -o carrier-7in.stl frame-7in.scad
 openscad -D 'part="cradle"' -o cradle-7in.stl frame-7in.scad
 ```

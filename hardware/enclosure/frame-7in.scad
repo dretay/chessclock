@@ -4,6 +4,7 @@
 //
 //   openscad -D 'part="frame"'  -o frame-7in.stl  frame-7in.scad
 //   openscad -D 'part="back"'   -o back-7in.stl   frame-7in.scad
+//   openscad -D 'part="carrier"' -o carrier-7in.stl frame-7in.scad
 //   openscad -D 'part="cradle"' -o cradle-7in.stl frame-7in.scad
 //
 // Dimensions are from the drawing on page 5 of the datasheet Adafruit links:
@@ -43,10 +44,17 @@ tail_left = 34.08;
 back_t = 2.0;        // a bigger cover needs to be stiffer
 mid_screws = true;
 
+/* [Back cover] */
+// Two pieces: a plate that screws into the frame, with pads that clamp the
+// panel's rim, and a carrier for a 90 x 70 protoboard that screws onto it.
+back_style = "carrier";
+press_pads = true;
+carrier_x = 6;       // keeps the ribbon's tail under the board
+
 /* [Lichee Pi Nano pod] */
 ribbon_free = 61.5;  // 65 long, the last 3.5 is contacts
 
 /* [Desk cradle] */
-cradle_w = 110;
+cradle_w = 160;      // arms either side of the board carrier
 cradle_depth = 58;
 arm_h = 54;
