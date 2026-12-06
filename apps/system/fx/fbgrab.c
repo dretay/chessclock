@@ -33,6 +33,12 @@
  * 5 Dec 2026). The screen is copied to memory first and compared with the last look there (reading the
  * framebuffer itself is slow), so an unchanged screen costs a copy. Elsewhere (the Nano), libjpeg.
  *
+ * Better, where the screen is a KMS one (the Pi: vc4, /dev/dri/card0) and the encoder takes dma-bufs: the
+ * encoder reads the screen's own buffer (exported by DRM as a dma-buf: the framebuffer on the display's
+ * CRTC, which is /dev/fb0's), so the CPU copies nothing; and whether the screen changed is told from the
+ * JPEG (the same picture always encodes the same: its bytes are compared, about 40 KB, not the screen's
+ * 1.5 MB). If any of that isn't there, the copying way above.
+ *
  * A screen that hasn't changed for IDLE_SECS is looked at only every IDLE_MS (a look costs the Pi about a
  * tenth of its CPU at ten a second), and SIGUSR1 looks at once, and at full speed again: the web remote's
  * touch script sends it with each press (to the PIDs in /tmp/fbgrab-stream.PID, which each stream makes,
@@ -57,6 +63,8 @@
 #include <linux/fb.h>
 #include <linux/videodev2.h>
 #include <sys/ioctl.h>
+#include <drm/drm.h>
+#include <drm/drm_mode.h>
 #endif
 
 #define W 800
@@ -125,19 +133,59 @@ static double now_secs(void)
 #ifdef __linux__
 #define HW_JPEG "/dev/video31"
 
-/* The hardware JPEG encoder (V4L2 memory-to-memory, multi-planar): one buffer each way, mapped */
-struct hw { int fd; uint8_t *in, *out; uint32_t bpl; };
+/* The hardware JPEG encoder (V4L2 memory-to-memory, multi-planar): one buffer each way. Its input either
+   mapped (and the screen copied in), or the screen's own buffer, a dma-buf (dmabuf >= 0: nothing copied). */
+struct hw { int fd; uint8_t *in, *out; uint32_t bpl; int dmabuf; size_t dmabuf_len; };
 
-static int hw_open(struct hw *h, int quality)
+/* The screen's buffer as a dma-buf: the framebuffer on a CRTC that's showing an 800x480 one (DRM's fbdev
+   emulation's, the same memory as /dev/fb0). -1 if there's no DRM, or it won't say (GETFB2 gives handles
+   only to the DRM master or root). *pitch: its bytes a row. */
+static int screen_dmabuf(uint32_t *pitch, size_t *len)
 {
+    int card = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
+    if (card < 0) return -1;
+    int out = -1;
+    struct drm_mode_card_res res; memset(&res, 0, sizeof res);
+    if (ioctl(card, DRM_IOCTL_MODE_GETRESOURCES, &res) || !res.count_crtcs) goto done;
+    uint32_t crtcs[16]; uint32_t n = res.count_crtcs < 16 ? res.count_crtcs : 16;
+    struct drm_mode_card_res res2; memset(&res2, 0, sizeof res2);
+    res2.count_crtcs = n; res2.crtc_id_ptr = (uint64_t)(uintptr_t)crtcs;
+    if (ioctl(card, DRM_IOCTL_MODE_GETRESOURCES, &res2)) goto done;
+    for (uint32_t i = 0; i < n && out < 0; i++) {
+        struct drm_mode_crtc c; memset(&c, 0, sizeof c); c.crtc_id = crtcs[i];
+        if (ioctl(card, DRM_IOCTL_MODE_GETCRTC, &c) || !c.fb_id) continue;
+        struct drm_mode_fb_cmd2 f; memset(&f, 0, sizeof f); f.fb_id = c.fb_id;
+        if (ioctl(card, DRM_IOCTL_MODE_GETFB2, &f) || !f.handles[0]) continue;
+        if (f.width == W && f.height == H && f.pixel_format == 0x34325258 /* XR24: B, G, R, X in memory */) {
+            struct drm_prime_handle p; memset(&p, 0, sizeof p);
+            p.handle = f.handles[0]; p.flags = DRM_CLOEXEC | DRM_RDWR;
+            if (!ioctl(card, DRM_IOCTL_PRIME_HANDLE_TO_FD, &p)) {
+                off_t sz = lseek(p.fd, 0, SEEK_END);
+                if (sz >= (off_t)f.pitches[0] * H) { out = p.fd; *pitch = f.pitches[0]; *len = (size_t)sz; }
+                else close(p.fd);
+            }
+        }
+        struct drm_gem_close gc; memset(&gc, 0, sizeof gc); gc.handle = f.handles[0];
+        ioctl(card, DRM_IOCTL_GEM_CLOSE, &gc);
+    }
+done:
+    close(card);
+    return out;
+}
+
+static int hw_open(struct hw *h, int quality, int dmabuf, uint32_t pitch, size_t dmabuf_len)
+{
+    h->dmabuf = dmabuf; h->dmabuf_len = dmabuf_len;
     h->fd = open(HW_JPEG, O_RDWR);
     if (h->fd < 0) return -1;
     struct v4l2_capability cap;
     if (ioctl(h->fd, VIDIOC_QUERYCAP, &cap) || !strstr((const char *)cap.card, "encode_image")) goto fail;
     struct v4l2_format o; memset(&o, 0, sizeof o);
     o.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; o.fmt.pix_mp.width = W; o.fmt.pix_mp.height = H;
-    o.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_BGR32; o.fmt.pix_mp.num_planes = 1; o.fmt.pix_mp.plane_fmt[0].bytesperline = W * 4;
+    o.fmt.pix_mp.pixelformat = V4L2_PIX_FMT_BGR32; o.fmt.pix_mp.num_planes = 1;
+    o.fmt.pix_mp.plane_fmt[0].bytesperline = dmabuf >= 0 ? pitch : W * 4;
     if (ioctl(h->fd, VIDIOC_S_FMT, &o) || o.fmt.pix_mp.pixelformat != V4L2_PIX_FMT_BGR32 || o.fmt.pix_mp.width != W) goto fail;
+    if (dmabuf >= 0 && o.fmt.pix_mp.plane_fmt[0].bytesperline != pitch) goto fail;   /* (it wants its own row length: copy) */
     h->bpl = o.fmt.pix_mp.plane_fmt[0].bytesperline;
     struct v4l2_format c; memset(&c, 0, sizeof c);
     c.type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE; c.fmt.pix_mp.width = W; c.fmt.pix_mp.height = H;
@@ -148,8 +196,10 @@ static int hw_open(struct hw *h, int quality)
     for (int t = 0; t < 2; t++) {
         int type = t ? V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE : V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
         struct v4l2_requestbuffers rb; memset(&rb, 0, sizeof rb);
-        rb.count = 1; rb.type = type; rb.memory = V4L2_MEMORY_MMAP;
+        int imported = !t && dmabuf >= 0;               /* (its input: the screen's buffer, nothing to map) */
+        rb.count = 1; rb.type = type; rb.memory = imported ? V4L2_MEMORY_DMABUF : V4L2_MEMORY_MMAP;
         if (ioctl(h->fd, VIDIOC_REQBUFS, &rb) || rb.count < 1) goto fail;
+        if (imported) { if (ioctl(h->fd, VIDIOC_STREAMON, &type)) goto fail; continue; }
         struct v4l2_plane p; memset(&p, 0, sizeof p);
         struct v4l2_buffer b; memset(&b, 0, sizeof b);
         b.type = type; b.memory = V4L2_MEMORY_MMAP; b.m.planes = &p; b.length = 1;
@@ -165,18 +215,24 @@ fail:
     return -1;
 }
 
-/* bgrx (W x H, stride bytes a row) as a JPEG: in h->out, its length returned; -1: the encoder failed */
+/* bgrx (W x H, stride bytes a row; NULL: the screen's dma-buf) as a JPEG: in h->out, its length returned;
+   -1: the encoder failed */
 static long hw_encode(struct hw *h, const uint8_t *bgrx, size_t stride)
 {
-    for (int y = 0; y < H; y++) memcpy(h->in + (size_t)y * h->bpl, bgrx + (size_t)y * stride, W * 4);
     struct v4l2_plane pi, po; memset(&pi, 0, sizeof pi); memset(&po, 0, sizeof po);
     struct v4l2_buffer bi, bo; memset(&bi, 0, sizeof bi); memset(&bo, 0, sizeof bo);
-    bi.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; bi.memory = V4L2_MEMORY_MMAP; bi.m.planes = &pi; bi.length = 1;
+    bi.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; bi.m.planes = &pi; bi.length = 1;
+    if (h->dmabuf >= 0) {
+        bi.memory = V4L2_MEMORY_DMABUF; pi.m.fd = h->dmabuf; pi.length = (uint32_t)h->dmabuf_len;
+    } else {
+        for (int y = 0; y < H; y++) memcpy(h->in + (size_t)y * h->bpl, bgrx + (size_t)y * stride, W * 4);
+        bi.memory = V4L2_MEMORY_MMAP;
+    }
     pi.bytesused = h->bpl * H;
     bo.type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE; bo.memory = V4L2_MEMORY_MMAP; bo.m.planes = &po; bo.length = 1;
     if (ioctl(h->fd, VIDIOC_QBUF, &bi) || ioctl(h->fd, VIDIOC_QBUF, &bo) || ioctl(h->fd, VIDIOC_DQBUF, &bo)) return -1;
     struct v4l2_plane pd; struct v4l2_buffer bd; memset(&pd, 0, sizeof pd); memset(&bd, 0, sizeof bd);
-    bd.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; bd.memory = V4L2_MEMORY_MMAP; bd.m.planes = &pd; bd.length = 1;
+    bd.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; bd.memory = bi.memory; bd.m.planes = &pd; bd.length = 1;
     if (ioctl(h->fd, VIDIOC_DQBUF, &bd)) return -1;
     return (bo.flags & V4L2_BUF_FLAG_ERROR) ? -1 : (long)po.bytesused;
 }
@@ -222,7 +278,31 @@ static int stream(const uint8_t *fb, size_t stride, int s, int ms)
     atexit(unlink_pidfile);
 #ifdef __linux__
     struct hw h;
-    if (s == 1 && !hw_open(&h, 75)) {
+    uint32_t pitch = 0; size_t dlen = 0;
+    int dmabuf = s == 1 && !getenv("FBGRAB_NO_DMABUF") ? screen_dmabuf(&pitch, &dlen) : -1;
+    if (dmabuf >= 0 && hw_open(&h, 75, dmabuf, pitch, dlen)) { close(dmabuf); dmabuf = -1; }
+    if (dmabuf >= 0) {
+        /* the encoder reads the screen itself; a change is a different JPEG */
+        fprintf(stderr, "fbgrab: the encoder reads the screen (dma-buf)\n");
+        size_t cap = 512 * 1024;
+        unsigned char *last = malloc(cap); long last_n = -1;
+        if (!last) { fprintf(stderr, "fbgrab: out of memory\n"); return 1; }
+        for (;;) {
+            double t = now_secs();
+            long n = hw_encode(&h, NULL, 0);
+            if (n < 0) { fprintf(stderr, "fbgrab: the hardware encoder failed\n"); return 1; }
+            int differs = n != last_n || memcmp(h.out, last, (size_t)n) != 0;
+            if (differs || poked) changed = t;
+            poked = 0;
+            if (differs || t - sent >= KEEPALIVE_SECS) {
+                if (send_part(h.out, (unsigned long)n)) return 0;
+                if ((size_t)n <= cap) { memcpy(last, h.out, (size_t)n); last_n = n; } else last_n = -1;
+                sent = t;
+            }
+            pace(t, changed, ms);
+        }
+    }
+    if (s == 1 && !hw_open(&h, 75, -1, 0, 0)) {
         size_t len = stride * H;
         uint8_t *cur = malloc(len), *prev = calloc(1, len);
         if (!cur || !prev) { fprintf(stderr, "fbgrab: out of memory\n"); return 1; }

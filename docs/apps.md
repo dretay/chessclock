@@ -19,6 +19,7 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `castle` | [apps/castle](../apps/castle) | the Magic Kingdom countdown, with live ride waits ([countdown apps](countdown.md)) |
 | `epcot` | [apps/epcot](../apps/epcot) | the EPCOT countdown, with live ride waits (placeholder scene for now) |
 | `cruise` | [apps/cruise](../apps/cruise) | the Disney cruise countdown, with the fleet map (the ships from their itineraries; [countdown apps](countdown.md)) |
+| `cubes` | [apps/cubes](../apps/cubes/README.md) | Cube school: puzzles solved step by step, with the method explained |
 | `countdown` | [apps/countdown](../apps/countdown/README.md) | the runtime the countdown apps run on (never started by itself) |
 | `system` | `apps/system` | what every app shares: the drawing library, Settings' pages, **Device settings** (date and time, time zone, display, touch, WiFi), the app picker and Get apps; the countdown runtime runs on it, and the chess clock uses its screens |
 

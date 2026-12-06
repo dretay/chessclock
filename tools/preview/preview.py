@@ -185,6 +185,14 @@ class Preview:
             if not self.fonts(): return None
             e.update(FBCLOCK_DEVICE=FB, FBCLOCK_FONTS=FONTS, FBCLOCK_TOUCH_PIPE=PIPE)
             return [sys.executable, os.path.join(APPS, "chess", "fbclock.py")], e
+        if app == "cubes":
+            if not self.fonts(): return None
+            src, lib = os.path.join(APPS, "cubes", "fx", "cubefx.c"), os.path.join(STATE, "libcubefx.dylib")
+            if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+                r = subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-o", lib, src], capture_output=True, text=True)
+                if r.returncode: self.say("compiling the puzzle's drawing failed:\n" + r.stderr[-1500:]); return None
+            e.update(CUBES_FB=FB, CUBES_LIB=lib, CUBES_FONTS=FONTS, VACATION_TOUCH_PIPE=PIPE, APP_SYSTEM=SYSTEM)
+            return [sys.executable, os.path.join(APPS, "cubes", "cubes.py")], e
         self.say("%s: don't know how to preview it here" % app); return None
 
     def reader(self, proc, tag):

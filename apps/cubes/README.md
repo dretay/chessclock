@@ -1,0 +1,57 @@
+# Cube school
+
+One of the [apps](../../docs/apps.md): twisty puzzles solved step by step on the screen, with the
+method explained as it goes. It plays by itself (scramble, solve, celebrate, the next one); a tap
+pauses it and shows prev / play / next, which step back or on a part at a time (the turns run
+backwards or forwards). Press and hold two seconds for Settings (speed; Device settings, Apps).
+
+So far: the 3x3 and the 2x2, beginner (layer-by-layer) methods, a fresh random scramble each time, in
+turn (Settings > Puzzles: all, or one). The 2x2's method is the 3x3's corner steps (it's a 3x3 with only
+corners); with no centres, the first white corner placed is the reference the rest match. The 4x4 is
+reduced: centres, then edges paired (3-cycles from tables4.py), then the 3x3's steps, with its two parity
+algorithms when needed. The 5x5 likewise: centres (two sets: x and +) round its fixed middles, each
+wing paired to its edge's middle piece, the parity fix when two wings are swapped, then the 3x3's steps.
+The Pyraminx:
+tips, centres, the green face's edges (tablesp.py), then the last three edges, one algorithm per case.
+The Skewb:
+white on top, the white layer a corner at a time, then over, the yellow corners and the last centres, one
+algorithm each (tabless.py). Its turns are named by corner (UFR, DBL'...). The Megaminx: white star and
+corners, over, the side layers a piece at a time, then the last face in four algorithm steps; its corners
+aren't on a grid, so its turns, pieces and every step's table are worked out on the Mac (megaminx_data.py).
+The Face Turning Octahedron (drawn corner up): white's corners, edges, triangles and the top layer, over,
+the middle, the last layer, a piece at a time with commutators (fto_data.py, the same way). Its model
+tracks which sticker is where, since its triangles of a colour look alike. The Square-1: cube shape (a table
+of all 170 shapes), corners apart, edges apart, corners, edges with the middle, one algorithm each
+(square1_tables.py, from slash sequences joined meet-in-the-middle, plus the published parity fix). Its
+slots follow the standard notation, so published algorithms work; (a,b) is shown as the top's turn then
+the bottom's. The time is top left, as a speedcube timer's display (Settings: 12- or 24-hour).
+
+| File | |
+|---|---|
+| `cubes.py` | the app: the lesson's timeline, the panel (Pillow), touch, Settings |
+| `puzzle.py` | puzzles as geometry: stickers, moves in standard notation, the pieces for drawing |
+| `solve3.py` | the 3x3's beginner method, solved the way a learner does it (`python3 solve3.py 500` tries 500 scrambles) |
+| `solve2.py` | the 2x2's: solve3's corner steps, around a reference corner (`python3 solve2.py 500`) |
+| `solve4.py` | the 4x4's: centres, edge pairing, then solve3 on the 3x3 it has become, plus parity (`python3 solve4.py 300`) |
+| `tables4.py` | the 4x4's 3-cycles (generated: `tools/make_tables4.py`) |
+| `pyraminx.py` | the Pyraminx: model (corners at (+-1, +-1, +-1): turns are exact), pieces for drawing, its method (`python3 pyraminx.py 3000`) |
+| `tablesp.py` | its edge steps (generated: `tools/make_tablesp.py`) |
+| `skewb.py` | the Skewb: model, pieces, method (`python3 skewb.py 3000`) |
+| `tabless.py` | its steps (generated: `tools/make_tabless.py`, a few minutes) |
+| `megaminx.py` | the Megaminx: stickers as a list, turns as lookups, its method (`python3 megaminx.py 500`) |
+| `megaminx_data.py` | its turns, pieces and steps (generated: `tools/make_megaminx.py`, with `tools/poly.py`) |
+| `fto.py` | the Face Turning Octahedron: stickers by identity, turns as lookups, its method (`python3 fto.py 3000`) |
+| `fto_data.py` | its turns, pieces and steps (generated: `tools/make_fto.py`) |
+| `square1.py` | the Square-1: slots of 30 degrees, its method (`python3 square1.py 3000`) |
+| `square1_tables.py` | its shape table and step algorithms (generated: `tools/make_square1.py`, ~30 s) |
+| `solve5.py` | the 5x5's: centres round the fixed middles, wings paired to their middle edge piece, the parity fix, then solve3 (`python3 solve5.py 300`) |
+| `tables5.py` | the 5x5's 3-cycles (generated: `tools/make_tables5.py`, ~20 s) |
+| `fx/cubefx.c` | the per-frame drawing (ctypes): pieces as convex solids, a turn about any axis, antialiased fill |
+| `tools/make_cross_table.py` | makes solve3.py's white-cross table (a search too slow for the board) |
+| `tools/snap.py` | pictures of it on a desktop, on simulated time |
+
+On a Mac: `tools/preview/preview.py cubes`, or `python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
+Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
+
+Speed (Pi Zero W, 5 Dec 2026): a frame with a layer turning takes 23 ms (it runs at 25 fps); a
+3x3 solve is made in about 0.6 s.
