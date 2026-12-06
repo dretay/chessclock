@@ -68,6 +68,12 @@ class SshPort:
     def flush(self):
         pass
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
     def close(self):
         try: self.proc.stdin.close()
         except OSError: pass
