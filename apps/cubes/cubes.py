@@ -23,12 +23,15 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, SYSTEM)
 
 from PIL import Image, ImageDraw, ImageFont   # noqa: E402
-import fto, megaminx, puzzle, square1, pyraminx, skewb, solve2, solve3, solve4, solve5   # noqa: E402
+import cfop, fto, megaminx, puzzle, square1, pyraminx, skewb, solve2, solve3, solve4, solve5   # noqa: E402
 
 # the puzzles: what Settings > Puzzles offers, and what each plays (in turn)
 PUZZLES = {"all": (3, 2, 4, 5, "P", "S", "M", "O", "Q"), "3": (3,), "2": (2,), "4": (4,), "5": (5,), "P": ("P",), "S": ("S",), "M": ("M",), "O": ("O",), "Q": ("Q",)}
 PUZZLE_LABELS = {"all": "All", "3": "3\u00d73 only", "2": "2\u00d72 only", "4": "4\u00d74 only", "5": "5\u00d75 only", "P": "Pyraminx only",
                  "S": "Skewb only", "M": "Megaminx only", "O": "Octahedron only", "Q": "Square-1 only"}
+# the 3x3's method (Settings > 3x3 method): "3C" in the order is a 3x3 solved by CFOP
+METHOD3 = {"beginner": (3,), "cfop": ("3C",), "both": (3, "3C")}
+METHOD3_LABELS = {"beginner": "Beginner", "cfop": "CFOP", "both": "Both, in turn"}
 METHODS = {2: solve2, 3: solve3, 4: solve4, 5: solve5, "P": pyraminx, "S": skewb, "M": megaminx, "O": fto, "Q": square1}
 
 W, H = 800, 480
@@ -428,16 +431,21 @@ class Lesson:
 
     def __init__(self, n, rng):
         self.n = n
-        self.kind = kind = kind_of(n)
+        advanced = n == "3C"
+        self.kind = kind = kind_of(3 if advanced else n)
         self.name = kind.name
-        self.method = "Beginner method"
-        method = kind.method
+        self.method = "CFOP method" if advanced else "Beginner method"
+        method = cfop if advanced else kind.method
         scr = method.scramble(rng)
         mixed = kind.new_puzzle().apply(" ".join(scr))
         sc = solve3.Stage.__new__(solve3.Stage)
         sc.key, sc.title = "scramble", "Scrambling"
-        sc.body = "A fresh random mix: %d turns. Then it's solved one step at a time, the way a beginner learns it." % len(scr)
-        sc.body += kind.intro
+        if advanced:
+            sc.body = ("A fresh random mix: %d turns. Then it's solved the way speedcubers do it: CFOP, in four "
+                       "steps and far fewer turns, with an algorithm learned for each case." % len(scr))
+        else:
+            sc.body = "A fresh random mix: %d turns. Then it's solved one step at a time, the way a beginner learns it." % len(scr)
+            sc.body += kind.intro
         sc.parts = [("%d random turns" % len(scr), scr, None)]
         self.stages = [sc] + method.solve(mixed)
         self.steps = self.stages[1:]                          # (the method's own, for the dots)
@@ -461,6 +469,7 @@ class App:
         self.device = read_conf(self.device_conf_path)
         self.speed = self.conf.get("SPEED", "normal") if self.conf.get("SPEED") in SPEEDS else "normal"
         self.puzzles = self.conf.get("PUZZLES") if self.conf.get("PUZZLES") in PUZZLES else "all"
+        self.method3 = self.conf.get("METHOD3") if self.conf.get("METHOD3") in METHOD3 else "beginner"
         self.rng = random.Random(int(os.environ["CUBES_SEED"])) if os.environ.get("CUBES_SEED") else random.Random()
         self.clock = 0.0
         stop_splash()
@@ -501,7 +510,7 @@ class App:
     # -- a new puzzle
 
     def new_lesson(self):
-        order = PUZZLES[self.puzzles]
+        order = self.order()
         self.turn = getattr(self, "turn", -1) + 1
         n = order[self.turn % len(order)]
         ahead = getattr(self, "ahead", None)
@@ -859,6 +868,12 @@ class App:
         self.draw_controls()
         self.redraw_panel()
 
+    def order(self):
+        """The puzzles in turn, the 3x3 as its method setting says."""
+        out = []
+        for p in PUZZLES[self.puzzles]: out += METHOD3[self.method3] if p == 3 else (p,)
+        return out
+
     def check_hold(self):
         if self.press and self.now() - self.press[0] >= HOLD_SECS:
             self.press = None
@@ -871,12 +886,14 @@ class App:
         img = self.bg.copy(); d = ImageDraw.Draw(img)
         d.rectangle((0, 0, W, H), fill=(18, 21, 28))
         d.text((W // 2, 44), "Settings", font=font(30, True), anchor="mm", fill=TEXT)
-        keys = ["puzzles", "speed", "clock"] + (["device"] if os.access(DEVICE, os.X_OK) else []) + (["apps"] if os.access(PICKER, os.X_OK) else []) + ["close"]
-        boxes = {k: (240, 84 + i * 66, 560, 84 + i * 66 + 56) for i, k in enumerate(keys)}
+        keys = ["puzzles", "method3", "speed", "clock"] + (["device"] if os.access(DEVICE, os.X_OK) else []) + (["apps"] if os.access(PICKER, os.X_OK) else []) + ["close"]
+        pitch = min(66, (H - 84 - 8) // len(keys))
+        boxes = {k: (240, 84 + i * pitch, 560, 84 + i * pitch + pitch - 10) for i, k in enumerate(keys)}
         def paint(d):
             for k, (x0, y0, x1, y1) in boxes.items():
                 d.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=GOLD if k == "close" else (48, 56, 72))
                 label = {"puzzles": "Puzzles: %s" % PUZZLE_LABELS[self.puzzles], "speed": "Speed: %s" % self.speed.capitalize(),
+                         "method3": "3\u00d73 method: %s" % METHOD3_LABELS[self.method3],
                          "clock": "Clock: %s" % ("24-hour" if self.clock_face.h24 else "12-hour"), "device": "Device settings ›",
                          "apps": "Apps ›", "close": "Close"}[k]
                 d.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=font(22, True), anchor="mm", fill=GOLD_TEXT if k == "close" else TEXT)
@@ -897,6 +914,10 @@ class App:
                 order = list(PUZZLES); self.puzzles = order[(order.index(self.puzzles) + 1) % len(order)]
                 write_conf_value(CONF, "PUZZLES", self.puzzles)
                 paint(d); self.scr.blit(img, 0, 0); opened = self.now()
+            elif hit == "method3":
+                order = list(METHOD3); self.method3 = order[(order.index(self.method3) + 1) % len(order)]
+                write_conf_value(CONF, "METHOD3", self.method3)
+                paint(d); self.scr.blit(img, 0, 0); opened = self.now()
             elif hit == "clock":
                 self.clock_face.h24 = not self.clock_face.h24
                 write_conf_value(CONF, "CLOCK_24H", "1" if self.clock_face.h24 else "0")
@@ -909,7 +930,15 @@ class App:
             elif hit == "close":
                 break
             time.sleep(0.03)
-        # back: the lesson as it was
+        # back: a new lesson if the puzzle playing is no longer one of those chosen (Puzzles or 3x3 method
+        # changed), else the lesson as it was
+        order = self.order()
+        if self.lesson.n not in order:
+            self.turn = -1; self.paused = False
+            self.scr.blit(self.bg, 0, 0); self.clock_face.update(force=True)
+            self.new_lesson(); self.draw_controls(); self.item_start = self.now()
+            return
+        self.turn = order.index(self.lesson.n)
         self.scr.blit(self.bg, 0, 0)
         self.clock_face.update(force=True)
         self.shown = {}

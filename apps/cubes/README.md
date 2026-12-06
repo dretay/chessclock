@@ -44,6 +44,8 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `fto_data.py` | its turns, pieces and steps (generated: `tools/make_fto.py`) |
 | `square1.py` | the Square-1: slots of 30 degrees, its method (`python3 square1.py 3000`) |
 | `square1_tables.py` | its shape table and step algorithms (generated: `tools/make_square1.py`, ~30 s) |
+| `cfop.py` | the 3x3 by CFOP, as speedcubers do it: cross (fewest turns, from `cfop_cross.bin`), F2L pairs (searched on the board), OLL and PLL (one algorithm each, from `cfop_tables.py`) (`python3 cfop.py 1000`) |
+| `cfop_tables.py`, `cfop_cross.bin` | CFOP's OLL/PLL cases and cross distances (generated: `tools/make_cfop.py`, ~1 s) |
 | `solve5.py` | the 5x5's: centres round the fixed middles, wings paired to their middle edge piece, the parity fix, then solve3 (`python3 solve5.py 300`) |
 | `tables5.py` | the 5x5's 3-cycles (generated: `tools/make_tables5.py`, ~20 s) |
 | `fx/cubefx.c` | the per-frame drawing (ctypes): pieces as convex solids, a turn about any axis, antialiased fill |
@@ -51,7 +53,7 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `tools/snap.py` | pictures of it on a desktop, on simulated time |
 
 On a Mac: `tools/preview/preview.py cubes`, or `python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
-Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
+Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `METHOD3=beginner|cfop|both`: the 3x3's method, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
 
 Speed (Pi Zero W, 5 Dec 2026): a frame with a layer turning takes 23 ms (it runs at 25 fps); a
 3x3 solve is made in about 0.6 s.

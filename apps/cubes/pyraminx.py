@@ -229,10 +229,21 @@ def _hull_faces(pts):
 
 
 def _rounded(poly, inset, radius):
-    """A polygon pulled in towards its middle, its corners rounded (three points each)."""
+    """A polygon pulled in towards its middle, its corners rounded (three points each). Corners closer
+    than a radius are one corner (a Megaminx edge's tip); the radius never passes half a side."""
     n = len(poly)
     cen = [sum(p[d] for p in poly) / n for d in range(3)]
     pts = [[cen[d] + (p[d] - cen[d]) * inset for d in range(3)] for p in poly]
+    def far(p, q): return math.sqrt(sum((p[d] - q[d]) ** 2 for d in range(3))) > radius
+    merged = []
+    for p in pts:
+        if merged and not far(p, merged[-1]): merged[-1] = [(merged[-1][d] + p[d]) / 2 for d in range(3)]
+        else: merged.append(p)
+    if len(merged) > 3 and not far(merged[0], merged[-1]):
+        merged[0] = [(merged[0][d] + merged[-1][d]) / 2 for d in range(3)]; merged.pop()
+    pts = merged; n = len(pts)
+    side = min(math.sqrt(sum((pts[i][d] - pts[i - 1][d]) ** 2 for d in range(3))) for i in range(n))
+    radius = min(radius, side * 0.45)
     out = []
     for i in range(n):
         p, a, b = pts[i], pts[i - 1], pts[(i + 1) % n]

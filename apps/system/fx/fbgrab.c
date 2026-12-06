@@ -45,6 +45,7 @@
  * and takes away when it ends), so the answer to a tap shows without waiting.
  */
 #define _DEFAULT_SOURCE
+#include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdint.h>
@@ -215,6 +216,15 @@ fail:
     return -1;
 }
 
+/* an ioctl, again when a signal cut it short (SIGUSR1, a press: it's there to end the wait between looks,
+   and has no SA_RESTART, so a DQBUF waiting for the encoder got EINTR, and the stream ended) */
+static int xioctl(int fd, unsigned long req, void *arg)
+{
+    int r;
+    do r = ioctl(fd, req, arg); while (r == -1 && errno == EINTR);
+    return r;
+}
+
 /* bgrx (W x H, stride bytes a row; NULL: the screen's dma-buf) as a JPEG: in h->out, its length returned;
    -1: the encoder failed */
 static long hw_encode(struct hw *h, const uint8_t *bgrx, size_t stride)
@@ -230,10 +240,10 @@ static long hw_encode(struct hw *h, const uint8_t *bgrx, size_t stride)
     }
     pi.bytesused = h->bpl * H;
     bo.type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE; bo.memory = V4L2_MEMORY_MMAP; bo.m.planes = &po; bo.length = 1;
-    if (ioctl(h->fd, VIDIOC_QBUF, &bi) || ioctl(h->fd, VIDIOC_QBUF, &bo) || ioctl(h->fd, VIDIOC_DQBUF, &bo)) return -1;
+    if (xioctl(h->fd, VIDIOC_QBUF, &bi) || xioctl(h->fd, VIDIOC_QBUF, &bo) || xioctl(h->fd, VIDIOC_DQBUF, &bo)) return -1;
     struct v4l2_plane pd; struct v4l2_buffer bd; memset(&pd, 0, sizeof pd); memset(&bd, 0, sizeof bd);
     bd.type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE; bd.memory = bi.memory; bd.m.planes = &pd; bd.length = 1;
-    if (ioctl(h->fd, VIDIOC_DQBUF, &bd)) return -1;
+    if (xioctl(h->fd, VIDIOC_DQBUF, &bd)) return -1;
     return (bo.flags & V4L2_BUF_FLAG_ERROR) ? -1 : (long)po.bytesused;
 }
 #endif
