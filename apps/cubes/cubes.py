@@ -71,10 +71,12 @@ AREA_CONTROLS = (PX0 + 6, 410, PX1 - 6, 462)     # prev / play / next (paused), 
 AREA_MOVE = (20, 424, 466, 476)                  # under the puzzle: the turn, big, and in words
 
 SPEEDS = {  # move, whole-cube turn, gap after a move, a step's reading time, a part's
-    "slow": (0.65, 0.85, 0.28, 6.0, 1.4),
-    "normal": (0.45, 0.6, 0.15, 4.0, 0.9),
-    "fast": (0.28, 0.4, 0.06, 2.5, 0.5),
+    "slow": (1.3, 1.6, 0.6, 9.0, 2.2),          # (about 1.9 s a turn, gap included)
+    "normal": (0.85, 1.1, 0.35, 6.0, 1.5),      # (1.2 s)
+    "fast": (0.5, 0.7, 0.18, 4.0, 0.9),         # (0.7 s)
+    "veryfast": (0.26, 0.36, 0.08, 2.5, 0.5),   # (0.35 s)
 }
+SPEED_LABELS = {"slow": "Slow", "normal": "Normal", "fast": "Fast", "veryfast": "Very fast"}
 SCRAMBLE_MOVE, SEEK_MOVE = 0.16, 0.14
 HOLD_SECS = 2.0                                  # press this long for Settings
 # Settings > Wizard: one puzzle by one method, picked, then Again or Done
@@ -745,7 +747,7 @@ class App:
     def start_turn(self, name, inverse=False, duration=None, on_done=None):
         m = self.model.move(self.kind.invert(name) if inverse else name)
         if duration is None:
-            mv, rot = SPEEDS[self.speed][:2]
+            mv, rot = SPEEDS[self.pace()][:2]
             duration = rot if self.kind.is_rotation(name) else mv
             if "2" in name: duration *= 1.4
         # (a move may be shown as turns one after another: the Square-1's (a,b), top then bottom)
@@ -778,8 +780,12 @@ class App:
 
     def item(self): return self.lesson.items[self.pos]
 
+    def pace(self):
+        """The speed playing now: the wizard's pick during its solve, else Settings'."""
+        return getattr(self, "wiz_speed", None) if getattr(self, "wizard_on", False) and getattr(self, "wiz_speed", None) else self.speed
+
     def hold_for(self, it):
-        _, _, _, stage_hold, part_hold = SPEEDS[self.speed]
+        _, _, _, stage_hold, part_hold = SPEEDS[self.pace()]
         if it[0] == "stage":
             if it[1] == 0: return 2.5
             return stage_hold if self.lesson.stages[it[1]].parts else 3.0
@@ -798,7 +804,7 @@ class App:
         if self.paused: return
         it, now = self.item(), self.now()
         if it[0] == "move":
-            gap = 0.02 if it[1] == 0 else SPEEDS[self.speed][2]
+            gap = 0.02 if it[1] == 0 else SPEEDS[self.pace()][2]
             if now - self.item_start >= gap:
                 self.start_turn(it[4], duration=SCRAMBLE_MOVE if it[1] == 0 else None, on_done=self.after_turn)
                 self.redraw_panel()
@@ -938,7 +944,7 @@ class App:
         def paint(d):
             for k, (x0, y0, x1, y1) in boxes.items():
                 d.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=GOLD if k == "close" else (48, 56, 72))
-                label = {"wizard": "Wizard \u203a", "puzzles": "Puzzles: %s" % PUZZLE_LABELS[self.puzzles], "speed": "Speed: %s" % self.speed.capitalize(),
+                label = {"wizard": "Wizard \u203a", "puzzles": "Puzzles: %s" % PUZZLE_LABELS[self.puzzles], "speed": "Speed: %s" % SPEED_LABELS[self.speed],
                          "methods": "Methods: %s" % METHOD_LABELS[self.methods],
                          "clock": "Clock: %s" % ("24-hour" if self.clock_face.h24 else "12-hour"), "device": "Device settings ›",
                          "apps": "Apps ›", "close": "Close"}[k]
@@ -1012,7 +1018,7 @@ class App:
         d.text((W // 2, 40), title, font=font(30, True), anchor="mm", fill=TEXT)
         d.text((W // 2, 76), sub, font=font(16), anchor="mm", fill=FAINT)
         main = [b for b in buttons if b[0] not in ("back", "cancel")]
-        bw, bh, gap = (230, 74, 14) if cols == 3 else (300, 64, 14)
+        bw, bh, gap = (230, 74, 14) if cols == 3 else (300, 64, 14) if len(main) <= 3 else (300, 58, 12)
         x0 = (W - cols * bw - (cols - 1) * gap) // 2
         boxes = {}
         for i, (k, label) in enumerate(main):
@@ -1037,24 +1043,33 @@ class App:
         return None
 
     def wizard(self):
-        """Pick a puzzle, then (for those with more than one) a method: its play-order code ("3R": a 3x3 by
-        Roux), or None (Cancel, or nothing picked for WIZARD_SECS)."""
+        """Pick a puzzle, then (for those with more than one) a method, then a speed: (its play-order code
+        ("3R": a 3x3 by Roux), the speed), or None (Cancel, or nothing picked for WIZARD_SECS)."""
+        page, p, m = "puzzle", None, None
         while True:
-            p = self.choose("Wizard", "Pick a puzzle to watch solved", WIZ_PUZZLES + [("cancel", "Cancel")], 3, WIZARD_SECS)
-            if p in (None, "cancel"): return None
-            if p not in WIZ_METHODS: return p
-            name = dict(WIZ_PUZZLES)[p]
-            m = self.choose(name, "Pick a method: the beginner's, or a speedcuber's",
-                            WIZ_METHODS[p] + [("back", "\u2039 Back"), ("cancel", "Cancel")], 1, WIZARD_SECS)
-            if m == "back": continue
-            return None if m in (None, "cancel") else m
+            if page == "puzzle":
+                p = self.choose("Wizard", "Pick a puzzle to watch solved", WIZ_PUZZLES + [("cancel", "Cancel")], 3, WIZARD_SECS)
+                if p in (None, "cancel"): return None
+                page = "method" if p in WIZ_METHODS else "speed"; m = p
+            elif page == "method":
+                m = self.choose(dict(WIZ_PUZZLES)[p], "Pick a method: the beginner's, or a speedcuber's",
+                                WIZ_METHODS[p] + [("back", "\u2039 Back"), ("cancel", "Cancel")], 1, WIZARD_SECS)
+                if m in (None, "cancel"): return None
+                page = "puzzle" if m == "back" else "speed"
+            else:
+                sp = self.choose("Speed", "How fast to play it (Settings' speed is %s)" % SPEED_LABELS[self.speed],
+                                 list(SPEED_LABELS.items()) + [("back", "\u2039 Back"), ("cancel", "Cancel")], 1, WIZARD_SECS)
+                if sp in (None, "cancel"): return None
+                if sp == "back": page = "method" if p in WIZ_METHODS else "puzzle"; continue
+                return m, sp
 
-    def start_wizard(self, n):
+    def start_wizard(self, pick):
         """The wizard's pick: worked out (a few seconds for the big cubes: the clock keeps going), then played."""
         self.scr.blit(self.bg, 0, 0); self.clock_face.update(force=True); self.shown = {}
         img = self.bg.crop((PX0, PY0, PX1, PY1)); d = ImageDraw.Draw(img)
         d.text(((PX1 - PX0) // 2, (PY1 - PY0) // 2), "Working out a solve\u2026", font=font(20, True), anchor="mm", fill=DIM)
         self.scr.blit(img, PX0, PY0)
+        n, self.wiz_speed = pick
         out = []
         t = threading.Thread(target=lambda: out.append(Lesson(n, random.Random())), daemon=True); t.start()
         while t.is_alive():

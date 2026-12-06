@@ -57,10 +57,10 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `tools/snap.py` | pictures of it on a desktop, on simulated time |
 
 On a Mac: `tools/preview/preview.py cubes`, or `python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
-Settings > Wizard: pick one puzzle (and, for the 2x2, 3x3 and 4x4, a method), watch it solved, then Again
+Settings > Wizard: pick one puzzle (and, for the 2x2, 3x3 and 4x4, a method), then a speed (for this solve only), watch it solved, then Again
 or Done (a minute; nothing picked on a wizard page for 30 s: back to the usual loop).
 
-Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `METHODS=beginner|advanced|both`: the beginner methods or the speedcubers' (Ortega, CFOP and Roux in turn, Yau), or both in turn, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
+Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `METHODS=beginner|advanced|both`: the beginner methods or the speedcubers' (Ortega, CFOP and Roux in turn, Yau), or both in turn, `SPEED=slow|normal|fast|veryfast`, `CLOCK_24H=0|1`).
 
 Speed (Pi Zero W, 5 Dec 2026): a frame with a layer turning takes 23 ms (it runs at 25 fps); a
 3x3 solve is made in about 0.6 s.
