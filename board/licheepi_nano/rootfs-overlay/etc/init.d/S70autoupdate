@@ -1,0 +1,28 @@
+#!/bin/sh
+#
+# Automatic updates: /apps/system/autoupdate loop (the system package's), which checks the catalog once
+# a night and installs what's newer (docs/system.md, "Updates"). It's on the apps partition so it
+# updates with the system package; this only starts it, and again if it ever exits.
+#
+
+PIDFILE=/var/run/autoupdate.pid
+
+case "$1" in
+	start)
+		printf "Starting autoupdate: "
+		start-stop-daemon -S -q -b -m -p "$PIDFILE" -x /bin/sh -- -c '
+			while true; do
+				[ -x /apps/system/autoupdate ] && /apps/system/autoupdate loop </dev/null >/dev/null 2>&1
+				sleep 600
+			done' && echo "OK" || echo "FAIL"
+		;;
+	stop)
+		printf "Stopping autoupdate: "
+		p=$(cat "$PIDFILE" 2>/dev/null)
+		# (its whole process group: the loop and a check it's running; start-stop-daemon -b gave it its own)
+		[ -n "$p" ] && kill -s TERM -"$p" 2>/dev/null && echo "OK" || echo "FAIL"
+		rm -f "$PIDFILE"
+		;;
+	restart|reload) "$0" stop; sleep 1; "$0" start ;;
+	*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

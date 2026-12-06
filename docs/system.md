@@ -102,7 +102,17 @@ running, and reads it back off the card to check it. Then that slot is tried at 
 partition): once its app has run a minute, S99app runs `bootslot confirm` and it's the one that works;
 three starts without that (a kernel that won't load, a panic, a hang the watchdog ends) and U-Boot goes
 back to the other, the one that worked, and says so (`bootslot status`: "failed"). `bootslot` on the
-board shows and changes all this. A card laid out by an older build (before the slots, or with the 128 MB apps partition) is laid out
+board shows and changes all this.
+
+**Automatic updates.** `S70autoupdate` starts the system package's `autoupdate loop`: once a night (a
+random time from 2:00 to 5:00; at the next chance if two days have gone by without a check) it loads
+the catalog and, if there's anything newer for this board, stops the app, updates the installed apps,
+puts a newer base system in the other slot, then restarts the board (a new base) or the app. A base it
+installed is kept only once it reaches the catalog within 10 minutes of the app starting (`autoupdate
+confirm`, from S99app), else the board restarts and after three starts U-Boot goes back; that version is
+then left alone (`skip_base` in `/apps/data/system/autoupdate.json`). Not while Settings or the picker
+is open, nor with `AUTO_UPDATE=off` in device.conf (Get apps' Auto-update button, which shows the last
+result). `/apps/system/autoupdate now` checks at once; the log is `/apps/data/system/autoupdate.log`. A card laid out by an older build (before the slots, or with the 128 MB apps partition) is laid out
 again once, its apps kept: `tools/board/flash_sd.sh --relayout`. U-Boot and `boot.scr` aren't part of a slot: they change only by
 flashing the card.
 

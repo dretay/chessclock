@@ -27,9 +27,11 @@ def _board():
 
 
 BOARD = _board()
-# the catalog's apps with compiled code in them (the system package: its drawing library) are built for the
-# Nano (ARMv5); the Pi Zero W can't load them. Its own come with its base system.
-COMPILED = {"system"}
+# the catalog's apps with compiled code in them (the system package's drawing library, Cube school's) are built
+# for the Nano (ARMv5, soft float); the Pi Zero W can't load them: its own are deployed (tools/board/deploy.py).
+# publish.py marks such an app with "board" since system 1.8.0, and publishes it once for each board (an entry
+# each: "board" licheepi-nano, pi0w); these are the ones published before that, unmarked.
+COMPILED = {"system", "cubes"}
 
 
 class CatalogError(Exception):
@@ -42,8 +44,8 @@ def ctx():
 
 def fetch(url, dest, progress=None):
     """Download url to dest (through dest.part), calling progress(fraction) as it goes."""
-    req = urllib.request.Request(url, headers={"User-Agent": "licheepi-app-catalog"})
     try:
+        req = urllib.request.Request(url, headers={"User-Agent": "licheepi-app-catalog"})
         with urllib.request.urlopen(req, timeout=30, context=ctx()) as r, open(dest + ".part", "wb") as f:
             total, done = int(r.headers.get("Content-Length") or 0), 0
             while True:
@@ -110,9 +112,8 @@ def install(entry, catalog, root, work, progress=None, say=None):
     """Download and install one app (its runtime first if it needs it); returns modinstall's last line."""
     rt = entry.get("runtime")
     if rt and runtime_api(root, rt) < entry.get("api", 0):
-        dep = next((a for a in catalog.get("apps", []) if a["id"] == rt), None)
-        if not dep: raise CatalogError("%s needs the %s runtime, and the catalog hasn't got it" % (entry["name"], rt))
-        if not for_this_board(dep): raise CatalogError("%s needs a newer %s than this board's: a base system update" % (entry["name"], rt))
+        dep = next((a for a in catalog.get("apps", []) if a["id"] == rt and for_this_board(a)), None)
+        if not dep: raise CatalogError("%s needs a newer %s runtime, and the catalog hasn't got one for this board" % (entry["name"], rt))
         install(dep, catalog, root, work, progress, say)
     if say: say("Downloading %s" % entry["name"])
     os.makedirs(work, exist_ok=True)
@@ -128,6 +129,24 @@ def install(entry, catalog, root, work, progress=None, say=None):
             except OSError: pass
     if code: raise CatalogError(out[-1].replace("modinstall: ", ""))
     return out[0]
+
+
+def updatable(cat, root):
+    """The installed apps and runtimes the catalog has a newer version of, for this board (runtimes first:
+    the apps after them may need them)."""
+    todo = [a for a in cat.get("apps", []) if for_this_board(a) and status(a, root) == "Update"]
+    return sorted(todo, key=lambda a: a.get("kind") != "runtime")
+
+
+def update_apps(cat, root, work, todo=None, progress=None, say=None):
+    """Update all: each app in todo (default updatable()) not already brought up to date by one before it
+    (a runtime it pulled in). Returns ([names updated], [(name, why) that failed])."""
+    done, failed = [], []
+    for e in updatable(cat, root) if todo is None else todo:
+        if status(e, root) != "Update": continue
+        try: install(e, cat, root, work, progress, say); done.append(e.get("name", e["id"]))
+        except CatalogError as err: failed.append((e.get("name", e["id"]), str(err)))
+    return done, failed
 
 
 # ---------------------------------------------------------------- the base system (A/B slots)

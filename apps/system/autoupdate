@@ -1,0 +1,84 @@
+#!/bin/sh
+# Automatic updates (autoupdate.py does the work; docs/system.md, "Updates"):
+#
+#   autoupdate loop      forever, from the base system's S70autoupdate: once a night, at a random time
+#                        between 2:00 and 5:00, the catalog checked and its updates installed (the app
+#                        stopped meanwhile, then started again, or the board restarted into a new base
+#                        system); if no check has run for two days (the frame off at night), at the next
+#                        chance instead. Not while AUTO_UPDATE=off in device.conf, nor without WiFi, a
+#                        nameserver and a believable clock. After each check it starts again as its newest self.
+#   autoupdate now       one check now (the same as the night's)
+#   autoupdate confirm   (S99app, once the app has run a minute on a base system being tried) keep it: one
+#                        autoupdate installed only once it reaches the catalog within 10 minutes (else a
+#                        restart: three starts without that and U-Boot goes back to the slot that worked);
+#                        any other at once (bootslot confirm)
+HERE=$(cd "$(dirname "$0")" && pwd)
+SYS=/apps/data/system
+LOG=$SYS/autoupdate.log
+DAY=$SYS/autoupdate.day                    # the last check: its date and time (date +%s)
+
+online() {
+	[ "$(date +%s)" -ge 1700000000 ] || return 1
+	grep -q '^nameserver' /etc/resolv.conf 2>/dev/null || return 1
+	while read -r _ dest _; do [ "$dest" = 00000000 ] && return 0; done < /proc/net/route
+	return 1
+}
+
+off() { grep -qiE '^[[:space:]]*AUTO_UPDATE[[:space:]]*=[[:space:]]*(off|0|no)[[:space:]]*$' /apps/data/device.conf 2>/dev/null; }
+
+check() {
+	mkdir -p "$SYS"
+	[ -f "$LOG" ] && [ "$(wc -c < "$LOG")" -gt 65536 ] && mv -f "$LOG" "$LOG.1"
+	echo "$(date +%F) $(date +%s)" > "$DAY.tmp" && mv -f "$DAY.tmp" "$DAY"
+	(cd "$HERE" && python3 -S -OO -u autoupdate.py) </dev/null >>"$LOG" 2>&1
+}
+
+loop() {
+	[ -d /sys/class/ieee80211 ] || exec sleep 2147483647          # (a base system without WiFi)
+	r=${RANDOM:-$$}
+	at=$((120 + r % 180))                  # (minutes after midnight: 2:00 to 4:59)
+	while true; do
+		sleep 300
+		off && continue
+		online || continue
+		last=$(cat "$DAY" 2>/dev/null)
+		day=${last% *}; when=${last#* }
+		case "$when" in ''|*[!0-9]*) when=0 ;; esac
+		h=$(date +%H); m=$(date +%M); m=$(( ${h#0} * 60 + ${m#0} ))
+		up=$(cut -d. -f1 /proc/uptime)
+		if [ "$day" != "$(date +%F)" ] && [ "$m" -ge "$at" ] && [ "$m" -lt 300 ]; then :
+		elif [ $(( $(date +%s) - when )) -gt 172800 ] && [ "$up" -gt 900 ]; then :
+		else continue
+		fi
+		check
+		exec "$0" loop                     # (the check may have updated this script)
+	done
+}
+
+confirm() {
+	st=$(bootslot status 2>/dev/null)
+	run=$(echo "$st" | sed -n 's/^running: \([ab]\).*/\1/p')
+	try=$(echo "$st" | sed -n 's/^trying: \([ab]\).*/\1/p')
+	tried=$(cat "$SYS/autoupdate.trying" 2>/dev/null)
+	if [ -z "$try" ] || [ "$try" != "$run" ] || [ -z "$tried" ] || [ "$tried" != "$(cat /etc/base-version 2>/dev/null)" ]; then
+		exec bootslot confirm
+	fi
+	mkdir /tmp/autoupdate-confirm 2>/dev/null || exit 0          # (one at a time: S99app may start again meanwhile)
+	i=0
+	while [ $i -lt 20 ]; do
+		if online && (cd "$HERE" && python3 -S -OO -u autoupdate.py --reach) </dev/null >>"$LOG" 2>&1; then
+			echo "$(date '+%F %T') base $tried reached the catalog: kept" >>"$LOG"
+			exec bootslot confirm
+		fi
+		sleep 30; i=$((i + 1))
+	done
+	echo "$(date '+%F %T') base $tried: no catalog after 10 minutes, restarting (after 3 starts the one before comes back)" >>"$LOG"
+	sync; exec reboot
+}
+
+case "$1" in
+	loop) loop ;;
+	now) check; tail -n 5 "$LOG" ;;
+	confirm) confirm ;;
+	*) sed -n '2,16p' "$0"; exit 1 ;;
+esac

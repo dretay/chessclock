@@ -56,11 +56,13 @@ start() {
 		loop "$SVCPIDFILE" "$SVCRUNPIDFILE" service "$DATA/service.log"
 	fi
 	loop "$PIDFILE" "$APPPIDFILE" run "$LOG" && echo "OK" || echo "FAIL"
-	# a base update being tried (bootslot): kept once the app has run a minute without restarting
+	# a base update being tried (bootslot): kept once the app has run a minute without restarting; one that
+	# autoupdate installed, once it has reached the catalog too (autoupdate confirm)
 	if [ -x /usr/sbin/bootslot ] && grep -q bootslot= /proc/cmdline; then
 		(sleep 20; p=$(cat "$APPPIDFILE" 2>/dev/null); sleep 40
-		 [ -n "$p" ] && [ "$p" = "$(cat "$APPPIDFILE" 2>/dev/null)" ] && kill -0 "$p" 2>/dev/null &&
-			bootslot confirm >>/apps/data/system/bootslot.log 2>&1) </dev/null >/dev/null 2>&1 &
+		 [ -n "$p" ] && [ "$p" = "$(cat "$APPPIDFILE" 2>/dev/null)" ] && kill -0 "$p" 2>/dev/null || exit 0
+		 if [ -x /apps/system/autoupdate ]; then /apps/system/autoupdate confirm
+		 else bootslot confirm; fi >>/apps/data/system/bootslot.log 2>&1) </dev/null >/dev/null 2>&1 &
 	fi
 }
 

@@ -16,7 +16,7 @@ open Settings, tap through it and come back to the countdown.
 
 poll() returns a list of events: ("down", x, y), ("move", x, y), ("up", x, y).
 """
-import fcntl, os, struct, time
+import fcntl, os, struct, sys, time
 
 
 class Touch:
@@ -51,7 +51,7 @@ class Touch:
         try:
             real = cls(bus, conf)
         except OSError as e:
-            print("vacation: no touch chip on %s: %s" % (bus, e), flush=True)
+            print("vacation: no touch chip on %s: %s" % (bus, e), file=sys.stderr, flush=True)
             real = EvdevTouch(conf) if os.path.isdir("/sys/class/input") else None
         # (the Mac's Remote, over USB: presses written into REMOTE_TOUCH, beside the real ones)
         return WithRemote(real, RemoteTouch(REMOTE_TOUCH)) if os.path.isdir("/apps/system") else real
@@ -151,7 +151,7 @@ class EvdevTouch:
             try: self.name = open(os.path.join(base, ev, "device", "name")).read().strip()
             except OSError: self.name = ev
             self.fd, self.cfg = fd, self._cfg(x0, x1, y0, y1)
-            print("vacation: touch: %s (/dev/input/%s, x %d-%d, y %d-%d)" % (self.name, ev, x0, x1, y0, y1), flush=True)
+            print("vacation: touch: %s (/dev/input/%s, x %d-%d, y %d-%d)" % (self.name, ev, x0, x1, y0, y1), file=sys.stderr, flush=True)
             return True
         return False
 
@@ -170,7 +170,7 @@ class EvdevTouch:
             except OSError: pass
             self.fd = None; self.buf = b""
             was_down, self.down, self.touching = self.down, False, False
-            print("vacation: touch: %s went away" % self.name, flush=True)
+            print("vacation: touch: %s went away" % self.name, file=sys.stderr, flush=True)
             return [("up",) + self.pos] if was_down else []
         self.buf += data
         out, n = [], self.EVENT.size

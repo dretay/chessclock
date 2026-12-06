@@ -106,7 +106,8 @@ def pack(name, key=None, board=True):
     manifest["files"] = {rel: {"size": os.path.getsize(p), "sha256": hashlib.sha256(open(p, "rb").read()).hexdigest()}
                          for rel, p in entries}
     out_dir = os.path.join(REPO, "build", "packages"); os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, "%s-%s.tar.gz" % (name, meta.get("version", "0")))
+    which = os.environ.get("BOARD", BOARD) if board else BOARD          # (another board's build: its name in the file's)
+    out = os.path.join(out_dir, "%s-%s.tar.gz" % (name if which == BOARD else "%s-%s" % (name, which), meta.get("version", "0")))
     def add(tar, arcname, data, mode):
         ti = tarfile.TarInfo(arcname); ti.size = len(data); ti.mode = mode; ti.mtime = 0
         ti.uid = ti.gid = 0; ti.uname = ti.gname = "root"; tar.addfile(ti, io.BytesIO(data))

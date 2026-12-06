@@ -159,7 +159,12 @@ the catalog: `catalog.json` (each app's latest version and where to get it), sig
 apps ›** downloads the catalog, checks it with `modinstall` (signed by a trusted key, unchanged), and
 lists each app with Install, Update or Installed; a tap downloads the app (its runtime first if it's
 missing or too old) and installs it with `modinstall`, which checks it again. `CATALOG_URL` in
-`/apps/data/device.conf` points elsewhere. `tools/test/test_catalog.py` runs it all against a local
+`/apps/data/device.conf` points elsewhere. An app with compiled code in it (the system package, Cube
+school) is built and published for each board, the Pi Zero W's with its compiler (its build tree:
+`tools/build/build.sh --board pi0w`, once): releases `ID-VERSION` (the Nano's) and `ID-pi0w-VERSION`,
+a catalog entry each marked with its `board`, and each board installs only its own. Every night the
+boards install the catalog's updates by themselves ([system](system.md), "Updates"; Auto-update on Get
+apps turns it off). `tools/test/test_catalog.py` runs it all against a local
 server. `tools/apps/published.py` says, for each app, whether it changed since its published version
 (the Scene Builder's Publish does the same, and publishes from there).
 

@@ -13,6 +13,11 @@ release "catalog" holds catalog.json, one entry per app (its latest version: id,
 runtime, size, url, sig), and catalog.json.sig, the catalog signed the way an app is (so the board checks
 it with modinstall too). REPO default: this repository's GitHub remote (origin).
 
+An app with compiled code in it (its package has an ELF file: the system package, Cube school) is built
+for each board (BUILDS: the Nano, and the Pi Zero W with its compiler from its build tree, which
+tools/build/build.sh --board pi0w makes once), and published once for each: releases ID-VERSION (the
+Nano's) and ID-pi0w-VERSION, and a catalog entry each, with "board"; each board takes only its own.
+
 --base: the base system too (tools/apps/pack.py --base, from DIR, default build/images-wifi): a release
 base-VERSION with its .img.gz and .sig (VERSION: board/licheepi_nano/VERSION when it was built; already
 published is refused), and the catalog's "base" entry (version, board, size, url, sig): Settings > Apps >
@@ -48,6 +53,35 @@ def github_repo():
     return m.group(1)
 
 
+# the other boards an app with compiled code in it is built for too (tools/apps/layout.py's BOARD: each one's
+# compiler, from its build tree: tools/build/build.sh --board pi0w, once), and what they're called
+BUILDS = ("pi0w",)
+BOARD_NAMES = {"pi0w": "Pi Zero W", "licheepi-nano": "Nano"}
+
+
+def release_tag(name, version, board=None):
+    """ID-VERSION (the Nano's, and an app without compiled code: every board's), ID-BOARD-VERSION (another board's)."""
+    return "%s-%s" % (name, version) if board in (None, pack.BOARD) else "%s-%s-%s" % (name, board, version)
+
+
+def merge(apps, entry):
+    """The catalog's apps with entry in: in place of the same app's for the same board (an unmarked one is the
+    Nano's, from before the marks), or of all of the app's when entry has no board (no compiled code now: one
+    for every board)."""
+    b = entry.get("board")
+    keep = [e for e in apps if e.get("id") != entry["id"] or (b and (e.get("board") or pack.BOARD) != b)]
+    return keep + [entry]
+
+
+def compiled(tar):
+    """Whether a packed app has compiled code in it (an ELF file: a library or program built for the board)."""
+    import tarfile
+    with tarfile.open(tar) as t:
+        for m in t:
+            if m.isfile() and t.extractfile(m).read(4) == b"\x7fELF": return True
+    return False
+
+
 def main():
     a = sys.argv[1:]
     def option(flag):
@@ -81,8 +115,9 @@ def main():
     for n in names:
         if not os.path.isfile(os.path.join(REPO, "apps", n, "app.json")): sys.exit("no app %s in apps/" % n)
         m = layout.manifest(n)
-        if gh("release", "view", "%s-%s" % (n, m["version"]), "-R", repo, check=False).returncode == 0:
-            sys.exit("%s %s is already published: bump its version in apps/%s/app.json" % (n, m["version"], n))
+        for b in (None,) + BUILDS:
+            if gh("release", "view", release_tag(n, m["version"], b), "-R", repo, check=False).returncode == 0:
+                sys.exit("%s %s is already published: bump its version in apps/%s/app.json" % (n, m["version"], n))
     base_board = pack.board_of(images) if with_base else None
     if names and os.environ.get("BOARD", pack.BOARD) != pack.BOARD:
         sys.exit("the catalog's apps are the Nano's (its compiler): publish them without BOARD=%s" % os.environ["BOARD"])
@@ -95,19 +130,34 @@ def main():
         try: catalog = json.load(open(os.path.join(tmp, "catalog.json")))
         except ValueError: pass
 
+    # every package first (an app with compiled code in it: once for each board, BUILDS), then the releases: a
+    # board's build that fails (the Pi's build tree missing) publishes nothing
+    packed = []
     for n in names:
         tar = pack.pack(n, key)
+        if not compiled(tar):
+            packed.append((n, None, tar)); continue
+        packed.append((n, pack.BOARD, tar))                  # (built with the Nano's compiler: other boards can't load it)
+        for b in BUILDS:
+            was = os.environ.get("BOARD")
+            os.environ["BOARD"] = b
+            try: packed.append((n, b, pack.pack(n, key)))
+            finally:
+                if was is None: del os.environ["BOARD"]
+                else: os.environ["BOARD"] = was
+    for n, b, tar in packed:
         meta = layout.manifest(n)
-        tag = "%s-%s" % (n, meta["version"])
-        gh("release", "create", tag, tar, tar + ".sig", "-R", repo, "--title", "%s %s" % (meta.get("name", n), meta["version"]),
-           "--notes", "%s %s, signed (tools/apps/publish.py). Install it from the board: Settings > Apps > Get apps." %
-           (meta.get("name", n), meta["version"]))
+        tag = release_tag(n, meta["version"], b)
+        name = "%s %s%s" % (meta.get("name", n), meta["version"], " for the %s" % BOARD_NAMES[b] if b and b != pack.BOARD else "")
+        gh("release", "create", tag, tar, tar + ".sig", "-R", repo, "--title", name,
+           "--notes", "%s, signed (tools/apps/publish.py). Install it from the board: Settings > Apps > Get apps." % name)
         dl = "https://github.com/%s/releases/download/%s/" % (repo, tag)
         entry = {"id": n, "name": meta.get("name", n), "version": meta["version"], "api": meta.get("api", 1),
                  "size": os.path.getsize(tar), "url": dl + os.path.basename(tar), "sig": dl + os.path.basename(tar) + ".sig"}
         if meta.get("runtime"): entry["runtime"] = meta["runtime"]
         if meta.get("kind"): entry["kind"] = meta["kind"]
-        catalog["apps"] = [e for e in catalog.get("apps", []) if e.get("id") != n] + [entry]
+        if b: entry["board"] = b
+        catalog["apps"] = merge(catalog.get("apps", []), entry)
         print("published %s" % tag)
 
     if with_base:

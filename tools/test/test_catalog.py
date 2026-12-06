@@ -109,6 +109,30 @@ def main():
             expect("  and not the Nano's \"base\"", catalog.base_entry(cat) is None)
             expect("apps: a Pi isn't offered the Nano's compiled ones", not catalog.for_this_board({"id": "system"})
                    and catalog.for_this_board({"id": "castle"}) and catalog.for_this_board({"id": "system", "board": "pi0w"}))
+            expect("  nor Cube school's (compiled), nor one publish.py marked", not catalog.for_this_board({"id": "cubes"})
+                   and not catalog.for_this_board({"id": "newapp", "board": "licheepi-nano"}))
+        finally:
+            catalog.BOARD = nano
+        # ---- an app with compiled code in it, published for each board (publish.py): each board takes its own
+        import publish
+        nano_sys = dict(next(e for e in cat["apps"] if e["id"] == "system"), board="licheepi-nano")
+        pi_sys = dict(nano_sys, board="pi0w", url="http://127.0.0.1:9/system-pi0w.tar.gz")
+        apps = publish.merge(publish.merge([dict(nano_sys, board=None)] + [e for e in cat["apps"] if e["id"] != "system"], nano_sys), pi_sys)
+        mine = lambda: [e.get("board") for e in apps if e["id"] == "system" and catalog.for_this_board(e)]
+        expect("publish: one entry for each board", sorted(e.get("board") for e in apps if e["id"] == "system") == ["licheepi-nano", "pi0w"])
+        expect("publish: republished, still one each", len([e for e in publish.merge(apps, dict(pi_sys, version="9")) if e["id"] == "system"]) == 2)
+        expect("publish: no compiled code any more: one for all", [e.get("board") for e in publish.merge(apps, dict(nano_sys, board=None)) if e["id"] == "system"] == [None])
+        expect("publish: release tags", publish.release_tag("system", "1.8.2") == "system-1.8.2"
+               and publish.release_tag("system", "1.8.2", "licheepi-nano") == "system-1.8.2" and publish.release_tag("system", "1.8.2", "pi0w") == "system-pi0w-1.8.2")
+        expect("apps: the Nano takes the Nano's", mine() == ["licheepi-nano"])
+        nano, catalog.BOARD = catalog.BOARD, "pi0w"
+        try:
+            expect("apps: the Pi takes the Pi's", mine() == ["pi0w"])
+            dep_root = os.path.join(tmp, "pi-apps"); os.makedirs(dep_root)
+            picked = ""                     # (the runtime's download is tried first: its url says whose it took)
+            try: catalog.install({"id": "castle", "name": "Magic Kingdom", "runtime": "system", "api": 99, "url": "x", "sig": "x"}, {"apps": apps}, dep_root, work)
+            except catalog.CatalogError as err: picked = str(err)
+            expect("  and its runtime from its own (a castle needing it)", "system-pi0w" in picked, picked[:70])
         finally:
             catalog.BOARD = nano
         expect("apps: the Nano is offered them all", catalog.for_this_board({"id": "system"}) and catalog.for_this_board({"id": "castle"}))
@@ -124,6 +148,71 @@ def main():
         open(state, "w").write("running: a\nworks: a\n"); open(vfile, "w").write("2025.02.20.3\n")
         try: catalog.install_base(b, work); expect("base: refuses the same version again", False)
         except catalog.CatalogError as err: expect("base: refuses the same version again", "isn't newer" in str(err), str(err)[:60])
+
+        # ---- automatic updates (autoupdate.py): the app's start/stop and reboot are stand-ins that note what they did
+        import autoupdate
+        data_dir = os.path.join(root, "data")
+        did = os.path.join(tmp, "did")
+        for name in ("appctl", "reboot"):
+            open(os.path.join(tmp, name), "w").write('#!/bin/sh\necho "%s $*" >> "%s"\n' % (name, did))
+            os.chmod(os.path.join(tmp, name), 0o755)
+        pidfile = os.path.join(tmp, "app.pid"); open(pidfile, "w").write("%d\n" % os.getpid())
+        autoupdate.APP_CTL, autoupdate.REBOOT, autoupdate.APP_PID = os.path.join(tmp, "appctl"), os.path.join(tmp, "reboot"), pidfile
+        open(os.path.join(data_dir, "device.conf"), "w").write("DAY_BRIGHTNESS=80\nCATALOG_URL=%scatalog.json\n" % base)
+        trying = os.path.join(data_dir, "system", "autoupdate.trying")
+
+        def did_list():
+            try: return open(did).read().split("\n")[:-1]
+            finally: open(did, "w").close()
+
+        def older(app_id):
+            """The installed app looks older than the catalog's (its .signature's version line)."""
+            sig = os.path.join(root, app_id, ".signature")
+            text = "".join("version 0.0.1\n" if l.startswith("version ") else l for l in open(sig))
+            open(sig, "w").write(text)
+
+        expect("auto: on by default", autoupdate.enabled(data_dir))
+        autoupdate.set_enabled(data_dir, False)
+        expect("auto: Auto-update off", not autoupdate.enabled(data_dir) and "DAY_BRIGHTNESS=80" in open(os.path.join(data_dir, "device.conf")).read())
+        autoupdate.set_enabled(data_dir, True)
+        open(did, "w").close()
+        code = autoupdate.run(data_dir, root)
+        expect("auto: up to date: nothing stopped", code == 0 and did_list() == [], autoupdate.summary(data_dir))
+        older("castle")
+        expect("auto: an app with an update is updatable", [a["id"] for a in catalog.updatable(cat, root)] == ["castle"])
+        code = autoupdate.run(data_dir, root)
+        expect("auto: updates it, the app stopped meanwhile", code == 0 and did_list() == ["appctl stop", "appctl start"]
+               and catalog.status(castle, root) == "Installed", autoupdate.summary(data_dir))
+        expect("  and says so on Get apps", "updated Magic Kingdom" in autoupdate.summary(data_dir), autoupdate.summary(data_dir))
+        older("castle"); os.remove(pidfile)
+        code = autoupdate.run(data_dir, root)
+        expect("auto: not while the app's stopped (Settings)", code == 1 and did_list() == [] and catalog.status(castle, root) == "Update",
+               autoupdate.summary(data_dir))
+        open(pidfile, "w").write("%d\n" % os.getpid())
+
+        # a base update too: apps first, then the base into slot B, then a restart (not the app started again)
+        open(vfile, "w").write("2025.02.20.2\n"); open(state, "w").write("running: a\nworks: a\n")
+        code = autoupdate.run(data_dir, root)
+        expect("auto: apps and the base system, then a restart", code == 0 and did_list() == ["appctl stop", "reboot "]
+               and catalog.status(castle, root) == "Installed" and catalog.base_status(b) == "Restart", autoupdate.summary(data_dir))
+        expect("  and notes the base being tried", open(trying).read().strip() == "2025.02.20.3")
+        # U-Boot went back after 3 starts: that version isn't tried again automatically
+        open(state, "w").write("running: a\nworks: a\nfailed: b\n")
+        code = autoupdate.run(data_dir, root)
+        expect("auto: a base that didn't start is skipped after", did_list() == [] and autoupdate.load_state(data_dir).get("skip_base") == "2025.02.20.3"
+               and not os.path.exists(trying), autoupdate.summary(data_dir))
+        expect("  and Get apps says so", "didn't start" in autoupdate.summary(data_dir), autoupdate.summary(data_dir))
+        # and one that started: noted, once
+        open(trying, "w").write("2025.02.20.3\n"); open(state, "w").write("running: b\nworks: b\n"); open(vfile, "w").write("2025.02.20.3\n")
+        autoupdate.run(data_dir, root)
+        expect("auto: a base that started: installed", did_list() == [] and "base 2025.02.20.3 installed" in autoupdate.summary(data_dir)
+               and not os.path.exists(trying), autoupdate.summary(data_dir))
+        # one installed from Get apps but not restarted into: restarted into at night
+        open(state, "w").write("running: a\nworks: a\ntrying: b\n")
+        autoupdate.run(data_dir, root)
+        expect("auto: a base waiting for a restart gets one", did_list() == ["appctl stop", "reboot "], autoupdate.summary(data_dir))
+        expect("auto: --reach finds the catalog", autoupdate.reach(data_dir) == 0)
+        open(state, "w").write("running: a\nworks: a\n")
 
         data = json.load(open(cpath)); data["apps"][0]["url"] = "http://elsewhere.example/evil.tar.gz"
         json.dump(data, open(cpath, "w"), indent=1)

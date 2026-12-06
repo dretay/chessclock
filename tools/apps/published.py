@@ -126,7 +126,8 @@ def status(name, cat=None):
     has changes, and the same version as the published one (bump it first)."""
     m = layout.manifest(name)
     cat = catalog() if cat is None else cat
-    entry = next((e for e in cat.get("apps", []) if e.get("id") == name), None)
+    # (the Nano's build: an app with compiled code in it has one for each board, and this compares the files)
+    entry = next((e for e in cat.get("apps", []) if e.get("id") == name and e.get("board") in (None, "licheepi-nano")), None)
     out = {"id": name, "name": m.get("name", name), "version": m.get("version", ""), "published": entry and entry.get("version"),
            "changed": [], "unknown": False}
     if entry:

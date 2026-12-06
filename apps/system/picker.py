@@ -29,6 +29,7 @@ PER_PAGE = 2 * COLS
 LIST_ROWS = 5                             # Get apps: rows a page
 MORE_LIST = (600, 404, 760, 452)
 ALL = (330, 18, 630, 64)                  # Update all (N): every app (and runtime) with an update
+AUTO = (24, 404, 264, 452)                # Auto-update: on / off (autoupdate.py), the last check beside it
 TIMEOUT = float(os.environ.get("PICKER_TIMEOUT", "60"))
 
 
@@ -183,7 +184,7 @@ def get_apps(fx, t, tp, start, scene, ui_dir):
     """Get apps: the catalog's apps, each with Install / Update / Installed; a tap installs it. First, when
     the catalog has one and the card has two root slots: the base system (Update / Installed, then
     Restart once an update is installed: it's used from the next start)."""
-    import catalog
+    import catalog, autoupdate
     work = os.path.join(DATA, "packages")
     url = (read_conf(os.path.join(DATA, "device.conf")).get("CATALOG_URL") or catalog.DEFAULT_URL)
 
@@ -236,6 +237,7 @@ def get_apps(fx, t, tp, start, scene, ui_dir):
         if not entries: note(fx, t, "No apps in the catalog yet")
         if n > 1: button(fx, t, MORE_LIST, "More  %d/%d" % (at["page"] + 1, n))
         if len(updatable()) > 1: button(fx, t, ALL, "Update all (%d)" % len(updatable()), gold=True)
+        draw_auto()
         fx.vfx_ui_flush()
 
     def restart_now(version):
@@ -250,23 +252,32 @@ def get_apps(fx, t, tp, start, scene, ui_dir):
         return [e for e in entries if not e.get("is_base") and catalog.status(e, ROOT) == "Update"]
 
     def update_all():
-        todo, failed = updatable(), []
-        for i, e in enumerate(todo, 1):
-            if catalog.status(e, ROOT) != "Update": continue                 # (a runtime an app before it brought)
-            shown = {"say": "Updating %d of %d: %s" % (i, len(todo), e["name"])}
-            def say(text, i=i, e=e): shown["say"] = "Updating %d of %d: %s" % (i, len(todo), e["name"]); note(fx, t, shown["say"], "one moment")
-            def progress(f): note(fx, t, shown["say"], "%d%%" % round(f * 100))
-            try: catalog.install(e, cat, ROOT, work, progress, say)
-            except catalog.CatalogError as err: failed.append(e["name"]); print("picker: %s: %s" % (e["name"], err), flush=True)
-        if failed: note(fx, t, "Updated %d of %d" % (len(todo) - len(failed), len(todo)), "couldn't update " + ", ".join(failed))
-        else: note(fx, t, "Updated %d apps" % len(todo), "all up to date")
+        todo = updatable()
+        shown = {"say": ""}
+        def say(text): shown["say"] = text; note(fx, t, text, "one moment")
+        def progress(f): note(fx, t, shown["say"], "%d%%" % round(f * 100))
+        done, failed = catalog.update_apps(cat, ROOT, work, todo, progress, say)
+        for name, err in failed: print("picker: %s: %s" % (name, err), file=sys.stderr, flush=True)
+        if failed: note(fx, t, "Updated %d of %d" % (len(done), len(done) + len(failed)), "couldn't update " + ", ".join(n for n, _ in failed))
+        else: note(fx, t, "Updated %d apps" % len(done), "all up to date")
         time.sleep(2.5)
+
+    def draw_auto():
+        """Automatic updates (autoupdate.py): on or off, and what the last night's check did."""
+        on = autoupdate.enabled(DATA)
+        if on: fx.vfx_ui_round(*AUTO, 14, rgb(L.GOLD), 255, 0, 0)
+        else: fx.vfx_ui_round(*AUTO, 14, rgb((255, 255, 255)), 22, rgb((255, 255, 255)), 120)
+        t.draw("small", "Auto-update: on" if on else "Auto-update: off", (AUTO[0] + AUTO[2]) // 2, AUTO[1] + 29, L.DARK if on else L.IVORY, "m")
+        last = autoupdate.summary(DATA)
+        if last: t.draw("small", t.fit("small", last, MORE_LIST[0] - AUTO[2] - 32), AUTO[2] + 16, AUTO[1] + 29, L.DIM)
 
     draw_list()
     for tap in taps(tp, start, TIMEOUT):
         if tap is None: return
         x, y = tap
         if BACK[0] - 10 <= x < BACK[2] + 10 and y < BACK[3] + 16: return
+        if AUTO[0] - 10 <= x < AUTO[2] + 10 and y >= AUTO[1] - 10:
+            autoupdate.set_enabled(DATA, not autoupdate.enabled(DATA)); draw_list(); continue
         if len(entries) > LIST_ROWS and MORE_LIST[0] - 10 <= x < MORE_LIST[2] + 10 and y >= MORE_LIST[1] - 10:
             at["page"] += 1; draw_list(); continue
         if len(updatable()) > 1 and ALL[0] - 10 <= x < ALL[2] + 10 and y < ALL[3] + 16:
