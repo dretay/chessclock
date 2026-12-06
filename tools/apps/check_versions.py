@@ -55,6 +55,8 @@ def clock_versions():
         'versions = {name: catalog.installed_version("/apps", name) for name in apps}; '
         'base = Path("/etc/base-version"); '
         'versions["base"] = base.read_text().strip() if base.exists() else None; '
+        'board = Path("/etc/board"); '
+        'versions["board"] = (board.read_text().strip() if board.exists() else "") or "licheepi-nano"; '
         'print(json.dumps(versions))'
     )
     cmd = "python3 -S -c " + shlex.quote(query)
@@ -112,7 +114,10 @@ def main():
         notes = []
         if isinstance(cat.get("apps"), list):
             if name == "base":
-                release = (cat.get("base") or {}).get("version", "missing")
+                # (each board's base is under "bases"; the Nano's also as "base", from before "bases")
+                board = (clock or {}).get("board") or "licheepi-nano"
+                entry = (cat.get("bases") or {}).get(board) or (cat.get("base") if board == "licheepi-nano" else None)
+                release = (entry or {}).get("version", "missing")
             else:
                 info = published.status(name, cat)
                 release = info["published"] or "missing"
