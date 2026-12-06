@@ -93,8 +93,17 @@ Over WiFi, instead of a cable: an SSH server (dropbear, `S50dropbear`) that runs
 in developer mode (Settings > Device > Developer, or `app unlock`; it starts and stops within a few
 seconds of that changing). Until a key is added, root's initial password, `root`, logs in; once one is,
 keys only, no passwords (the password stays in the read-only `/etc/shadow`, but nothing takes it then:
-the consoles are shells without a login). Set it up once, over the WiFi (the address: Settings > WiFi) or
-the serial console:
+the consoles are shells without a login).
+
+**A key in the image** (the usual way): `tools/build/build.sh --board pi0w` builds this Mac's
+`~/.ssh/id_ed25519.pub` (else `id_rsa.pub`) into the base image, or `--ssh-key PATH`'s; `S50dropbear` adds
+it to the apps partition's keys at boot, so SSH is keys only from the first boot and the initial password
+never logs in. `--no-ssh-key` leaves it out. `tools/apps/publish.py --base` refuses an image with a key in
+it (`build/images-pi0w/ssh-authorized-keys` says so), since every board that installed it would let that
+key in. The board is `countdown` on the network (`ssh root@countdown.home` on a router that names devices
+under `.home`).
+
+Without one, set it up once, over the WiFi (the address: Settings > WiFi) or the serial console:
 
 ```sh
 tools/board/ssh_setup.py ADDRESS             # this Mac's ~/.ssh/id_ed25519.pub in, with the initial password

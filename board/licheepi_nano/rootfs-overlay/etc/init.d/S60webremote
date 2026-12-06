@@ -1,0 +1,62 @@
+#!/bin/sh
+#
+# The web remote: http://countdown.home/ (the hostname, on a router that names its devices under .home;
+# otherwise the board's address) shows the device's screen, live, and clicks and presses on it are touches
+# on the device, as the Mac's Remote Hardware does over USB (tools/preview/remote.py). BusyBox's httpd on
+# port 80, serving the system package's web folder (/apps/system/web: the page, and cgi-bin's screen and
+# touch; the page's presses go over a WebSocket to the package's webtouch, which cgi-bin/screen starts), so
+# it changes with the system package, without a new base system.
+#
+# httpd goes into its folder once, when it starts, and a signed install (modinstall) puts a new
+# /apps/system in place with a rename, the old one kept as /apps/.old-system: httpd went on serving the old
+# page from there (5 Dec 2026). So a loop looks every few seconds and starts httpd again when the folder
+# isn't the one it's in, when it has stopped, or once the folder is there at all (a system package
+# installed after the boot).
+#
+# Open to anyone on the network, no login (the user's choice, 5 Dec 2026: on the Pi that reaches developer
+# mode, and SSH with it). Off: touch /apps/data/system/web-off (and this, restart).
+#
+
+PIDFILE=/var/run/webremote.pid
+WATCH=/var/run/webremote-watch.pid
+ROOT=/apps/system/web
+
+serving() { [ -f $PIDFILE ] && kill -0 "$(cat $PIDFILE)" 2>/dev/null; }
+# (the folder httpd is in, and the one there now: the same directory, or not)
+current() { [ "$(ls -dLi /proc/"$(cat $PIDFILE)"/cwd 2>/dev/null | awk '{print $1}')" = "$(ls -di $ROOT 2>/dev/null | awk '{print $1}')" ]; }
+
+watch() {
+	while true; do
+		if [ -f /apps/data/system/web-off ] || [ ! -x $ROOT/cgi-bin/screen ]; then
+			serving && { start-stop-daemon -K -q -p $PIDFILE; rm -f $PIDFILE; echo "web remote: stopped"; }
+		elif ! serving || ! current; then
+			serving && { start-stop-daemon -K -q -p $PIDFILE; sleep 1; }
+			# -f: in the foreground, for start-stop-daemon's pid file (httpd makes none)
+			start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/sbin/httpd -- -f -p 80 -h $ROOT &&
+				echo "web remote: serving $ROOT"
+		fi
+		sleep 5
+	done
+}
+
+case "$1" in
+	start)
+		printf "Starting web remote: "
+		mkdir -p /var/log
+		( watch ) </dev/null >>/var/log/webremote.log 2>&1 &
+		echo $! > $WATCH
+		echo "OK (port 80, once the system package has it; /var/log/webremote.log)"
+		;;
+	stop)
+		printf "Stopping web remote: "
+		[ -f $WATCH ] && kill "$(cat $WATCH)" 2>/dev/null; rm -f $WATCH
+		start-stop-daemon -K -q -p $PIDFILE; rm -f $PIDFILE
+		echo "OK"
+		;;
+	restart|reload)
+		"$0" stop; sleep 1; "$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"; exit 1
+		;;
+esac

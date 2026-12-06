@@ -17,3 +17,11 @@ echo pi0w > "${TARGET_DIR}/etc/board"
 #   (S50dropbear, tools/board/ssh_setup.py)
 rm -rf "${TARGET_DIR}/root/.ssh"
 ln -sfn /apps/data/system/ssh "${TARGET_DIR}/root/.ssh"
+# - SSH keys in the image (tools/build/build.sh --ssh-key, by default the Mac's own): /etc/ssh/authorized_keys,
+#   which S50dropbear adds to the apps partition's at boot, so SSH is keys only from the first boot. Taken out
+#   again when a build has none (the target folder stays between builds)
+KEYS="${BR2_EXTERNAL_LICHEEPI_NANO_PATH}/build/ssh/authorized_keys"
+rm -f "${TARGET_DIR}/etc/ssh/authorized_keys"
+if [ -s "${KEYS}" ]; then
+	install -D -m 0644 "${KEYS}" "${TARGET_DIR}/etc/ssh/authorized_keys"
+fi

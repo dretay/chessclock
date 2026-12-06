@@ -19,6 +19,12 @@ cp "${BR2_EXTERNAL_LICHEEPI_NANO_PATH}/board/licheepi_nano/VERSION" "${TARGET_DI
 # - which board this is (modinstall, the app catalog and tools/board/deploy.py ask; the Pi Zero W's
 #   post-build.sh, run after this one, says pi0w)
 echo licheepi-nano > "${TARGET_DIR}/etc/board"
+# - its name on the network, for both boards: "countdown" (udhcpc gives it to the router, which may name the
+#   device by it: http://countdown.home/, the web remote, S60webremote). Here rather than the defconfigs'
+#   BR2_TARGET_GENERIC_HOSTNAME, which builds the kernel and Python again; another name for one device:
+#   /apps/data/system/hostname (S00app)
+echo countdown > "${TARGET_DIR}/etc/hostname"
+sed -i -e 's/^\(127\.0\.1\.1[[:space:]]\+\).*/\1countdown/' "${TARGET_DIR}/etc/hosts"
 mkdir -p "${TARGET_DIR}/mnt/boot"
 
 # - the time zone (Settings > Device > Time zone): /etc/localtime leads to a link on the apps partition,

@@ -69,6 +69,26 @@ no usable password. The consoles (UART0, and the micro-USB port as a USB serial 
 straight away: whoever can plug a cable into the board can use it, as with any appliance. Apps install
 only through `modinstall` with a trusted signature, or over USB by the developer; developer mode off
 (Settings > Device ›, or `app lock`) goes further and runs only signed apps ([apps](apps.md)).
+The web remote (below) is the exception: anyone on the same network can see the screen and touch it,
+with no login, so whatever a finger can do there they can too (on the Pi, Developer on starts SSH).
+`touch /apps/data/system/web-off` turns it off.
+
+**The web remote.** `http://countdown.home/` (or the board's address) in a browser shows the screen, live,
+and clicks and presses on it are touches, as the Mac's Remote Hardware does over USB ([tools](tools.md)).
+`S60webremote` runs BusyBox's `httpd` on port 80, serving the system package's `web/` folder: the page,
+`cgi-bin/screen` (an MJPEG stream from `fbgrab-jpeg -m`: a picture when the screen changes; the Pi
+whole, up to 15 a second, encoded by its VideoCore's JPEG encoder (`/dev/video31`: 20 ms a picture
+against 155 on its CPU, about 14 a second over its WiFi, 5 Dec 2026), the Nano half size and three, with
+libjpeg; `?size=full` or `?size=half` to choose; fewer looks while the screen stays the same) and
+`cgi-bin/touch` (into `/tmp/remote-touch`, which the apps read). The page sends presses over a WebSocket
+instead once it's open: the package's `webtouch` (`fx/webtouch.c`, port 8081, which `cgi-bin/screen`
+starts and which ends itself when no one has been connected for two minutes), one connection a viewer
+rather than one a press, which on the Pi's lossy WiFi was most of a press's wait. So the page changes
+with the system package, no reflash: `S60webremote` starts `httpd` again when a new `/apps/system`
+replaces the one it was serving (a signed install renames the old one to `.old-system`), and when the
+web folder first appears. The name: both boards are `countdown` on the network (udhcpc tells the router, which
+names devices under its own domain: `.home` on many home routers); another for one device in
+`/apps/data/system/hostname` (`S00app`, at the next boot).
 
 **Updates.** The card has two root slots, A (partition 2) and B (partition 4), each a whole base
 system with its own kernel and device tree in `/boot`, so the base system updates like an app, without

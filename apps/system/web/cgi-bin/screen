@@ -1,0 +1,17 @@
+#!/bin/sh
+# The web remote's picture of the screen (index.html's <img>): an MJPEG stream from fbgrab-jpeg -m, a picture
+# whenever the screen changes, until the browser goes away. The Pi: the whole screen, up to 15 a second (its
+# hardware JPEG encoder); the Nano, whose CPU the countdown needs: half size, three. Fewer looks while the
+# screen stays the same, and one at once after a press (fbgrab.c). ?size=full or ?size=half to choose. Niced: the
+# app's drawing comes first, and the stream slows instead.
+SIZE=; MS=300
+[ "$(cat /etc/board 2>/dev/null)" = pi0w ] && SIZE=-f && MS=66
+case "$QUERY_STRING" in
+	*size=full*) SIZE=-f ;;
+	*size=half*) SIZE= ;;
+esac
+# the presses' WebSocket server (fx/webtouch.c, port 8081), if it isn't running: it ends by itself once no
+# one has been connected for a while, so a new version is the one that starts next
+start-stop-daemon -S -q -b -o -m -p /tmp/webtouch.pid -x /apps/system/webtouch -- 8081 2>/dev/null
+printf 'Content-Type: multipart/x-mixed-replace; boundary=frame\r\nCache-Control: no-store\r\n\r\n--frame\r\n'
+exec nice -n 5 /apps/system/fbgrab-jpeg -m "$MS" $SIZE

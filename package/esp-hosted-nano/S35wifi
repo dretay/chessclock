@@ -28,7 +28,7 @@ start_wifi() {
 		(umask 077 && cp /etc/wpa_supplicant.conf "$CONF")
 	fi
 	wpa_supplicant -B -i wlan0 -c "$CONF" -P /var/run/wpa_supplicant.pid
-	udhcpc -b -i wlan0 -p /var/run/udhcpc.wlan0.pid -x hostname:licheepi-nano
+	udhcpc -b -i wlan0 -p /var/run/udhcpc.wlan0.pid -x hostname:"$(hostname)"
 	echo "wifi: wlan0 up"
 }
 

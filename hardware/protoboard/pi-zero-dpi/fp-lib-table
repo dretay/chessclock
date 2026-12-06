@@ -1,0 +1,4 @@
+(fp_lib_table
+ (version 7)
+ (lib (name "PiZeroDPI") (type "KiCad") (uri "${KIPRJMOD}/PiZeroDPI.pretty") (options "") (descr "Footprints shared with the PhotoPainter protoboard"))
+)

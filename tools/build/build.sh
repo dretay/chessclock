@@ -5,12 +5,17 @@
 # builder's 100+.
 #
 #   tools/build/build.sh [--wifi] [--app castle|cruise|...] [--fresh]
-#   tools/build/build.sh --board pi0w [--display lcd|hdmi] [--usb-touch] [--app ...] [--fresh]
+#   tools/build/build.sh --board pi0w [--display lcd|hdmi] [--usb-touch] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
 #     --wifi    the WiFi build (ESP32 over SPI, TLS for Python); its own build tree
 #     --board   licheepi-nano (default), or pi0w: the Raspberry Pi Zero W (docs/pi-zero-w.md; WiFi always)
 #     --display the Pi's display: lcd (default: the 40-pin panel on the GPIO header) or hdmi
 #     --usb-touch the Pi's USB port a host, for a USB touch controller (the TFP401 HDMI board's); its
 #               console is then the header UART (a USB-serial adapter on pins 8 and 10)
+#     --ssh-key the Pi's SSH key, in the image (default: this Mac's ~/.ssh/id_ed25519.pub, else id_rsa.pub,
+#               if there's one): SSH takes it from the first boot, keys only, never the initial password
+#               (S50dropbear; tools/board/ssh_setup.py not needed). --no-ssh-key: none, the password until
+#               ssh_setup.py adds one. (publish.py --base refuses an image with a key in it: it'd let you
+#               into anyone's board)
 #     --app     the app that starts at first boot (default castle; `app NAME` switches later)
 #     --fresh   start this kind of build over from the base image (e.g. after Buildroot misbehaves)
 #
@@ -31,7 +36,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 REPO=$(pwd)
-WIFI=0 APP=castle FRESH= BOARD=licheepi-nano DISPLAY_KIND=lcd USB_MODE=device
+WIFI=0 APP=castle FRESH= BOARD=licheepi-nano DISPLAY_KIND=lcd USB_MODE=device SSH_KEY=auto
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--wifi) WIFI=1 ;;
@@ -40,6 +45,8 @@ while [ $# -gt 0 ]; do
 		--app) APP=$2; shift ;;
 		--fresh) FRESH=1 ;;
 		--usb-touch) USB_MODE=host ;;
+		--ssh-key) SSH_KEY=$2; shift ;;
+		--no-ssh-key) SSH_KEY= ;;
 		-h|--help) sed -n '2,28p' "$0"; exit 0 ;;
 		*) echo "unknown option $1 (see --help)"; exit 1 ;;
 	esac
@@ -77,10 +84,30 @@ $RT run --rm -v "$VOL:/seed" -e BOARD="$BOARD" "$BASE" /bin/sh -c '
 	fi'
 
 mkdir -p "$IMAGES"
+# the Pi's SSH key, for its image (board/pi0w/post-build.sh takes build/ssh/authorized_keys, if it's there:
+# the comment left off, it's often an email address). Only the Pi has an SSH server.
+KEYS_FILE=build/ssh/authorized_keys
+rm -f "$KEYS_FILE"
+if [ "$BOARD" = pi0w ] && [ -n "$SSH_KEY" ]; then
+	if [ "$SSH_KEY" = auto ]; then
+		SSH_KEY=
+		for k in ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [ -f "$k" ] && { SSH_KEY=$k; break; }; done
+	fi
+	if [ -n "$SSH_KEY" ]; then
+		[ -f "$SSH_KEY" ] || { echo "--ssh-key: no $SSH_KEY"; exit 1; }
+		[ "$(grep -c . "$SSH_KEY")" = 1 ] && grep -qE '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-[a-z0-9]+) [A-Za-z0-9+/=]+( |$)' "$SSH_KEY" ||
+			{ echo "--ssh-key: $SSH_KEY isn't one SSH public key"; exit 1; }
+		mkdir -p build/ssh
+		awk '{print $1, $2, "baked"}' "$SSH_KEY" > "$KEYS_FILE"
+		echo "SSH key in the image: $SSH_KEY (keys only from the first boot; --no-ssh-key for none)"
+	fi
+fi
 # (the container's own files are the base image's: the toolchain is in the volume, seeded from it)
 $RT run --rm --cpus "${BUILD_CPUS:-8}" --memory "${BUILD_MEMORY:-4g}" \
 	-v "$VOL:/root/buildroot" \
 	-v "$REPO:/root/licheepi-nano" -v "$REPO/$IMAGES:/images" \
 	-e WIFI="$WIFI" -e DEFAULT_APP="$APP" -e BOARD="$BOARD" -e PI_DISPLAY="$DISPLAY_KIND" -e PI_USB="$USB_MODE" \
 	"$BASE" /bin/bash /root/licheepi-nano/tools/build/buildroot-make.sh
+# (a note beside the images that they hold a key: tools/apps/publish.py --base won't publish them)
+[ -f "$KEYS_FILE" ] && cp "$KEYS_FILE" "$IMAGES/ssh-authorized-keys"
 echo "images in $IMAGES/ (flash: tools/board/flash_sd.sh $IMAGES)"

@@ -61,6 +61,7 @@ def main():
     pass_stdin = "--passphrase-stdin" in a                  # (the Scene Builder's Publish: one line on stdin, not a prompt)
     if pass_stdin: a.remove("--passphrase-stdin")
     install, reboot = "--install" in a, "--reboot" in a     # (then onto the USB frame too)
+    if "--allow-ssh-key" in a: a.remove("--allow-ssh-key")
     for f in ("--install", "--reboot"):
         if f in a: a.remove(f)
     names = [x for x in a if not x.startswith("-")]
@@ -70,6 +71,9 @@ def main():
         vfile = os.path.join(images, "base-version")
         if not os.path.isfile(vfile): sys.exit("no base-version in %s: a build's output folder (tools/build/build.sh --wifi)?" % images)
         base_version = open(vfile).read().strip()
+        if os.path.exists(os.path.join(images, "ssh-authorized-keys")) and "--allow-ssh-key" not in sys.argv:
+            sys.exit("%s was built with an SSH key in it (tools/build/build.sh --ssh-key): published, it would let that key "
+                     "into every board that installs it. Build it with --no-ssh-key, or --allow-ssh-key if that's meant" % images)
     if not shutil.which("gh"): sys.exit("needs the GitHub CLI: brew install gh; gh auth login")
     if gh("auth", "status", check=False).returncode: sys.exit("log the GitHub CLI in first: gh auth login")
     if not os.path.exists(key): sys.exit("no signing key at %s (tools/apps/keygen.sh)" % key)

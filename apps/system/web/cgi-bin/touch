@@ -1,0 +1,33 @@
+#!/bin/sh
+# The web remote's presses (index.html): POSTed lines "down X Y", "move X Y", "up X Y" (the screen's pixels),
+# appended to /tmp/remote-touch, which the apps read beside the touch screen (apps/system/vacation_touch.py
+# RemoteTouch), as the Mac's Remote does (tools/preview/remote.py). Only well-formed lines go through.
+# Only with the page's own Content-Type: a browser asks before sending that from another site's page
+# (CORS), and httpd never says yes, so a page elsewhere can't tap the screen through a visitor's browser.
+#
+# The shell's own commands only, no programs started (each costs the Pi Zero about 9 ms: with tr, grep, wc
+# and killall this took 86 ms a press, measured 5 Dec 2026), but for the size check, one press in 64.
+F=/tmp/remote-touch
+printf 'Content-Type: text/plain\r\nCache-Control: no-store\r\n\r\n'
+[ "$REQUEST_METHOD" = POST ] && [ "$CONTENT_TYPE" = application/x-remote-touch ] || { echo refused; exit 0; }
+[ "${CONTENT_LENGTH:-0}" -le 4096 ] 2>/dev/null || { echo refused; exit 0; }
+out=
+while read -r kind x y rest || [ -n "$kind" ]; do       # (and a last line with no newline)
+	case "$kind" in down|move|up) ;; *) continue ;; esac
+	case "$x$y" in *[!0-9]*) continue ;; esac
+	[ -z "$rest" ] && [ ${#x} -ge 1 ] && [ ${#x} -le 4 ] && [ ${#y} -ge 1 ] && [ ${#y} -le 4 ] || continue
+	out="$out$kind $x $y
+"
+done
+[ -n "$out" ] && printf '%s' "$out" >>$F
+# (kept small: the apps start again from the top)
+[ $((${RANDOM:-0} % 64)) = 0 ] && [ -f $F ] && [ "$(wc -c <$F)" -gt 65536 ] && : >$F
+# the screen streams (fbgrab-jpeg -m: /tmp/fbgrab-stream.PID) look again now, at full speed: the answer to
+# the press shows at once. (A file left by one that was killed: its PID is someone else's, or no one's.)
+for f in /tmp/fbgrab-stream.*; do
+	[ -e "$f" ] || continue
+	p=${f##*.}; c=
+	read -r c </proc/"$p"/comm 2>/dev/null
+	[ "$c" = fbgrab-jpeg ] && kill -USR1 "$p" 2>/dev/null
+done
+echo ok

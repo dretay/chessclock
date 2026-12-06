@@ -4,3 +4,11 @@ CONFIG_NTPD=y
 # no cron daemon: nothing here is scheduled (Buildroot 2025.02's BusyBox turned it on, with an S50crond)
 # CONFIG_CROND is not set
 # CONFIG_CRONTAB is not set
+
+# the web remote (S60webremote: http://countdown.home/, the screen and presses on it): BusyBox's small web
+# server, with CGI for its two scripts (in the system package: /apps/system/web/cgi-bin)
+CONFIG_HTTPD=y
+CONFIG_FEATURE_HTTPD_CGI=y
+# (not for passwords, there's no httpd.conf: BusyBox 1.37's httpd with CGI but without this answers 404 for
+# "/", cutting index.html off the URL and putting it back only when this is on. Tried in a container, 5 Dec 2026)
+CONFIG_FEATURE_HTTPD_BASIC_AUTH=y
