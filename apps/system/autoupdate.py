@@ -150,13 +150,21 @@ def run(data=DATA, root=ROOT):
                                + (["a restart into the base system installed earlier"] if pending else [])))
     subprocess.run([APP_CTL, "stop"], stdin=subprocess.DEVNULL)
     restart = pending
+    screen = Screen(root)
     try:
-        done, failed = catalog.update_apps(cat, root, work, apps, say=log)
+        if apps:
+            screen.title = "Updating apps"
+            def say(text): log(text); screen.show(text)
+            done, failed = catalog.update_apps(cat, root, work, apps, progress=screen.progress, say=say)
+        else: done, failed = [], []
         parts = ["updated " + ", ".join(done)] if done else []
         parts += ["couldn't update %s (%s)" % (n, why) for n, why in failed]
         if new_base:
+            screen.title = "Installing a system update"
+            def say(text):
+                log(text); screen.show("Downloading the update" if text.startswith("Downloading") else "a few minutes: please don't unplug")
             try:
-                catalog.install_base(base, work, say=log)
+                catalog.install_base(base, work, progress=screen.progress, say=say)
                 open(_paths(data)[1], "w").write(base["version"] + "\n")
                 parts.append("base %s installed, restarting" % base["version"]); restart = True
             except catalog.CatalogError as e: parts.append("couldn't install base %s (%s)" % (base["version"], e))
@@ -164,14 +172,80 @@ def run(data=DATA, root=ROOT):
         code = finish(", ".join(parts), 1 if failed else 0)
     finally:
         if restart:
+            screen.title = "Restarting"; screen.show("back in about a minute")
             os.sync(); subprocess.run([REBOOT])
         else:
+            screen.close()
             subprocess.run([APP_CTL, "start"], stdin=subprocess.DEVNULL)
     return code
 
 
+class Screen:
+    """What the display shows while the app's stopped for an update, so the frame doesn't look stuck: the
+    app's blurred background (Get apps' look), a message (title, and what's happening: "Downloading Cube
+    school 40%") and the pulsing dots of "Starting" (splashanim) beneath it. Drawn with the system's
+    library once the app has let go of the display; nothing at all without one (a desktop, the tests:
+    VACATION_FB names a file there) or without a countdown app's scene to draw on (then just the dots)."""
+
+    def __init__(self, root):
+        self.fx = self.t = self.anim = None
+        self.title, self.sub, self.shown_at = "Updating", "", 0.0
+        fb = os.environ.get("VACATION_FB", "/dev/fb0")
+        if not os.path.exists(fb): return
+        try:
+            import ctypes, picker, sysapps, vacation_layout as L
+            from vacation_text import Text
+            self.L, self.note = L, picker.note
+            found = sysapps.installed(root)
+            try: cur = open(os.path.join(root, "current")).read().strip()
+            except OSError: cur = ""
+            scenes = [picker.scene_of(d) for a, _, d in sorted(found, key=lambda a: a[0] != cur)]
+            scene = next((s for s in scenes if s), None)
+            if scene:
+                fx = ctypes.CDLL(os.environ.get("VACATION_LIB", os.path.join(HERE, "fx", "libvacfx.so")))
+                ui_dir = os.environ.get("VACATION_UI_DIR", os.path.join(HERE, "ui"))
+                if fx.vfx_open(fb.encode(), scene.encode()) == 0:
+                    if fx.vfx_ui_open(ui_dir.encode(), scene.encode()) == 0: self.fx, self.t = fx, Text(fx)
+                    else: fx.vfx_close()
+            self.show("one moment")
+            # (after the background: the dots blend over what's under them when they start)
+            dots = os.path.join(HERE, "splashanim")
+            if os.access(dots, os.X_OK):
+                self.anim = subprocess.Popen([dots, str(L.W // 2 - 22), str(L.H // 2 + 92), "3600"], stdin=subprocess.DEVNULL,
+                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception as e:                      # (the update goes on regardless)
+            log("no progress on the screen: %s" % e)
+
+    def show(self, sub):
+        self.sub = sub
+        if not self.fx: return
+        try:
+            L, fx = self.L, self.fx
+            box = (L.W // 2 - 280, L.H // 2 - 60, L.W // 2 + 280, L.H // 2 + 60)
+            fx.vfx_ui_bg(box[0] - 4, box[1] - 4, box[2] + 4, box[3] + 4, 150) if self.shown_at else fx.vfx_ui_bg(0, 0, L.W, L.H, 150)
+            self.note(fx, self.t, self.title, sub)
+            self.shown_at = time.monotonic()
+        except Exception as e: log("screen: %s" % e); self.fx = None
+
+    def progress(self, f):
+        """A download's progress: the message with its percentage (at most twice a second: the drawing isn't free)."""
+        if self.fx and time.monotonic() - self.shown_at >= 0.5:
+            self.show("%s  %d%%" % (self.sub.split("  ")[0], round(f * 100)))
+
+    def close(self):
+        """Before the app starts again: the dots stopped, the display let go."""
+        if self.anim:
+            try: self.anim.terminate(); self.anim.wait(5)
+            except Exception: pass
+        if self.fx:
+            try: self.fx.vfx_ui_close(); self.fx.vfx_close()
+            except Exception: pass
+        self.fx = self.anim = None
+
+
+sys.path.insert(0, HERE)            # (the system package's modules: catalog, and the drawing for Screen)
+
 if __name__ == "__main__":
-    sys.path.insert(0, HERE)
     if "--reach" in sys.argv: sys.exit(reach())
     if not enabled(): log("off (AUTO_UPDATE=off)"); sys.exit(0)
     sys.exit(run())
