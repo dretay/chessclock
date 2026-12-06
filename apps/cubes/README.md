@@ -45,6 +45,10 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `square1.py` | the Square-1: slots of 30 degrees, its method (`python3 square1.py 3000`) |
 | `square1_tables.py` | its shape table and step algorithms (generated: `tools/make_square1.py`, ~30 s) |
 | `cfop.py` | the 3x3 by CFOP, as speedcubers do it: cross (fewest turns, from `cfop_cross.bin`), F2L pairs (searched on the board), OLL and PLL (one algorithm each, from `cfop_tables.py`) (`python3 cfop.py 1000`) |
+| `roux.py` | the 3x3 by Roux: blocks (distance tables), CMLL, the last six edges with M and U (`python3 roux.py 1000`) |
+| `roux_tables.py`, `roux.bin` | Roux's tables (generated: `tools/make_roux.py`, ~10 s; roux.bin is zlib-packed, 4 MB unpacked) |
+| `ortega.py`, `ortega_tables.py` | the 2x2 by Ortega: a face, OLL, PBL (tables generated: `tools/make_ortega.py`, <1 s) |
+| `yau.py`, `yau_cross.bin` | the 4x4 by Yau: two centres, three cross edges, four centres, the last cross edge, the other edges, then CFOP from F2L with the parities (`yau_cross.bin`: `tools/make_yau.py`) |
 | `cfop_tables.py`, `cfop_cross.bin` | CFOP's OLL/PLL cases and cross distances (generated: `tools/make_cfop.py`, ~1 s) |
 | `solve5.py` | the 5x5's: centres round the fixed middles, wings paired to their middle edge piece, the parity fix, then solve3 (`python3 solve5.py 300`) |
 | `tables5.py` | the 5x5's 3-cycles (generated: `tools/make_tables5.py`, ~20 s) |
@@ -53,7 +57,10 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `tools/snap.py` | pictures of it on a desktop, on simulated time |
 
 On a Mac: `tools/preview/preview.py cubes`, or `python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
-Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `METHOD3=beginner|cfop|both`: the 3x3's method, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
+Settings > Wizard: pick one puzzle (and, for the 2x2, 3x3 and 4x4, a method), watch it solved, then Again
+or Done (a minute; nothing picked on a wizard page for 30 s: back to the usual loop).
+
+Settings are in `APP_DATA/cubes.conf` (`PUZZLES=all|3|2|4|5|P|S|M|O|Q`, `METHODS=beginner|advanced|both`: the beginner methods or the speedcubers' (Ortega, CFOP and Roux in turn, Yau), or both in turn, `SPEED=slow|normal|fast`, `CLOCK_24H=0|1`).
 
 Speed (Pi Zero W, 5 Dec 2026): a frame with a layer turning takes 23 ms (it runs at 25 fps); a
 3x3 solve is made in about 0.6 s.

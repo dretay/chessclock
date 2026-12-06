@@ -23,15 +23,19 @@ sys.path.insert(0, HERE)
 sys.path.insert(1, SYSTEM)
 
 from PIL import Image, ImageDraw, ImageFont   # noqa: E402
-import cfop, fto, megaminx, puzzle, square1, pyraminx, skewb, solve2, solve3, solve4, solve5   # noqa: E402
+import cfop, ortega, roux, yau, fto, megaminx, puzzle, square1, pyraminx, skewb, solve2, solve3, solve4, solve5   # noqa: E402
 
 # the puzzles: what Settings > Puzzles offers, and what each plays (in turn)
 PUZZLES = {"all": (3, 2, 4, 5, "P", "S", "M", "O", "Q"), "3": (3,), "2": (2,), "4": (4,), "5": (5,), "P": ("P",), "S": ("S",), "M": ("M",), "O": ("O",), "Q": ("Q",)}
 PUZZLE_LABELS = {"all": "All", "3": "3\u00d73 only", "2": "2\u00d72 only", "4": "4\u00d74 only", "5": "5\u00d75 only", "P": "Pyraminx only",
                  "S": "Skewb only", "M": "Megaminx only", "O": "Octahedron only", "Q": "Square-1 only"}
-# the 3x3's method (Settings > 3x3 method): "3C" in the order is a 3x3 solved by CFOP
-METHOD3 = {"beginner": (3,), "cfop": ("3C",), "both": (3, "3C")}
-METHOD3_LABELS = {"beginner": "Beginner", "cfop": "CFOP", "both": "Both, in turn"}
+# Settings > Methods: the beginner methods, the speedcubers' (advanced), or both in turn, for the puzzles
+# that have both. In the play order, "3C" is a 3x3 solved by CFOP, "3R" by Roux, "2O" a 2x2 by Ortega, "4Y"
+# a 4x4 by Yau.
+ADVANCED = {"3C": (3, cfop), "3R": (3, roux), "2O": (2, ortega), "4Y": (4, yau)}
+METHOD_ORDER = {"beginner": {}, "advanced": {3: ("3C", "3R"), 2: ("2O",), 4: ("4Y",)},
+                "both": {3: (3, "3C", 3, "3R"), 2: (2, "2O"), 4: (4, "4Y")}}
+METHOD_LABELS = {"beginner": "Beginner", "advanced": "Advanced", "both": "Both, in turn"}
 METHODS = {2: solve2, 3: solve3, 4: solve4, 5: solve5, "P": pyraminx, "S": skewb, "M": megaminx, "O": fto, "Q": square1}
 
 W, H = 800, 480
@@ -54,6 +58,8 @@ CUBE_BOX = (0, 98, 470, 422)                     # (below the clock)
 CUBE_CX, CUBE_CY = 238, 250
 CUBE_SPAN = 186                                  # the puzzle's width, in pixels (before perspective)
 CLOCK_BOX = (18, 14, 300, 92)                    # the time, as a speedcube timer's display
+HOLD_BAR = (99, 100, 219, 103)                    # press and hold: a bar fills under the clock (as in the countdown apps)
+TAP_SECS = 0.3                                    # (the bar only shows after this: a tap shows nothing)
 PX0, PY0, PX1, PY1 = 470, 14, 786, 466          # the panel
 TX = PX0 + 22                                    # its text's left edge
 TW = PX1 - 22 - TX                               # and width
@@ -71,6 +77,13 @@ SPEEDS = {  # move, whole-cube turn, gap after a move, a step's reading time, a 
 }
 SCRAMBLE_MOVE, SEEK_MOVE = 0.16, 0.14
 HOLD_SECS = 2.0                                  # press this long for Settings
+# Settings > Wizard: one puzzle by one method, picked, then Again or Done
+WIZ_PUZZLES = [(2, "2\u00d72"), (3, "3\u00d73"), (4, "4\u00d74"), (5, "5\u00d75"), ("P", "Pyraminx"), ("S", "Skewb"),
+               ("M", "Megaminx"), ("O", "Octahedron"), ("Q", "Square-1")]
+WIZ_METHODS = {2: [(2, "Beginner"), ("2O", "Ortega")], 3: [(3, "Beginner"), ("3C", "CFOP"), ("3R", "Roux")],
+               4: [(4, "Beginner"), ("4Y", "Yau")]}
+WIZARD_SECS = 30                                 # a wizard screen with nothing picked: back to the usual loop
+WIZARD_END_SECS = 60                             # solved: Again or Done, this long
 RESUME_SECS = 90                                 # paused this long without a touch: play on
 
 FACE_WORDS = {"R": "right face", "L": "left face", "U": "top face", "D": "bottom face", "F": "front face", "B": "back face"}
@@ -83,6 +96,15 @@ def describe(m):
         return {("y", ""): "whole cube: turn it left", ("y", "'"): "whole cube: turn it right", ("y", "2"): "whole cube: turn it around",
                 ("x", ""): "whole cube: tip the front up", ("x", "'"): "whole cube: tip the front down", ("x", "2"): "whole cube: turn it over",
                 ("z", ""): "whole cube: roll it right", ("z", "'"): "whole cube: roll it left", ("z", "2"): "whole cube: roll it over"}[(base, q)]
+    if base in ("M", "E", "S"):                     # (the middle slices turn as L, D and F do)
+        return {("M", ""): "middle slice: the front goes down", ("M", "'"): "middle slice: the front goes up",
+                ("M", "2"): "middle slice, half turn", ("E", ""): "equator slice: the front goes right",
+                ("E", "'"): "equator slice: the front goes left", ("E", "2"): "equator slice, half turn",
+                ("S", ""): "standing slice, clockwise", ("S", "'"): "standing slice, counter-clockwise",
+                ("S", "2"): "standing slice, half turn"}[(base, q)]
+    if base[0].isdigit():
+        return FACE_WORDS[base[1]].replace(" face", "") + " %s layers" % {"3": "three"}.get(base[0], base[0]) + \
+            {"": ", clockwise", "'": ", counter-clockwise", "2": ", half turn"}[q]
     face = FACE_WORDS.get(base[0].upper(), base)
     if base.endswith("w"): face = face.replace(" face", "") + " two layers"
     elif base.islower(): face = face.replace(" face", "") + " inner slice"
@@ -431,18 +453,18 @@ class Lesson:
 
     def __init__(self, n, rng):
         self.n = n
-        advanced = n == "3C"
-        self.kind = kind = kind_of(3 if advanced else n)
+        advanced = ADVANCED.get(n)
+        self.kind = kind = kind_of(advanced[0] if advanced else n)
         self.name = kind.name
-        self.method = "CFOP method" if advanced else "Beginner method"
-        method = cfop if advanced else kind.method
+        method = advanced[1] if advanced else kind.method
+        self.method = "%s method" % (method.METHOD_NAME if advanced else "Beginner")
         scr = method.scramble(rng)
         mixed = kind.new_puzzle().apply(" ".join(scr))
         sc = solve3.Stage.__new__(solve3.Stage)
         sc.key, sc.title = "scramble", "Scrambling"
         if advanced:
-            sc.body = ("A fresh random mix: %d turns. Then it's solved the way speedcubers do it: CFOP, in four "
-                       "steps and far fewer turns, with an algorithm learned for each case." % len(scr))
+            sc.body = ("A fresh random mix: %d turns. Then it's solved the way speedcubers do it: %s, in far "
+                       "fewer turns, with an algorithm learned for each case." % (len(scr), method.METHOD_NAME))
         else:
             sc.body = "A fresh random mix: %d turns. Then it's solved one step at a time, the way a beginner learns it." % len(scr)
             sc.body += kind.intro
@@ -469,7 +491,8 @@ class App:
         self.device = read_conf(self.device_conf_path)
         self.speed = self.conf.get("SPEED", "normal") if self.conf.get("SPEED") in SPEEDS else "normal"
         self.puzzles = self.conf.get("PUZZLES") if self.conf.get("PUZZLES") in PUZZLES else "all"
-        self.method3 = self.conf.get("METHOD3") if self.conf.get("METHOD3") in METHOD3 else "beginner"
+        m = self.conf.get("METHODS") or {"cfop": "advanced", "both": "both"}.get(self.conf.get("METHOD3"), "beginner")
+        self.methods = m if m in METHOD_ORDER else "beginner"
         self.rng = random.Random(int(os.environ["CUBES_SEED"])) if os.environ.get("CUBES_SEED") else random.Random()
         self.clock = 0.0
         stop_splash()
@@ -509,17 +532,22 @@ class App:
 
     # -- a new puzzle
 
-    def new_lesson(self):
-        order = self.order()
-        self.turn = getattr(self, "turn", -1) + 1
-        n = order[self.turn % len(order)]
-        ahead = getattr(self, "ahead", None)
-        if ahead: ahead[0].join()                         # (made while the last one played: a 4x4 takes the Pi a second or two)
-        self.lesson = ahead[1][0] if ahead and ahead[2] == n and ahead[1] else Lesson(n, self.rng)
-        nxt = order[(self.turn + 1) % len(order)]
-        out = []
-        t = threading.Thread(target=lambda: out.append(Lesson(nxt, self.rng)), daemon=True)
-        self.ahead = (t, out, nxt); t.start()
+    def new_lesson(self, lesson=None):
+        """The next puzzle in the loop, or lesson (the wizard's: then Again or Done at its end)."""
+        self.wizard_on = lesson is not None
+        if lesson is not None:
+            self.lesson = lesson
+        else:
+            order = self.order()
+            self.turn = getattr(self, "turn", -1) + 1
+            n = order[self.turn % len(order)]
+            ahead = getattr(self, "ahead", None)
+            if ahead: ahead[0].join()                         # (made while the last one played: a 4x4 takes the Pi a second or two)
+            self.lesson = ahead[1][0] if ahead and ahead[2] == n and ahead[1] else Lesson(n, self.rng)
+            nxt = order[(self.turn + 1) % len(order)]
+            out = []
+            t = threading.Thread(target=lambda: out.append(Lesson(nxt, self.rng)), daemon=True)
+            self.ahead = (t, out, nxt); t.start()
         self.kind = kind = self.lesson.kind
         self.model = kind.new_puzzle()
         geom, self.piece_index = kind.geometry()
@@ -775,6 +803,8 @@ class App:
                 self.start_turn(it[4], duration=SCRAMBLE_MOVE if it[1] == 0 else None, on_done=self.after_turn)
                 self.redraw_panel()
             return
+        if it[0] == "end" and getattr(self, "wizard_on", False):
+            self.wizard_end(); return
         if now - self.item_start >= self.hold_for(it):
             if it[0] == "end": self.finish()
             else: self.go(self.pos + 1)
@@ -869,15 +899,31 @@ class App:
         self.redraw_panel()
 
     def order(self):
-        """The puzzles in turn, the 3x3 as its method setting says."""
+        """The puzzles in turn, each by the method(s) the Methods setting says."""
         out = []
-        for p in PUZZLES[self.puzzles]: out += METHOD3[self.method3] if p == 3 else (p,)
+        for p in PUZZLES[self.puzzles]: out += METHOD_ORDER[self.methods].get(p, (p,))
         return out
 
     def check_hold(self):
         if self.press and self.now() - self.press[0] >= HOLD_SECS:
             self.press = None
+            self.draw_hold(0)
             self.settings()
+            return
+        k = (self.now() - self.press[0] - TAP_SECS) / (HOLD_SECS - TAP_SECS) if self.press else 0
+        self.draw_hold(max(0.0, min(1.0, k)))
+
+    def draw_hold(self, k):
+        """The hold bar, k of it filled (0: none): cream along a dimmed track, as the countdown apps draw it."""
+        x0, y0, x1, y1 = HOLD_BAR
+        fill = int(round((x1 - x0) * k)) if k > 0 else -1
+        if fill == getattr(self, "hold_shown", -1): return
+        self.hold_shown = fill
+        img = self.bg.crop(HOLD_BAR)
+        if fill >= 0:
+            img = img.point(lambda v: v * 140 >> 8)
+            if fill: ImageDraw.Draw(img).rectangle((0, 0, fill - 1, y1 - y0), fill=(244, 238, 222))
+        self.scr.blit(img, x0, y0)
 
     # -- settings
 
@@ -886,19 +932,19 @@ class App:
         img = self.bg.copy(); d = ImageDraw.Draw(img)
         d.rectangle((0, 0, W, H), fill=(18, 21, 28))
         d.text((W // 2, 44), "Settings", font=font(30, True), anchor="mm", fill=TEXT)
-        keys = ["puzzles", "method3", "speed", "clock"] + (["device"] if os.access(DEVICE, os.X_OK) else []) + (["apps"] if os.access(PICKER, os.X_OK) else []) + ["close"]
+        keys = ["wizard", "puzzles", "methods", "speed", "clock"] + (["device"] if os.access(DEVICE, os.X_OK) else []) + (["apps"] if os.access(PICKER, os.X_OK) else []) + ["close"]
         pitch = min(66, (H - 84 - 8) // len(keys))
         boxes = {k: (240, 84 + i * pitch, 560, 84 + i * pitch + pitch - 10) for i, k in enumerate(keys)}
         def paint(d):
             for k, (x0, y0, x1, y1) in boxes.items():
                 d.rounded_rectangle((x0, y0, x1, y1), radius=14, fill=GOLD if k == "close" else (48, 56, 72))
-                label = {"puzzles": "Puzzles: %s" % PUZZLE_LABELS[self.puzzles], "speed": "Speed: %s" % self.speed.capitalize(),
-                         "method3": "3\u00d73 method: %s" % METHOD3_LABELS[self.method3],
+                label = {"wizard": "Wizard \u203a", "puzzles": "Puzzles: %s" % PUZZLE_LABELS[self.puzzles], "speed": "Speed: %s" % self.speed.capitalize(),
+                         "methods": "Methods: %s" % METHOD_LABELS[self.methods],
                          "clock": "Clock: %s" % ("24-hour" if self.clock_face.h24 else "12-hour"), "device": "Device settings ›",
                          "apps": "Apps ›", "close": "Close"}[k]
                 d.text(((x0 + x1) / 2, (y0 + y1) / 2), label, font=font(22, True), anchor="mm", fill=GOLD_TEXT if k == "close" else TEXT)
         paint(d); self.scr.fx.cfx_hide(); self.scr.blit(img, 0, 0)
-        opened = self.now()
+        opened = self.now(); wizard = None
         while True:
             if self.now() - opened > 60: break
             hit = None
@@ -914,9 +960,9 @@ class App:
                 order = list(PUZZLES); self.puzzles = order[(order.index(self.puzzles) + 1) % len(order)]
                 write_conf_value(CONF, "PUZZLES", self.puzzles)
                 paint(d); self.scr.blit(img, 0, 0); opened = self.now()
-            elif hit == "method3":
-                order = list(METHOD3); self.method3 = order[(order.index(self.method3) + 1) % len(order)]
-                write_conf_value(CONF, "METHOD3", self.method3)
+            elif hit == "methods":
+                order = list(METHOD_ORDER); self.methods = order[(order.index(self.methods) + 1) % len(order)]
+                write_conf_value(CONF, "METHODS", self.methods)
                 paint(d); self.scr.blit(img, 0, 0); opened = self.now()
             elif hit == "clock":
                 self.clock_face.h24 = not self.clock_face.h24
@@ -927,18 +973,27 @@ class App:
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 time.sleep(30)                                   # (it stops this app)
                 break
+            elif hit == "wizard":
+                wizard = self.wizard()                       # (nothing picked: back to the usual loop)
+                break
             elif hit == "close":
                 break
             time.sleep(0.03)
+        if wizard is not None:
+            self.start_wizard(wizard); return
         # back: a new lesson if the puzzle playing is no longer one of those chosen (Puzzles or 3x3 method
         # changed), else the lesson as it was
         order = self.order()
-        if self.lesson.n not in order:
+        if self.lesson.n not in order and not self.wizard_on:     # (the wizard's own puzzle plays on regardless)
             self.turn = -1; self.paused = False
             self.scr.blit(self.bg, 0, 0); self.clock_face.update(force=True)
             self.new_lesson(); self.draw_controls(); self.item_start = self.now()
             return
-        self.turn = order.index(self.lesson.n)
+        if self.lesson.n in order: self.turn = order.index(self.lesson.n)
+        self.restore()
+
+    def restore(self):
+        """The lesson's screen again, as it was (after a full-screen page)."""
         self.scr.blit(self.bg, 0, 0)
         self.clock_face.update(force=True)
         self.shown = {}
@@ -946,6 +1001,100 @@ class App:
         if self.item()[0] == "move": self.draw_move_label(self.item()[4])
         self.scr.fx.cfx_draw()
         self.item_start = self.now()
+
+    # -- the wizard: one puzzle, one method
+
+    def choose(self, title, sub, buttons, cols, timeout):
+        """A full-screen page of buttons [(key, label)] (Cancel, and Back if "back" is a key, in a row
+        at the bottom): the key tapped, or None when nothing is tapped for timeout seconds."""
+        img = self.bg.copy(); d = ImageDraw.Draw(img)
+        d.rectangle((0, 0, W, H), fill=(18, 21, 28))
+        d.text((W // 2, 40), title, font=font(30, True), anchor="mm", fill=TEXT)
+        d.text((W // 2, 76), sub, font=font(16), anchor="mm", fill=FAINT)
+        main = [b for b in buttons if b[0] not in ("back", "cancel")]
+        bw, bh, gap = (230, 74, 14) if cols == 3 else (300, 64, 14)
+        x0 = (W - cols * bw - (cols - 1) * gap) // 2
+        boxes = {}
+        for i, (k, label) in enumerate(main):
+            r, col = divmod(i, cols)
+            boxes[k] = (x0 + col * (bw + gap), 104 + r * (bh + gap), x0 + col * (bw + gap) + bw, 104 + r * (bh + gap) + bh)
+        low = [b for b in buttons if b[0] in ("back", "cancel")]
+        lw = 220
+        lx = (W - len(low) * lw - (len(low) - 1) * gap) // 2
+        for i, (k, label) in enumerate(low): boxes[k] = (lx + i * (lw + gap), 404, lx + i * (lw + gap) + lw, 456)
+        labels = dict(buttons)
+        for k, (a, b, e, f) in boxes.items():
+            d.rounded_rectangle((a, b, e, f), radius=14, fill=(48, 56, 72) if k in ("back", "cancel") else (62, 72, 92))
+            d.text(((a + e) / 2, (b + f) / 2), labels[k], font=font(22, True), anchor="mm", fill=TEXT)
+        self.scr.fx.cfx_hide(); self.scr.blit(img, 0, 0)
+        start = self.now()
+        while self.now() - start < timeout:
+            for ev in (self.touch.poll(self.now()) if self.touch else []):
+                if ev[0] != "up": continue
+                for k, (a, b, e, f) in boxes.items():
+                    if a - 6 <= ev[1] <= e + 6 and b - 6 <= ev[2] <= f + 6: return k
+            time.sleep(0.03)
+        return None
+
+    def wizard(self):
+        """Pick a puzzle, then (for those with more than one) a method: its play-order code ("3R": a 3x3 by
+        Roux), or None (Cancel, or nothing picked for WIZARD_SECS)."""
+        while True:
+            p = self.choose("Wizard", "Pick a puzzle to watch solved", WIZ_PUZZLES + [("cancel", "Cancel")], 3, WIZARD_SECS)
+            if p in (None, "cancel"): return None
+            if p not in WIZ_METHODS: return p
+            name = dict(WIZ_PUZZLES)[p]
+            m = self.choose(name, "Pick a method: the beginner's, or a speedcuber's",
+                            WIZ_METHODS[p] + [("back", "\u2039 Back"), ("cancel", "Cancel")], 1, WIZARD_SECS)
+            if m == "back": continue
+            return None if m in (None, "cancel") else m
+
+    def start_wizard(self, n):
+        """The wizard's pick: worked out (a few seconds for the big cubes: the clock keeps going), then played."""
+        self.scr.blit(self.bg, 0, 0); self.clock_face.update(force=True); self.shown = {}
+        img = self.bg.crop((PX0, PY0, PX1, PY1)); d = ImageDraw.Draw(img)
+        d.text(((PX1 - PX0) // 2, (PY1 - PY0) // 2), "Working out a solve\u2026", font=font(20, True), anchor="mm", fill=DIM)
+        self.scr.blit(img, PX0, PY0)
+        out = []
+        t = threading.Thread(target=lambda: out.append(Lesson(n, random.Random())), daemon=True); t.start()
+        while t.is_alive():
+            self.clock_face.update(); time.sleep(0.05)
+        self.paused = False
+        self.scr.blit(self.bg, 0, 0); self.clock_face.update(force=True)
+        self.new_lesson(out[0]); self.draw_controls(); self.item_start = self.now()
+
+    def wizard_end(self):
+        """Solved: Again (the wizard once more) or Done (the usual loop), for a minute; then the loop."""
+        box = (PX0 + 18, 290, PX1 - 18, 452)
+        bw = (box[2] - box[0] - 14) // 2
+        btn = {"again": (box[0], 380, box[0] + bw, 440), "done": (box[2] - bw, 380, box[2], 440)}
+        def paint(left):
+            img = self.bg.crop(box); d = ImageDraw.Draw(img)
+            ox, oy = box[0], box[1]
+            d.rounded_rectangle((0, 0, box[2] - ox - 1, box[3] - oy - 1), radius=16, fill=PANEL)
+            d.text((14, 12), "Watch another?", font=font(18, True), fill=TEXT)
+            d.text((14, 40), "Back to the usual loop in %d s" % left, font=font(14), fill=FAINT)
+            for k, (a, b, e, f) in btn.items():
+                d.rounded_rectangle((a - ox, b - oy, e - ox, f - oy), radius=14, fill=GOLD if k == "done" else (62, 72, 92))
+                d.text(((a + e) / 2 - ox, (b + f) / 2 - oy), "Done" if k == "done" else "Again", font=font(22, True),
+                       anchor="mm", fill=GOLD_TEXT if k == "done" else TEXT)
+            self.scr.blit(img, ox, oy)
+        start, shown, hit = self.now(), None, None
+        while hit is None and self.now() - start < WIZARD_END_SECS:
+            left = int(WIZARD_END_SECS - (self.now() - start)) + 1
+            if left != shown: paint(left); shown = left
+            for ev in (self.touch.poll(self.now()) if self.touch else []):
+                if ev[0] != "up": continue
+                for k, (a, b, e, f) in btn.items():
+                    if a - 6 <= ev[1] <= e + 6 and b - 6 <= ev[2] <= f + 6: hit = k
+            self.clock_face.update(); time.sleep(0.03)
+        self.press = None
+        self.wizard_on = False
+        if hit == "again":
+            n = self.wizard()
+            if n is not None: self.start_wizard(n); return
+        self.restore()
+        self.finish()                                   # (turned back to how it's held, then the loop's next)
 
     # -- running
 

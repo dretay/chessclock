@@ -80,7 +80,7 @@ class Cube:
     # -- notation
 
     def move(self, name):
-        """A Move for standard notation: R U' F2; on bigger cubes Rw (the outer two layers) and r (the
+        """A Move for standard notation: R U' F2; on bigger cubes Rw (the outer two layers), 3Rw (three) and r (the
         inner slice next to R, alone: as 4x4 beginner guides write it); slices M E S; whole-cube
         rotations x y z."""
         base = name.rstrip("'2")
@@ -93,6 +93,9 @@ class Cube:
             axis, side = {"M": (0, -1), "E": (1, -1), "S": (2, 1)}[base]
             mid = [0] if self.n % 2 else [c for c in range(-k + 2, k - 1, 2)]   # (odd cubes: the one middle layer)
             return Move(name, axis, mid, -q * side)
+        if base[0].isdigit():                         # 3Rw: the outer three layers (a 3x3's Rw, on a reduced 4x4)
+            n = int(base[0]); axis, side = FACE_AXIS[base[1]]
+            return Move(name, axis, [side * (k - 2 * i) for i in range(n)], -q * side)
         f = base[0].upper()
         axis, side = FACE_AXIS[f]
         if base.endswith("w"): layers = [side * k] + ([side * (k - 2)] if self.n > 2 else [])     # Rw: two layers

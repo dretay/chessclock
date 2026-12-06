@@ -115,6 +115,7 @@ def to3(cols):
 
 class Solver4(solve3.Solver):
     TEXTS = TEXTS
+    L2E_CAPTION = "The last two edges: slice, swap them over, slice back"
 
     def __init__(self, cube):
         super().__init__(Cube(3))                   # (the 3x3 view: made once the 4x4 is reduced)
@@ -203,7 +204,7 @@ class Solver4(solve3.Solver):
                         if best is None or n < best[0]: best = (n, translate(alg, mm), x, y)
             if best is None:
                 alg = self.last_two()
-                self.do(st, "The last two edges: slice, swap them over, slice back", alg)
+                self.do(st, self.L2E_CAPTION, alg)
                 continue
             self.do(st, "Pair the %s-%s edge: set up, swap three, undo" % (NAMES[best[2]], NAMES[best[3]]), best[1])
         if not all(self.paired(e) for e in EDGES): raise RuntimeError("solve4: edges")

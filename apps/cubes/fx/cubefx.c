@@ -168,10 +168,40 @@ static float piece_axial(int i, const float *a) {
 }
 /* The turn being shown: the pieces whose centres are lo..hi along the (unit) axis, turned by angle
    (radians, anticlockwise looking down the axis). lo > hi: none. */
+/* The planes a turn opens: where a turning piece's inner face meets a still piece's (across the axis).
+   Only inner faces on these are drawn while it turns: a Megaminx has others parallel to them, deep
+   inside (its opposite face's cut), and a whole-puzzle turn opens none; drawn, they showed through as
+   black bars. */
+#define MAXCUT 8
+static void piece_matrix(int i, float *m);
+static float cuts[MAXCUT]; static int ncut;
+static int planes(int moving, float *out) {
+    int n = 0;
+    for (int i = 0; i < np; i++) {
+        if (pc[i].moving != moving) continue;
+        float m[9]; piece_matrix(i, m);
+        for (int k = 0; k < pc[i].nf; k++) {
+            Face *f = &pc[i].f[k];
+            if (f->outer) continue;
+            float wn[3], fc[3]; mat_vec(wn, m, f->n); mat_vec(fc, m, f->cen);
+            float t = wn[0] * tax[0] + wn[1] * tax[1] + wn[2] * tax[2];
+            if (t < 0.99f && t > -0.99f) continue;
+            float a = fc[0] * tax[0] + fc[1] * tax[1] + fc[2] * tax[2];
+            int seen = 0;
+            for (int j = 0; j < n; j++) if (fabsf(out[j] - a) < 0.01f) seen = 1;
+            if (!seen && n < 4 * MAXCUT) out[n++] = a;
+        }
+    }
+    return n;
+}
 void cfx_turn(float ax, float ay, float az, float lo, float hi, float angle) {
     float n = sqrtf(ax * ax + ay * ay + az * az);
     tax[0] = ax / n; tax[1] = ay / n; tax[2] = az / n; tlo = lo; thi = hi; tang = angle;
     for (int i = 0; i < np; i++) { float d = piece_axial(i, tax); pc[i].moving = d >= lo && d <= hi; }
+    float mv[4 * MAXCUT], st[4 * MAXCUT]; int nm = planes(1, mv), ns = planes(0, st);
+    ncut = 0;
+    for (int j = 0; j < nm; j++) for (int k = 0; k < ns; k++)
+        if (fabsf(mv[j] - st[k]) < 0.01f && ncut < MAXCUT) { cuts[ncut++] = mv[j]; break; }
 }
 void cfx_turn_angle(float angle) { tang = angle; }
 /* Make the turn part of the puzzle (at its angle now), and show none. */
@@ -301,6 +331,11 @@ static void draw_piece(int i, const int *clip) {
         float v[MAXV][3], fc[3];
         for (int j = 0; j < f->nv; j++) mat_vec(v[j], m, f->v[j]);
         mat_vec(fc, m, f->cen);
+        if (!f->outer) {                                        /* (and only on a plane the turn opens) */
+            float a = fc[0] * tax[0] + fc[1] * tax[1] + fc[2] * tax[2]; int on = 0;
+            for (int j = 0; j < ncut; j++) if (fabsf(a - cuts[j]) < 0.01f) on = 1;
+            if (!on) continue;
+        }
         /* its normal, pointing out of the piece */
         float a[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]};
         float b[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]};
