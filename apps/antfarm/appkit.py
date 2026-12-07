@@ -1,8 +1,11 @@
-"""What the kids' apps share (Night sky, Ant farm, Origami, Aquarium): where things are, fonts, settings files, the
-backlight, touch, the boot splash, and the full-screen pages Settings is made of.
+"""What the kids' apps share (Night sky, Ant farm, Origami, Aquarium, Butterfly garden, Seed to tree, Construction
+site, Marble run, Earth from space, Wacky machine): where things are, fonts, settings files, the backlight, touch, the boot
+splash, the full-screen pages Settings is made of, the hands-off frame loop, daylight, and KFx (fx/kidfx.c's
+drawing, for the apps that use it).
 
-The same file is in apps/sky, apps/antfarm, apps/origami and apps/aquarium (each app is installed on its own, so each
-carries its copy): change one, copy it to the others (`cmp` two of them to see if they differ).
+The same file is in each of those apps (each app is installed on its own, so each carries its copy): change one,
+copy it to the others (`cmp` two of them to see if they differ). They're all hands off: there's nothing to
+tap; a press held two seconds opens Settings.
 
 On a desktop (tools/snap.py, tools/preview/preview.py) the app's own environment variables say where its
 screen, drawing library and fonts are; these are the shared ones:
@@ -281,3 +284,92 @@ def hold_bar(img_bg, box, k):
         fill = int(round((x1 - x0) * k))
         if fill: ImageDraw.Draw(img).rectangle((0, 0, fill - 1, y1 - y0), fill=(244, 238, 222))
     return img
+
+
+# ---------------------------------------------------------------------- hands off: the frame loop, daylight
+
+def hands_off_loop(clock, presses, backlight, fps, step, on_hold, draw_hold):
+    """Frames until killed (or APP_SIM's seconds): step(dt) each one; taps do nothing; a press held
+    two seconds calls on_hold (Settings), draw_hold(k) draws the hold bar as it fills (k 0..1)."""
+    frame = 1.0 / fps
+    while True:
+        t0 = clock.now()
+        if SIM and clock.t >= SIM: break
+        for ev in presses.poll():
+            if ev[0] == "hold": draw_hold(0); on_hold()
+        draw_hold(presses.hold_frac())
+        step(frame)
+        if not SIM: backlight.update(clock.now())
+        if SIM: clock.advance(frame)
+        else:
+            dt = frame - (time.monotonic() - t0)
+            if dt > 0: time.sleep(dt)
+
+
+def daylight(wall):
+    """How light it is outside at this time (Unix time, local): 1 day, 0 night, between at dawn
+    (6:00-7:30) and dusk (18:00-19:30), a little later in summer, earlier in winter."""
+    lt = time.localtime(wall)
+    h = lt.tm_hour + lt.tm_min / 60 + lt.tm_sec / 3600
+    import math
+    shift = 1.0 * math.cos((lt.tm_yday - 172) / 365.25 * 2 * math.pi)  # (+1 h at midsummer, -1 h at midwinter: northern)
+    up, down = 6.0 - shift * 0.5, 18.0 + shift
+    if h < up or h > down + 1.5: return 0.0
+    if h < up + 1.5: return (h - up) / 1.5
+    if h > down: return 1 - (h - down) / 1.5
+    return 1.0
+
+
+# ---------------------------------------------------------------------- KFx: fx/kidfx.c's drawing
+
+def rgb32(c):
+    return (int(c[0]) << 16) | (int(c[1]) << 8) | int(c[2])
+
+
+class KFx:
+    """The app's drawing library (fx/lib<name>.so: kidfx.c and the app's own shapes; env PREFIX_LIB
+    and PREFIX_FB on a desktop: the library, and a plain file for the screen). The kfx_ calls are on
+    self.f; ell/line/poly/... take colours as (r, g, b)."""
+
+    def __init__(self, here, name, prefix):
+        import ctypes
+        lib = os.environ.get(prefix + "_LIB") or os.path.join(here, "fx", "lib%s.so" % name)
+        f = self.f = ctypes.CDLL(lib)
+        F, I, U, P = ctypes.c_float, ctypes.c_int, ctypes.c_uint32, ctypes.c_char_p
+        for fn, args in (("kfx_open", [P]), ("kfx_blit", [I, I, I, I, P, I]), ("kfx_read", [I, I, I, I, P]),
+                         ("kfx_light", [I]), ("kfx_night", [U]), ("kfx_shade", [I]), ("kfx_alpha", [I]),
+                         ("kfx_ell", [F, F, F, F, F, U]), ("kfx_line", [F, F, F, F, F, U]), ("kfx_ring", [F, F, F, F, U]),
+                         ("kfx_poly", [ctypes.POINTER(F), I, U]), ("kfx_spr", [I, F, F, I]), ("kfx_sprite", [I, I, I, P]),
+                         ("kfx_custom", [I, F, F, F, F, F, F, F, F]), ("kfx_dirty", [I, I, I, I])):
+            getattr(f, fn).argtypes = args
+        self._fa = ctypes.c_float * 64
+        if f.kfx_open(os.environ.get(prefix + "_FB", "/dev/fb0").encode()) != 0: sys.exit("%s: couldn't open the screen" % name)
+        self.group, self.clear, self.frame, self.forget = f.kfx_group, f.kfx_clear, f.kfx_frame, f.kfx_forget
+        self.shade, self.alpha, self.dirty = f.kfx_shade, f.kfx_alpha, f.kfx_dirty
+
+    def blit(self, img, x, y, to_screen=False):
+        """A picture into the background; to the screen with the next frame (to_screen: at once, for a whole screen)."""
+        img = img.convert("RGB"); self.f.kfx_blit(x, y, img.width, img.height, img.tobytes(), 1 if to_screen else 0)
+        if not to_screen: self.f.kfx_dirty(x, y, img.width, img.height)
+
+    def page(self, img):
+        """A whole-screen picture (a Settings page), at once."""
+        self.blit(img, 0, 0, to_screen=True); self.f.kfx_forget()
+
+    def light(self, k, night=(12, 24, 48)):
+        self.f.kfx_light(int(256 * max(0.0, min(1.0, k)))); self.f.kfx_night(rgb32(night))
+
+    def sprite(self, sid, img):
+        img = img.convert("RGBA"); self.f.kfx_sprite(sid, img.width, img.height, img.tobytes())
+
+    def ell(self, x, y, a, b, rgb, ang=0.0): self.f.kfx_ell(x, y, a, b, ang, rgb32(rgb))
+    def dot(self, x, y, r, rgb): self.f.kfx_ell(x, y, r, r, 0.0, rgb32(rgb))
+    def line(self, x0, y0, x1, y1, w, rgb): self.f.kfx_line(x0, y0, x1, y1, w, rgb32(rgb))
+    def ring(self, x, y, r, w, rgb): self.f.kfx_ring(x, y, r, w, rgb32(rgb))
+    def spr(self, sid, x, y, flip=False): self.f.kfx_spr(sid, x, y, 1 if flip else 0)
+
+    def poly(self, pts, rgb):
+        """A convex polygon: [(x, y), ...] (up to 32 corners)."""
+        a = self._fa(); n = min(len(pts), 32)
+        for i in range(n): a[2 * i], a[2 * i + 1] = pts[i]
+        self.f.kfx_poly(a, n, rgb32(rgb))

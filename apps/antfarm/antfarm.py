@@ -103,10 +103,14 @@ def frame_picture():
         y = rng.randrange(2, GY0 - 2); x = rng.randrange(0, W - 120)
         d.line((x, y, x + rng.randrange(40, 160), y), fill=(132, 86, 48))
         d.line((x, H - 1 - y, x + rng.randrange(40, 160), H - 1 - y), fill=(132, 86, 48))
+    screw = Image.new("RGBA", (24, 24))
+    detail = ImageDraw.Draw(screw)
+    detail.ellipse((4, 4, 20, 20), fill=(186, 186, 180), outline=(90, 90, 86), width=2)
+    detail.line((6, 12, 18, 12), fill=(90, 90, 86), width=2)
+    screw = screw.resize((12, 12), Image.Resampling.LANCZOS)
     for s in range(4):                                           # screws in the corners
         x = 9 if s % 2 == 0 else W - 10; y = 9 if s < 2 else H - 10
-        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=(186, 186, 180), outline=(90, 90, 86))
-        d.line((x - 3, y, x + 3, y), fill=(90, 90, 86))
+        img.paste(screw, (x - 6, y - 6), screw)
     return img
 
 
@@ -118,7 +122,6 @@ def sand_picture(seed):
     for y in range(64):
         t = y / 63; grad.putpixel((0, y), tuple(int(SAND_TOP[j] + (SAND_LOW[j] - SAND_TOP[j]) * t) for j in range(3)))
     img = grad.resize((w, h), Image.BILINEAR)
-    d = ImageDraw.Draw(img)
     # layers: wavy bands, each a little lighter or darker than the sand round it
     y = 40
     while y < h - 10:
@@ -135,13 +138,18 @@ def sand_picture(seed):
     noise = Image.effect_noise((w, h), 26).point(lambda v: v)
     img = Image.blend(img, Image.merge("RGB", (noise, noise, noise)), 0.10)
     img = Image.blend(img, Image.new("RGB", (w, h), (214, 176, 124)), 0.25)
-    d = ImageDraw.Draw(img)
+    # Filter the pebble artwork separately so the sand keeps its fine grain.
+    pebble = Image.new("RGBA", (36, 36))
+    d = ImageDraw.Draw(pebble)
     for _ in range(70):                                          # pebbles
         px, py = rng.randrange(4, w - 4), rng.randrange(14, h - 4)
         r = rng.uniform(1.5, 4.5); g = rng.randrange(120, 170)
         col = (g + 10, g, g - 12)
-        d.ellipse((px - r * 1.3, py - r, px + r * 1.3, py + r), fill=col)
-        d.ellipse((px - r * 0.6, py - r * 0.7, px, py - r * 0.1), fill=tuple(min(255, c + 30) for c in col))
+        pebble.paste((0, 0, 0, 0), (0, 0, 36, 36))
+        d.ellipse((18 - r * 2.6, 18 - r * 2, 18 + r * 2.6, 18 + r * 2), fill=col)
+        d.ellipse((18 - r * 1.2, 18 - r * 1.4, 18, 18 - r * 0.2), fill=tuple(min(255, c + 30) for c in col))
+        stamp = pebble.resize((18, 18), Image.Resampling.LANCZOS)
+        img.paste(stamp, (px - 9, py - 9), stamp)
     return img
 
 
@@ -473,15 +481,15 @@ class App:
         top, low = SKY[part]
         g = Image.new("RGB", (1, 32))
         for y in range(32): g.putpixel((0, y), tuple(int(top[j] + (low[j] - top[j]) * y / 31) for j in range(3)))
-        img = g.resize((w, h), Image.BILINEAR); d = ImageDraw.Draw(img)
+        img = g.resize((w * 2, h * 2), Image.BILINEAR); d = ImageDraw.Draw(img)
         if part == "night":
             rng = random.Random(9)
             for _ in range(50):
                 x, y = rng.randrange(w), rng.randrange(h - 30); b = rng.randrange(120, 255)
-                d.point((x, y), fill=(b, b, b))
-            d.ellipse((330, 14, 354, 38), fill=(244, 240, 220))
+                d.rectangle((x * 2, y * 2, x * 2 + 1, y * 2 + 1), fill=(b, b, b))
+            d.ellipse((660, 28, 708, 76), fill=(244, 240, 220))
         elif part == "day":
-            d.ellipse((326, 10, 358, 42), fill=(255, 236, 150))
+            d.ellipse((652, 20, 716, 84), fill=(255, 236, 150))
         # the ground and the hill
         pts = [(0, h)]
         for i, m in enumerate(f.mound):
@@ -489,24 +497,28 @@ class App:
         pts += [(w, SURF - GY0), (w, h)]
         mound = Image.new("L", (w * 2, h * 2), 0)
         ImageDraw.Draw(mound).polygon([(x * 2, y * 2) for x, y in pts], fill=255)
-        mound = mound.resize((w, h), Image.LANCZOS)
         img.paste(SAND_TOP, (0, 0), mound)
-        d = ImageDraw.Draw(img)
         rng = random.Random(5)
         for _ in range(90):                                      # grass, where there's no hill
             x = rng.randrange(4, w - 4)
             if f.mound[min(len(f.mound) - 1, x // MOUND_CELL)] > 2: continue
             gy = SURF - GY0
             for k in range(3):
-                d.line((x + k * 2, gy, x + k * 2 + rng.uniform(-3, 3), gy - rng.uniform(4, 10)), fill=(86, 150, 70) if part == "day" else (40, 70, 40))
+                gx = x + k * 2
+                tip_x, tip_y = gx + rng.uniform(-3, 3), gy - rng.uniform(4, 10)
+                d.line((gx * 2, gy * 2, tip_x * 2, tip_y * 2),
+                       fill=(86, 150, 70) if part == "day" else (40, 70, 40), width=2)
         for s, n in f.entrances:                                 # the way in: a dark hole in the hill's top
             x = f.nx[s] - GX0; y = f.surface_y(f.nx[s]) - GY0
-            d.ellipse((x - 6, y - 2, x + 6, y + 3), fill=(70, 48, 28))
+            d.ellipse((x * 2 - 12, y * 2 - 4, x * 2 + 12, y * 2 + 6), fill=(70, 48, 28))
         for c in f.crumbs:
             x = c["x"] - GX0; y = f.surface_y(c["x"]) - GY0 - 3
             col = dict((k, rgb) for k, _, rgb in facts.FOODS).get(c["kind"], (200, 160, 100))
             r = 3 + min(4, c["left"] * 0.6)
-            d.ellipse((x - r, y - r * 0.8, x + r, y + r * 0.6), fill=col, outline=tuple(max(0, v - 60) for v in col))
+            d.ellipse(((x - r) * 2, (y - r * 0.8) * 2, (x + r) * 2, (y + r * 0.6) * 2),
+                      fill=col, outline=tuple(max(0, v - 60) for v in col), width=2)
+        img = img.resize((w, h), Image.Resampling.LANCZOS)
+        d = ImageDraw.Draw(img)
         # the time and the colony, top left
         txt = (255, 255, 255) if part != "day" else (24, 40, 70)
         sub = (220, 226, 240) if part != "day" else (40, 64, 100)

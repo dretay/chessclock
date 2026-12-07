@@ -24,6 +24,13 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `antfarm` | [apps/antfarm](../apps/antfarm/README.md) | Ant farm: a colony that digs, forages and grows day by day, on its own |
 | `origami` | [apps/origami](../apps/origami/README.md) | Origami: paper models folded step by step, to fold along |
 | `aquarium` | [apps/aquarium](../apps/aquarium/README.md) | Aquarium: a tropical tank to watch, feeding time and all, on its own |
+| `butterfly` | [apps/butterfly](../apps/butterfly/README.md) | Butterfly garden: eggs, caterpillars, chrysalises and butterflies, living their lives |
+| `tree` | [apps/tree](../apps/tree/README.md) | Seed to tree: one tree growing from a seed, roots and all, over two weeks |
+| `build` | [apps/build](../apps/build/README.md) | Construction site: diggers, a mixer and a tower crane put up a new building every hour or so |
+| `marbles` | [apps/marbles](../apps/marbles/README.md) | Marble run: marbles round a machine that rebuilds itself every few minutes |
+| `earth` | [apps/earth](../apps/earth/README.md) | Earth from space: the turning globe, day and night as they are now, the Space Station |
+| `wacky` | [apps/wacky](../apps/wacky/README.md) | Wacky machine: a chain-reaction machine that builds itself and does a simple job the long way round |
+| `voxel` | [apps/voxel](../apps/voxel/README.md) | Voxel Workshop: crafting demonstrations and isometric builds, one block at a time |
 | `countdown` | [apps/countdown](../apps/countdown/README.md) | the runtime the countdown apps run on (never started by itself) |
 | `system` | `apps/system` | what every app shares: the drawing library, Settings' pages, **Device settings** (date and time, time zone, display, touch, WiFi), the app picker and Get apps; the countdown runtime runs on it, and the chess clock uses its screens |
 

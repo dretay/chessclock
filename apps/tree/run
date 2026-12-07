@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts Seed to tree; /etc/init.d/S99app runs this (in this folder, with APP_DATA set to where its
+# settings and log live) and starts it again if it exits.
+exec python3 -u -c '
+import sys, tree
+try: tree.main()
+except KeyboardInterrupt: sys.exit(0)'

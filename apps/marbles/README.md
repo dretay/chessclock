@@ -1,0 +1,18 @@
+# Marble run
+
+One of the [apps](../../docs/apps.md), for children: a marble machine to watch. Fourteen glass marbles
+roll down wooden ramps, clatter down staircases, hop over bumps, leap gaps and ring brass bells, then
+ride the screw lift back up, round and round. Every few minutes (3, 5 or 10) the machine rebuilds itself:
+the lift stops, the marbles gather in the trough, the old track slides away and a new one slides in.
+Each new track is tested first, off the screen, with a marble of its own: if it sticks, or takes too
+long, another is made (after 12 tries, plain ramps, which always work).
+
+It's hands off: taps do nothing. Press and hold two seconds for Settings (how often a new track, facts;
+Device settings, Apps). Settings are in `APP_DATA/marbles.conf` (`EVERY=3|5|10`, `FACTS=1|0`).
+
+| File | |
+|---|---|
+| `marbles.py` | the app: making tracks, their pictures, the rebuilding, the card |
+| `fx/marblefx.c` | the physics (marbles falling, rolling and bouncing off rails, pins and each other; the lift; the test run) and the marbles' drawing; it includes `kidfx.c` |
+| `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |
+| `tools/snap.py` | pictures of it on a desktop |

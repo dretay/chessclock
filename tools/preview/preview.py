@@ -4,7 +4,7 @@ screen, and a window (App Preview, tools/preview/viewer.swift) shows that screen
 into the touchscreen.
 
     tools/preview/preview.py [APP] [--browser] [--port 8800]
-    (APP: castle, cruise, chess, cubes, sky, antfarm, origami or aquarium; default castle)
+    (APP: castle, cruise, chess, cubes, or a kids' app (sky, antfarm, origami, aquarium, butterfly, tree, build, marbles, earth, wacky, voxel); default castle)
 
 The window: menus App (the apps, ⌘1..; Restart ⌘R), Time (time of day; Pretend It's… ⌘D), Data (the
 app's live data ⌘L), View (actual or double size, Keep on Top ⌘T, the log ⌘J, a screenshot to the
@@ -44,7 +44,10 @@ VIEWER_SRC = os.path.join(HERE, "viewer.swift")
 VIEWER = os.path.join(STATE, "App Preview")
 W, H = 800, 480
 KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "antfx.c", "ANT"), "origami": ("origami.py", "origamifx.c", "ORIGAMI"),
-             "aquarium": ("aquarium.py", "aquafx.c", "AQUA")}
+             "aquarium": ("aquarium.py", "aquafx.c", "AQUA"), "butterfly": ("butterfly.py", "kidfx.c", "BUTTERFLY"),
+             "tree": ("tree.py", "kidfx.c", "TREE"), "build": ("build.py", "kidfx.c", "BUILD"),
+             "marbles": ("marbles.py", "marblefx.c", "MARBLE"), "earth": ("earth.py", "earthfx.c", "EARTH"),
+             "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL")}
 
 
 def manifest(app):
@@ -195,11 +198,13 @@ class Preview:
                 if r.returncode: self.say("compiling the puzzle's drawing failed:\n" + r.stderr[-1500:]); return None
             e.update(CUBES_FB=FB, CUBES_LIB=lib, CUBES_FONTS=FONTS, VACATION_TOUCH_PIPE=PIPE, APP_SYSTEM=SYSTEM)
             return [sys.executable, os.path.join(APPS, "cubes", "cubes.py")], e
-        if app in KIDS_APPS:                       # (Night sky, Ant farm, Origami: a C drawing library each, appkit's environment)
+        if app in KIDS_APPS:                       # (the kids' apps: a C drawing library each, appkit's environment)
             if not self.fonts(): return None
             prog, c_src, prefix = KIDS_APPS[app]
-            src, lib = os.path.join(APPS, app, "fx", c_src), os.path.join(STATE, c_src.replace(".c", ".dylib"))
-            if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+            fxdir = os.path.join(APPS, app, "fx")
+            src, lib = os.path.join(fxdir, c_src), os.path.join(STATE, "%s-%s" % (app, c_src.replace(".c", ".dylib")))
+            newest = max(os.path.getmtime(os.path.join(fxdir, f)) for f in os.listdir(fxdir) if f.endswith(".c"))   # (kidfx.c is included)
+            if not os.path.exists(lib) or os.path.getmtime(lib) < newest:
                 r = subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-o", lib, src], capture_output=True, text=True)
                 if r.returncode: self.say("compiling %s failed:\n" % c_src + r.stderr[-1500:]); return None
             e.update({prefix + "_FB": FB, prefix + "_LIB": lib, "APP_FONTS": FONTS, "VACATION_TOUCH_PIPE": PIPE, "APP_SYSTEM": SYSTEM})
