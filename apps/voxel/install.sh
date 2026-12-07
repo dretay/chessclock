@@ -5,5 +5,5 @@ src=$(cd "$(dirname "$0")" && pwd)
 dest=$1
 mkdir -p "$dest/fx"
 "${CC:-arm-linux-gcc}" -O2 -Wall -shared -fPIC -o "$dest/fx/libvoxelfx.so" "$src/fx/kidfx.c" -lm
-cp "$src/voxel.py" "$src/projects.py" "$src/appkit.py" "$src/app.json" "$src/run" "$dest/"
+cp "$src/voxel.py" "$src/projects.py" "$src/appkit.py" "$src/app.json" "$src/run" "$src/icon.rgb.gz" "$dest/"
 chmod 755 "$dest/run"
