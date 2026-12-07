@@ -1,0 +1,18 @@
+Value,Designators,Footprint,LCSC Part #,When
+Pi Zero GPIO,J2,PinSocket_2x20_P2.54mm_Vertical_PiFaceUp,,"always: 2x20 female socket, 8.5 mm"
+100n,C14,C_0805_2012Metric,C49678,NeoPixel
+10µ,C15,C_0805_2012Metric,C15850,NeoPixel
+330,R14,R_0805_2012Metric,C17630,NeoPixel
+74AHCT1G125,U5,SOT-23-5,C7484,NeoPixel
+NEOPIXEL,J6,PinHeader_1x03_P2.54mm_Vertical,,NeoPixel
+33n,"C6,C8",C_0805_2012Metric,C1739,audio
+470n,"C7,C9",C_0805_2012Metric,C13967,audio
+1µ,"C10,C11,C12",C_0805_2012Metric,C28323,audio
+47µ / 16V,C13,C_1210_3225Metric,C2932477,audio
+Speaker L,J3,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,C131337,audio
+Speaker R,J4,JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical,C131337,audio
+270,"R7,R11",R_0805_2012Metric,C17590,audio
+150,"R8,R12",R_0805_2012Metric,C17471,audio
+47k,"R9,R13",R_0805_2012Metric,C17713,audio
+PAM8403DR,U4,SOIC-16_3.9x9.9mm_P1.27mm,C17337,audio
+5V IN,J5,PinHeader_1x02_P2.54mm_Vertical,,optional 5 V input

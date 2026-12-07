@@ -20,6 +20,10 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `epcot` | [apps/epcot](../apps/epcot) | the EPCOT countdown, with live ride waits (placeholder scene for now) |
 | `cruise` | [apps/cruise](../apps/cruise) | the Disney cruise countdown, with the fleet map (the ships from their itineraries; [countdown apps](countdown.md)) |
 | `cubes` | [apps/cubes](../apps/cubes/README.md) | Cube school: puzzles solved step by step, with the method explained |
+| `sky` | [apps/sky](../apps/sky/README.md) | Night sky: tonight's stars, planets and Moon as a star map, with the star pictures' stories |
+| `antfarm` | [apps/antfarm](../apps/antfarm/README.md) | Ant farm: a colony that digs, forages and grows day by day, on its own |
+| `origami` | [apps/origami](../apps/origami/README.md) | Origami: paper models folded step by step, to fold along |
+| `aquarium` | [apps/aquarium](../apps/aquarium/README.md) | Aquarium: a tropical tank to watch, feeding time and all, on its own |
 | `countdown` | [apps/countdown](../apps/countdown/README.md) | the runtime the countdown apps run on (never started by itself) |
 | `system` | `apps/system` | what every app shares: the drawing library, Settings' pages, **Device settings** (date and time, time zone, display, touch, WiFi), the app picker and Get apps; the countdown runtime runs on it, and the chess clock uses its screens |
 

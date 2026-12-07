@@ -4,7 +4,7 @@ screen, and a window (App Preview, tools/preview/viewer.swift) shows that screen
 into the touchscreen.
 
     tools/preview/preview.py [APP] [--browser] [--port 8800]
-    (APP: castle, cruise or chess; default castle)
+    (APP: castle, cruise, chess, cubes, sky, antfarm, origami or aquarium; default castle)
 
 The window: menus App (the apps, ⌘1..; Restart ⌘R), Time (time of day; Pretend It's… ⌘D), Data (the
 app's live data ⌘L), View (actual or double size, Keep on Top ⌘T, the log ⌘J, a screenshot to the
@@ -43,6 +43,8 @@ SWITCH_REQUEST = os.path.join(STATE, "switch-request")
 VIEWER_SRC = os.path.join(HERE, "viewer.swift")
 VIEWER = os.path.join(STATE, "App Preview")
 W, H = 800, 480
+KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "antfx.c", "ANT"), "origami": ("origami.py", "origamifx.c", "ORIGAMI"),
+             "aquarium": ("aquarium.py", "aquafx.c", "AQUA")}
 
 
 def manifest(app):
@@ -193,6 +195,15 @@ class Preview:
                 if r.returncode: self.say("compiling the puzzle's drawing failed:\n" + r.stderr[-1500:]); return None
             e.update(CUBES_FB=FB, CUBES_LIB=lib, CUBES_FONTS=FONTS, VACATION_TOUCH_PIPE=PIPE, APP_SYSTEM=SYSTEM)
             return [sys.executable, os.path.join(APPS, "cubes", "cubes.py")], e
+        if app in KIDS_APPS:                       # (Night sky, Ant farm, Origami: a C drawing library each, appkit's environment)
+            if not self.fonts(): return None
+            prog, c_src, prefix = KIDS_APPS[app]
+            src, lib = os.path.join(APPS, app, "fx", c_src), os.path.join(STATE, c_src.replace(".c", ".dylib"))
+            if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+                r = subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-o", lib, src], capture_output=True, text=True)
+                if r.returncode: self.say("compiling %s failed:\n" % c_src + r.stderr[-1500:]); return None
+            e.update({prefix + "_FB": FB, prefix + "_LIB": lib, "APP_FONTS": FONTS, "VACATION_TOUCH_PIPE": PIPE, "APP_SYSTEM": SYSTEM})
+            return [sys.executable, os.path.join(APPS, app, prog)], e
         self.say("%s: don't know how to preview it here" % app); return None
 
     def reader(self, proc, tag):

@@ -1,23 +1,28 @@
-# Pi Zero W DPI carrier (rev A)
+# Pi Zero W DPI HAT (rev B)
 
-A 120 x 52 mm board that mounts behind Adafruit's 7" 800x480 40-pin panel (product 2354, ChengHao
-CH700WV03A-T: 164.9 x 100 mm). The Raspberry Pi Zero W plugs into its 2x20 female socket, and the panel's
-FFC folds behind the LCD into the 40-pin connector at the bottom edge. Like Adafruit's DPI kit, plus the
-protoboard's touch controller, backlight boost and speaker amplifier. Open `PiZeroDPI.kicad_pro` in KiCad 10.
+A 65 x 30 mm board in the Raspberry Pi Zero's own outline (pHAT size, the Pi's four M2.5 holes, its 2x20
+header position), for Adafruit's 7" 800x480 40-pin panel (product 2354, ChengHao CH700WV03A-T). It carries
+the panel's FFC connector, touch controller, backlight boost, speaker amplifier and an optional NeoPixel
+output. Open `PiZeroDPI.kicad_pro` in KiCad 10. Rev A (in git history) was a 120 x 52 mm carrier centred
+behind the panel, with M3 corner holes.
 
-## Placement behind the panel
+## On top of the Pi or below it
 
-The board is centred left-to-right on the panel (silkscreen "PANEL CENTRE" at the middle of the bottom
-edge). The panel's FFC tail is off-centre: in the datasheet's front view its 20.5 mm-wide end is 34.08 mm
-from the panel's left edge (pin 1 at that outer end). Folded behind the panel and seen from the back, which
-is this board's top side, its centre is 38.12 mm right of the panel centre. J1 sits there, at
-x = 60 + 38.12 mm. Before ordering, check against the real panel: from the back, FFC at the bottom,
-the tail should be on the right half.
+The J2 pad pattern matches the Pi's header **seen from above** (pin 1 square, at the SD-card end, inner
+row). Every part is on the top side, so the same board stacks either way. Choose by the side you solder the
+2x20 female socket on:
 
-Vertically, the 65 mm tail decides where the board sits: after the fold (~8 mm round the 4.9 mm-thick
-panel) and the rise to the board's top surface, its end is about 50-55 mm up the back of the panel. J1 is
-at the board's bottom edge, so the board covers roughly the upper half of the panel, with its top edge near
-the panel's top edge. To sit it lower, the ribbon needs slack or an FFC extension.
+| Stack | Socket on | Pi |
+|---|---|---|
+| **HAT on top** | the HAT's **bottom** (silkscreen there says so) | header pins pointing up, as a Pi Zero WH |
+| **HAT below** | the HAT's **top** | component side up, its header soldered on its underside (the rev A setup) |
+
+Never plug a Pi in face-down: every pin would be swapped. With the HAT below, its parts face the Pi's
+underside: about 11 mm clearance with a standard 8.5 mm socket, and the tallest part (the JST speaker
+connectors) is 6 mm. Fit J5/J6 as right-angle pins or wires, or solder them from the bottom side.
+
+The panel FFC goes into J1 at the bottom edge (the Pi's USB/HDMI edge), contacts facing **away from the
+board**. Mount the stack so the panel's 65 mm tail reaches it (with slack or an FFC extension).
 
 ## What's on it
 
@@ -26,17 +31,19 @@ the panel's top edge. To sit it lower, the ribbon needs slack or an FFC extensio
 | Panel | J1 AFC07-S40ECA-00 (0.5 mm, 40P, **upper contact**) | FFC goes in **contacts facing up**. Pinout identical to the protoboard's J1. R0-1/G0-1/B0-1 grounded |
 | Pi | J2 2x20 female socket | **Pi component side up** (its header soldered on its underside). The footprint is a mirrored copy of KiCad's socket (`PinSocket_2x20_P2.54mm_Vertical_PiFaceUp`). A Pi plugged in face-down would get every pin swapped |
 | Display | DPI RGB666 "padhi" | The GPIO map is `docs/pi-zero-w.md`'s (`board/pi0w/display-lcd.txt`); R1 (33 Ω) in series with PCLK |
-| Backlight | U2 TPS61169, L1 4.7 µH, D1 SS14, R2 1.47 Ω 1%, C4 2.2 µF/50 V | 140 mA (0.204 V / R2), the panel's rating (7 strings of 3 LEDs, ~9.9 V). CTRL pulled up (R4), so it is on unless a GPIO drives it low |
+| Backlight | U2 TPS61169, L1 4.7 µH, D1 SS16, R2 1.5 Ω 1%, C4 2.2 µF/50 V | 136 mA (0.204 V / R2), just under the panel's 140 mA rating (7 strings of 3 LEDs, ~9.9 V). CTRL pulled up (R4), so it is on unless a GPIO drives it low |
 | Touch | U3 NS2009 (I2C 0x48) | SDA GPIO26, SCL GPIO27, 4.7k pull-ups on board (i2c-gpio, `config.txt`) |
 | Audio | U4 PAM8403, 2x JST-PH speaker connectors | Pi PWM audio on GPIO18/19 → 270/150 Ω divider + 33 nF low-pass → 470 nF / 47k → PAM8403 |
-| Mounting | 4x M3 (board corners), 4x M2.5 (Pi Zero standoff pattern) | |
-| Power in | J5, 1x2 0.1" header (pin 1 +5V, pin 2 GND), right edge, marked "5V IN" | optional, see below |
+| NeoPixel | J6 1x3 0.1" (pin 1 +5V, 2 DIN, 3 GND), right edge; U5 74AHCT1G125, R14 330 Ω, C14 100 nF, C15 10 µF | optional, see below |
+| Mounting | 4x M2.5, the Pi Zero's hole pattern | |
+| Power in | J5, 1x2 0.1" header (pin 1 +5V, pin 2 GND), right edge, marked "5V IN" on the bottom | optional, see below |
 
 **Why not the protoboard's PT4103:** its switch limit is 400 mA and it is specified for 5-20 mA LED
 strings, so it can't drive this panel's 140 mA. The TPS61169 has a 1.2 A minimum switch limit and
 overvoltage protection on SW at 37.5 V typical. At worst case (4.75 V in, 10.7 V out, 85% efficient) the
-inductor peaks at about 0.6 A, so L1 needs Isat ≥ 1 A. The footprint is the 4 x 4 mm MPN4020; the
-datasheet recommends 4.7-10 µH, e.g. Coilcraft LPS4018-472ML (1.9 A). CTRL turns PWM at 5-100 kHz into
+inductor peaks at about 0.6 A, so L1 needs Isat ≥ 1 A: it is a YJYCOIN YNR4012-4R7M (4 x 4 x 1.2 mm, 1.05 A, 125 mΩ) on the
+4 x 4 mm MPN4020 footprint (the datasheet recommends 4.7-10 µH). D1 is a 60 V SS16: with the panel
+unplugged SW climbs to the overvoltage limit (37.5 V typical), too close to a 40 V SS14's rating. CTRL turns PWM at 5-100 kHz into
 an analogue LED current. The overlay's backlight PWM is 5 kHz (period 200000 ns in vc4-kms-dpi-generic),
 so brightness works as it does today. With JP2 (GPIO10, on/off) it is full on or off. The backlight
 draws about 0.37 A from 5 V.
@@ -57,7 +64,7 @@ GPIO18 is the backlight's PWM today. The jumpers choose:
 | | JP1 (GPIO18) | JP2 | Software |
 |---|---|---|---|
 | **As shipped** (no sound) | 1-2 bridged: backlight PWM | open | today's `display-lcd.txt`, unchanged |
-| **With sound** | cut 1-2, bridge 2-3: left audio | bridge: backlight EN from GPIO10 | below |
+| **With sound** | cut 1-2, bridge 2-3: left audio | bridge: backlight EN from GPIO10 (no NeoPixels then) | below |
 
 With sound, the right channel (GPIO19) is always wired. The backlight on GPIO10 is on/off only: no
 brightness setting or night dimming. The software for the "with sound" setting isn't done yet. Both
@@ -70,9 +77,48 @@ dtoverlay=audremap,pins_18_19
 dtparam=backlight-gpio=10
 ```
 
+## NeoPixels (J6)
+
+For a few WS2812/SK6812 LEDs. Data comes from **GPIO10**, the SPI0 MOSI pin. GPIO10 and GPIO11 are the
+only free header pins that the display, touch, backlight and audio don't use, and SPI gives the
+hardware-timed bit stream these LEDs need. U5 (74AHCT1G125, powered from 5 V, TTL-level input) shifts the
+3.3 V signal to 5 V logic; R14 is the series resistor at the strip's input. U5, C14, C15, R14 and J6 are
+optional: leave them off if you don't use it.
+
+Software (not done yet): SPI without chip selects and without MISO, because GPIO 7, 8 and 9 are display lines:
+
+```
+dtoverlay=spi0-0cs,no_miso
+core_freq=250    # SPI's clock comes from the core clock: keep it fixed so the LED timing holds
+```
+
+and a driver that encodes the LED data as SPI (for example rpi_ws281x in SPI mode, or the
+neopixel_spi Python library on /dev/spidev0.0).
+
+**GPIO10 is also JP2** (the backlight enable in the "with sound" setting). Use one or the other: with sound
+and NeoPixels, leave JP2 open, and the backlight stays on at full brightness (CTRL is pulled up).
+
+Every LED draws up to 60 mA at full white, from the same 5 V supply as the Pi and backlight. Keep it to a
+few LEDs or limit the brightness in software, and size the supply for it.
+
 ## Checks
 
 ERC: 0 errors and 0 warnings. DRC: 0 violations, 0 unconnected, schematic parity OK. Routed with
-Freerouting: 2 layers, GND pours on both sides with stitching vias, 0.15 mm track and clearance (signals),
-0.5 mm (power and speakers).
+Freerouting: 2 layers, all parts on the top side, GND pours on both sides with stitching vias, 0.15 mm
+track and clearance (signals), 0.5 mm (power and speakers), tracks kept 0.6 mm off the board edge.
 Not yet built or tried on hardware.
+
+## Ordering (JLCPCB)
+
+JLCPCB assembles only what the panel needs: the panel connector, backlight boost and touch controller
+(16 parts). The audio parts (U4, R7-R9, R11-R13, C6-C13, J3, J4) and the NeoPixel parts (U5, R14, C14,
+C15) are marked DNP (do not populate) in the schematic and board; source and solder them yourself if
+you want them. Every part keeps its LCSC number in the `LCSC` field, so the list of what to buy is
+`jlcpcb/hand-solder-parts.csv`. J2, J5 and J6 have no LCSC number: always solder them yourself, J2 on
+the side the stack needs (above).
+
+`jlcpcb/` holds what JLCPCB's order form takes, exported from this board: `PiZeroDPI-gerbers.zip`
+(Gerbers and drill), `PiZeroDPI-BOM-JLCPCB.csv` and `PiZeroDPI-CPL-JLCPCB.csv` (top-side assembly, DNP
+parts left out). Regenerate them after any change to the board.
+
+Without the audio parts JP1 stays as shipped (1-2, backlight PWM): nothing changes in software.

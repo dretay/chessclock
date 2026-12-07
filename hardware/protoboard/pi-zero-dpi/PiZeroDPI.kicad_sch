@@ -2,12 +2,12 @@
 	(version 20260306)
 	(generator "eeschema")
 	(generator_version "10.0")
-	(uuid "7b0c5187-5dbb-4093-a400-e43172f8cecf")
+	(uuid "da5a2830-7f56-4abd-bdc3-7b58f27a0758")
 	(paper "A3")
 	(title_block
-		(title "Pi Zero W DPI carrier: 40-pin RGB panel, touch, backlight, PAM8403")
-		(date "2026-12-04")
-		(rev "A")
+		(title "Pi Zero W DPI HAT: 40-pin RGB panel, touch, backlight, PAM8403, NeoPixel out")
+		(date "2026-12-06")
+		(rev "B")
 	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_02x20_Odd_Even"
@@ -4743,6 +4743,382 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "74xGxx:74LVC1G125"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "U"
+				(at -10.16 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "74LVC1G125"
+				(at 2.54 -7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/sn74lvc1g125.pdf"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Single Buffer Gate Tri-State, Low-Voltage CMOS"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "Single Gate Buff Tri-State LVC CMOS"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "SOT?23* Texas?R-PDSO-G5?DCK* Texas?R-PDSO-N5?DRL* Texas?X2SON*0.8x0.8mm*P0.48mm*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "74LVC1G125_0_1"
+				(polyline
+					(pts
+						(xy -7.62 6.35) (xy -7.62 -6.35) (xy 5.08 0) (xy -7.62 6.35)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+			)
+			(symbol "74LVC1G125_1_1"
+				(pin input inverted
+					(at 0 10.16 270)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 0 0)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at -5.08 -10.16 90)
+					(length 5.08)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin tri_state line
+					(at 12.7 0 180)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at -5.08 10.16 270)
+					(length 5.08)
+					(name "VCC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "Connector_Generic:Conn_01x03"
+			(pin_names
+				(offset 1.016)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "J"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "Conn_01x03"
+				(at 0 -5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Generic connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "connector"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Connector*:*_1x??_*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "Conn_01x03_1_1"
+				(rectangle
+					(start -1.27 3.81)
+					(end 1.27 -3.81)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 2.667)
+					(end 0 2.413)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 0.127)
+					(end 0 -0.127)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(rectangle
+					(start -1.27 -2.413)
+					(end 0 -2.667)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(pin passive line
+					(at -5.08 2.54 0)
+					(length 3.81)
+					(name "Pin_1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 0 0)
+					(length 3.81)
+					(name "Pin_2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -2.54 0)
+					(length 3.81)
+					(name "Pin_3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 		(symbol "Mechanical:MountingHole"
 			(pin_names
 				(offset 1.016)
@@ -4843,7 +5219,7 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "Raspberry Pi Zero W header (Pi face-up, female socket)"
+	(text "Raspberry Pi Zero W header: female socket on the top (Pi face-up above it) or bottom (HAT on top of the Pi)"
 		(exclude_from_sim no)
 		(at 25.00 30.00 0)
 		(effects
@@ -4853,7 +5229,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "35683aa4-cb7e-4408-bfc3-ce2625af9232")
+		(uuid "05ad2b07-e9b6-459f-8580-5a813c7260b6")
 	)
 	(text "DPI RGB666 padhi: dpi18 per board/pi0w/display-lcd.txt"
 		(exclude_from_sim no)
@@ -4865,7 +5241,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b09d046b-4487-4546-99e0-fa7bca6463fe")
+		(uuid "a711409e-ad71-4101-951c-350a02ea688a")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_02x20_Odd_Even")
@@ -4877,7 +5253,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "2bdfa621-93af-4e2d-be1c-c4721a429a97")
+		(uuid "7416a797-0b0a-4276-b345-56bb759dddd6")
 		(property "Reference" "J2"
 			(at 63.46 89.94 0)
 			(effects
@@ -4922,128 +5298,128 @@
 			)
 		)
 		(pin "1"
-			(uuid "708115c0-bf5f-4952-b709-b0014c91fe4c")
+			(uuid "a37da326-a9c4-4b6c-a91f-f537935d97f2")
 		)
 		(pin "2"
-			(uuid "ffda5310-e914-4f92-a0c4-f002a1d03e2f")
+			(uuid "d7b89c49-e747-4c2f-96ed-42746e429d24")
 		)
 		(pin "3"
-			(uuid "bd4088a9-80f5-49e4-99be-df58e1e0db20")
+			(uuid "40c32adc-a8d4-4d94-bbcf-5a3ba1521c23")
 		)
 		(pin "4"
-			(uuid "8a3d2355-d4c3-4b83-94f4-6f1896fd6c7b")
+			(uuid "f5ada0a0-f0a7-4fbd-9310-06a8fa15c701")
 		)
 		(pin "5"
-			(uuid "3ddb7ef7-5809-4ce7-b960-d4c191bb68eb")
+			(uuid "8fb21c40-87cc-4503-8a3e-9c20b14f5171")
 		)
 		(pin "6"
-			(uuid "99291fbe-1ac1-4a24-bfc3-68647f9a3ba0")
+			(uuid "1f7ec1cd-37d9-4639-8c03-fe5105246814")
 		)
 		(pin "7"
-			(uuid "8e5f99e8-3720-47f8-9952-ce57da87bacd")
+			(uuid "b4e256f9-e5e9-4e72-b305-6c3a03d1b0e7")
 		)
 		(pin "8"
-			(uuid "7ec4966e-9d61-4b69-97f5-65f9a167c07e")
+			(uuid "fc9ec997-ceda-4340-aa4b-2fbb4ffd505b")
 		)
 		(pin "9"
-			(uuid "c933267f-97f0-42e3-88c8-7eafd5141894")
+			(uuid "c58db879-4ca8-4706-b94d-5b55d9d41adb")
 		)
 		(pin "10"
-			(uuid "1352d048-b642-4a81-aebe-19e8391357e6")
+			(uuid "00db8a60-04b6-4f99-81de-dc5242fcd96e")
 		)
 		(pin "11"
-			(uuid "8e95c734-9f9f-4cb8-8287-821912fe2c5f")
+			(uuid "a87d5a1b-c0c4-4149-aa38-4ad83ac6566d")
 		)
 		(pin "12"
-			(uuid "006ccb9f-d52e-4c4d-9f04-e921e6f0edff")
+			(uuid "01d22aca-31cd-4bc9-a09a-f68caf451307")
 		)
 		(pin "13"
-			(uuid "3c49846b-f726-469c-ad97-b90f22d85375")
+			(uuid "8850e767-0e65-41d9-bc5f-dbe99514de0e")
 		)
 		(pin "14"
-			(uuid "4edc3a1d-2c3c-4a2c-be65-73968ec661d7")
+			(uuid "446dd1ad-4d61-40e4-9bed-74227488eba0")
 		)
 		(pin "15"
-			(uuid "3a521be5-526b-48cf-8299-a99679a35c9c")
+			(uuid "960b2425-70ab-4d4c-9257-e426883bb123")
 		)
 		(pin "16"
-			(uuid "aad3e0ce-d92c-4b95-b09a-bb756330992e")
+			(uuid "6f7a4b6c-535a-42af-8a71-0e0597c6d79e")
 		)
 		(pin "17"
-			(uuid "37434610-ab08-4a2b-8656-7e53812d87ac")
+			(uuid "ee87cf26-2257-44f8-8046-57b410d69f79")
 		)
 		(pin "18"
-			(uuid "39574a23-09b4-491c-85ff-b806fe61457d")
+			(uuid "28a03df8-0b39-4ef4-9904-b68df13d541b")
 		)
 		(pin "19"
-			(uuid "2da0dca5-df64-488e-965d-369a2d1582e8")
+			(uuid "a8737c6b-a35a-4618-85f3-27bb90f11454")
 		)
 		(pin "20"
-			(uuid "73bc4a74-3767-48d8-b162-a835440cca70")
+			(uuid "9547f6a9-a5ec-42c7-a814-e548f3cb368f")
 		)
 		(pin "21"
-			(uuid "1ad927d6-89f6-4b11-8c40-8daa3145b0d1")
+			(uuid "60b858a1-e8b5-483e-8ca5-2bf37bd217d2")
 		)
 		(pin "22"
-			(uuid "0be5b5ec-75b9-486b-8fb1-67bae83fc942")
+			(uuid "3b789b2b-4513-4df0-9a64-0f2eecd0f990")
 		)
 		(pin "23"
-			(uuid "fb2dcb2e-d34c-4ede-beec-623aca92cc66")
+			(uuid "297fb3d8-e778-46fb-a9ac-3e81da70cb09")
 		)
 		(pin "24"
-			(uuid "47a3e278-bdcd-4b4c-bcdc-1f180d125010")
+			(uuid "e4e0f502-aa4a-4bd4-8014-d5d924fbb6d2")
 		)
 		(pin "25"
-			(uuid "e4fcdfec-56f7-472b-9396-d437f51df108")
+			(uuid "287bd053-1bf8-4f75-963b-8ac4a71c1595")
 		)
 		(pin "26"
-			(uuid "34378f53-8533-4901-8123-ecd67bdece6e")
+			(uuid "1dc36649-45ed-4108-8994-318ffd66953b")
 		)
 		(pin "27"
-			(uuid "40213c4c-f4fa-4db9-84c8-590ef10de1ae")
+			(uuid "275a6ec9-c67c-44ca-b012-620d900c676e")
 		)
 		(pin "28"
-			(uuid "3fd84acd-95f6-4ad3-b6d5-d076f47c2e4c")
+			(uuid "e277e7a9-fb3b-479e-a490-e608ccc90e3a")
 		)
 		(pin "29"
-			(uuid "b6e6a220-394e-4d87-9a8c-69eca491c463")
+			(uuid "981238c1-8401-422b-8177-a438a9f27c58")
 		)
 		(pin "30"
-			(uuid "b60bab07-fc86-4443-adc3-7e39ffc02ef0")
+			(uuid "b25130ff-9e1f-4290-a620-10b8fddf5c33")
 		)
 		(pin "31"
-			(uuid "d70afa4f-4fc6-40ae-be08-4df3de84c984")
+			(uuid "a8aff01c-b504-4dfc-9590-5b7d235c3835")
 		)
 		(pin "32"
-			(uuid "7e3d3ece-77c9-4e01-b093-864b685f484b")
+			(uuid "a0896a49-db15-44eb-a094-a2210de1de3a")
 		)
 		(pin "33"
-			(uuid "ffab021a-c164-4502-add9-e09bc2925055")
+			(uuid "ed4c20ea-5ca7-4c99-8151-2df4ef727f12")
 		)
 		(pin "34"
-			(uuid "6915311c-24b2-4cfb-9603-204aa82e2426")
+			(uuid "00b03fdd-4bcf-407e-a30c-4095d70a361d")
 		)
 		(pin "35"
-			(uuid "a6a2c9e1-8293-4b3e-b832-37beb3795fc1")
+			(uuid "e7a8eccf-f256-4351-ab6d-01d8162baff1")
 		)
 		(pin "36"
-			(uuid "c5ef99d0-75b0-4390-8628-cb8dbd0d4c76")
+			(uuid "699314dd-9a36-4cbe-9b15-ff8d5fea0c0a")
 		)
 		(pin "37"
-			(uuid "abd568fb-a07c-4970-8e3e-b7c1d026adc4")
+			(uuid "3da0bc1b-85ff-4a04-9aa1-919c9ae2fea9")
 		)
 		(pin "38"
-			(uuid "49489a5e-67d8-415d-996b-19f4b744c9a6")
+			(uuid "24b8cad1-daae-48d8-a07a-579255172476")
 		)
 		(pin "39"
-			(uuid "46b260cb-3325-415b-92de-9d30c46f12aa")
+			(uuid "47fd78de-9308-419d-8a76-cdc3c299df90")
 		)
 		(pin "40"
-			(uuid "88686e90-4cf2-494b-8a49-fb60c1c7f44d")
+			(uuid "9238fa08-3fb6-478e-b55f-01a1d9bcc388")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "J2")
 					(unit 1)
 				)
@@ -5058,7 +5434,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8affeb9e-6e9b-458c-be9e-95fad77f7534")
+		(uuid "8987f562-fec4-46e9-b228-120ac258cde9")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5070,7 +5446,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "70f08dc3-a7b8-458b-b91e-a72e419b19ae")
+		(uuid "879ebb01-181b-462d-96a7-1c827fb0af1a")
 		(property "Reference" "#PWR001"
 			(at 53.34 68.58 0)
 			(hide yes)
@@ -5116,11 +5492,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "fdfa33c7-4dd3-4d9e-9231-2ebcd1d41ed7")
+			(uuid "450cf3cb-0a99-4a4a-a771-52b4beff80e1")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR001")
 					(unit 1)
 				)
@@ -5135,7 +5511,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a78df47d-eb6a-44e2-bc1e-167ddbcbdfe6")
+		(uuid "63081199-8d26-4190-889f-e783d9f87eef")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -5147,7 +5523,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "87e6417f-65df-4461-a8a1-f4266f8190a3")
+		(uuid "849dc918-a5cb-425e-94be-39012cc793f8")
 		(property "Reference" "#PWR002"
 			(at 71.12 68.58 0)
 			(hide yes)
@@ -5193,11 +5569,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6d149fa1-9f5a-4092-ab45-5d5a1f24ac37")
+			(uuid "4009c697-aba3-439c-a5d5-982af698802c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR002")
 					(unit 1)
 				)
@@ -5212,7 +5588,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "82f3c1ec-ec01-4aa8-937b-b5ff54836811")
+		(uuid "20d4de67-6a7e-4db5-8b14-60e47b4d46cf")
 	)
 	(label "LCD_VSYNC"
 		(at 53.34 71.12 180)
@@ -5222,7 +5598,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "e4e46b73-f7eb-4515-b2f8-d61f406b7183")
+		(uuid "4cef4d1b-74ca-4e61-bf12-0f148819df8d")
 	)
 	(wire
 		(pts
@@ -5232,7 +5608,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1e6e2066-c449-42de-b9d3-1eb8d2e3810d")
+		(uuid "a2cf28db-ab45-4459-9026-f8a0b6f57211")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -5244,7 +5620,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "8974ff89-3512-4d57-8cc6-8636f5b78c2e")
+		(uuid "a46b24b2-16e8-4a25-8766-9a30e362cbcb")
 		(property "Reference" "#PWR003"
 			(at 71.12 71.12 0)
 			(hide yes)
@@ -5290,11 +5666,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "b84faf24-e68c-496d-99ad-52cb27dd9002")
+			(uuid "2071e5e5-c353-4474-8375-e0e1e7edeedf")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR003")
 					(unit 1)
 				)
@@ -5309,7 +5685,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c3bff7db-9e96-4e55-8eb3-03b4c37fa303")
+		(uuid "1bdb26a9-e7a5-4038-9368-1bdd274400e9")
 	)
 	(label "LCD_HSYNC"
 		(at 53.34 73.66 180)
@@ -5319,7 +5695,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "92575236-5520-494c-a62b-b28ccb4f798f")
+		(uuid "33ee7d84-846c-4003-896b-6231985fba5f")
 	)
 	(wire
 		(pts
@@ -5329,7 +5705,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4752db4b-a70f-48ea-8a68-49e3125111e8")
+		(uuid "1f19537e-f209-49c4-9ab8-a26f2b729e67")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5341,7 +5717,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "17c9594c-0032-4273-a286-46260585256a")
+		(uuid "ce672cdb-653f-4476-a5a5-3bacc50afe04")
 		(property "Reference" "#PWR004"
 			(at 71.12 73.66 0)
 			(hide yes)
@@ -5387,11 +5763,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "0c9856af-ff25-4a54-b576-d251b8d83ea9")
+			(uuid "53bf400d-c626-41df-8086-028f288969d8")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR004")
 					(unit 1)
 				)
@@ -5406,7 +5782,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "930ef060-0a3a-4583-9f3c-414913ace946")
+		(uuid "91071ff9-069e-41ad-93cd-e284c821e651")
 	)
 	(label "LCD_B2"
 		(at 53.34 76.20 180)
@@ -5416,7 +5792,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "fcb0e15c-b1bc-4bd5-a82e-b89786b3f1e5")
+		(uuid "c51dcd5d-b60f-4ecf-ba3e-392d683084be")
 	)
 	(wire
 		(pts
@@ -5426,7 +5802,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cbe44e91-d8a7-4ef2-8806-51581235a613")
+		(uuid "7d5d5ecd-132c-4b03-8e4d-a9f7347863cb")
 	)
 	(label "LCD_G4"
 		(at 71.12 76.20 0)
@@ -5436,7 +5812,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "8f945ac6-896b-46a0-9e0b-12b53ecabb06")
+		(uuid "51c9e0a3-ce0c-4811-86df-50188bacfcf8")
 	)
 	(wire
 		(pts
@@ -5446,7 +5822,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5f460643-5683-423a-9068-5c9d25176de2")
+		(uuid "7c164e1c-c62e-4c24-beb9-c6a2f6645379")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5458,7 +5834,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "39132762-863f-4a14-b688-853d83db513b")
+		(uuid "74d31987-162d-432c-8707-3be32168c61e")
 		(property "Reference" "#PWR005"
 			(at 53.34 78.74 0)
 			(hide yes)
@@ -5504,11 +5880,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "00a83886-8013-47b5-b076-4f76eef0e064")
+			(uuid "cc9083ab-5373-4908-a428-a9f99726876c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR005")
 					(unit 1)
 				)
@@ -5523,7 +5899,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c29adb51-1973-4d3b-8b85-bcf9cd61c15c")
+		(uuid "9c0deddf-1a00-48e4-954a-8dfe904abff1")
 	)
 	(label "LCD_G5"
 		(at 71.12 78.74 0)
@@ -5533,7 +5909,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "399bad74-0617-44f6-87d9-19f7229fb57d")
+		(uuid "6d47b9bd-c5e8-4e74-b863-045917c6e5cd")
 	)
 	(wire
 		(pts
@@ -5543,7 +5919,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8ad852f3-6068-4106-ac9a-a52194cd7ba8")
+		(uuid "02a272ee-82d9-481d-9efa-66df58db06b2")
 	)
 	(label "LCD_G7"
 		(at 53.34 81.28 180)
@@ -5553,7 +5929,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "8efbb33b-2404-46f7-8f98-5f9031b824ca")
+		(uuid "853d2db9-c970-4db7-943a-8be274729fcd")
 	)
 	(wire
 		(pts
@@ -5563,7 +5939,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "decf1143-e503-4ea9-9f26-c01b97a7f476")
+		(uuid "a40b642e-3192-47b1-b78f-a64a52135739")
 	)
 	(label "GPIO18"
 		(at 71.12 81.28 0)
@@ -5573,7 +5949,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "43d25bac-65e1-4426-a04c-dbabd7c6e860")
+		(uuid "5e274878-37ac-4a00-8cc7-cae160e89080")
 	)
 	(wire
 		(pts
@@ -5583,7 +5959,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "13f76cf5-e6e4-447d-bf61-77ec9373bd88")
+		(uuid "c9d99728-567a-4fec-aaa3-ce6599e4d6c5")
 	)
 	(label "TOUCH_SCL"
 		(at 53.34 83.82 180)
@@ -5593,7 +5969,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "97238d54-159c-47ac-a50e-104385986f02")
+		(uuid "eb69836e-f6cf-4600-9724-4eb927786af2")
 	)
 	(wire
 		(pts
@@ -5603,7 +5979,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0eb99a46-36bb-42d0-a3b7-41c5e4518a5e")
+		(uuid "5d10169c-a762-4e29-bbf1-11874aa1a1c5")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5615,7 +5991,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "69c457b3-c151-465b-9bed-bc79a2d72609")
+		(uuid "b05510bf-f043-4a54-ac58-3c26c86558a3")
 		(property "Reference" "#PWR006"
 			(at 71.12 83.82 0)
 			(hide yes)
@@ -5661,11 +6037,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "c4cd198c-c3c5-47c6-9431-86029ae5ab67")
+			(uuid "d784e4e9-78d4-41e7-ab94-d057f59743f8")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR006")
 					(unit 1)
 				)
@@ -5680,7 +6056,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "140b098c-88dd-4bfc-8bea-522e2fffc32c")
+		(uuid "0f6a6c70-471f-46f2-adf3-0429544723b4")
 	)
 	(label "LCD_R4"
 		(at 53.34 86.36 180)
@@ -5690,7 +6066,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "89d3db25-05f8-459e-81ae-11a2ad65c774")
+		(uuid "64c3fd1a-4b86-4931-bfdb-ca04dc12b7bc")
 	)
 	(wire
 		(pts
@@ -5700,7 +6076,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6f5daefe-c496-48c1-8222-a5486a1c2986")
+		(uuid "ed19c47b-08d2-4e3d-a713-3d0fad785f1a")
 	)
 	(label "LCD_R5"
 		(at 71.12 86.36 0)
@@ -5710,7 +6086,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "7754e17e-4d92-4594-9bba-137f2eb86740")
+		(uuid "85c21746-ea07-4b60-b386-87cf0ca8b001")
 	)
 	(wire
 		(pts
@@ -5720,7 +6096,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "989a437e-441c-4c98-a1c9-c36e239a9bc8")
+		(uuid "746ca880-09eb-46cd-a06f-bc2c419c7946")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5732,7 +6108,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "f217d3c0-58ee-442e-916d-047e28fe9384")
+		(uuid "df062028-2c50-445c-a934-50e85ef7f27b")
 		(property "Reference" "#PWR007"
 			(at 53.34 88.90 0)
 			(hide yes)
@@ -5778,11 +6154,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "1617f06b-61ac-4b76-aeec-6552668d87ba")
+			(uuid "4a43a283-0a3a-434c-b8f4-46842395882b")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR007")
 					(unit 1)
 				)
@@ -5797,7 +6173,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9d25ec3a-6e2d-4685-acc5-4cec9f7323ef")
+		(uuid "d4430852-8fd6-4566-b0a2-ebf6bdbc300a")
 	)
 	(label "LCD_R6"
 		(at 71.12 88.90 0)
@@ -5807,7 +6183,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "1d04a391-3704-4271-8da5-79eeef1c1209")
+		(uuid "3e20922b-90bd-4dc0-b605-4118df183cc1")
 	)
 	(wire
 		(pts
@@ -5817,7 +6193,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "06139546-1a35-4be6-af39-ee77967fcbf7")
+		(uuid "95b0b0ef-0bf9-4070-87dd-69e8f496aa4a")
 	)
 	(label "GPIO10"
 		(at 53.34 91.44 180)
@@ -5827,7 +6203,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "39dfef26-8ae0-4454-8ae0-4199d9b31e3e")
+		(uuid "d51de346-830f-4666-b7d5-13eff0cefe54")
 	)
 	(wire
 		(pts
@@ -5837,7 +6213,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7e14eaf9-1a02-4505-ae35-9149df1e7172")
+		(uuid "8b6928a4-9ef8-4fa6-bd9b-cf573decce05")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5849,7 +6225,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "8f9e1039-d4d5-471a-acfe-8faa60662e32")
+		(uuid "6bd96595-4ea1-4580-818a-846e7e6ab77e")
 		(property "Reference" "#PWR008"
 			(at 71.12 91.44 0)
 			(hide yes)
@@ -5895,11 +6271,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "50717506-6778-443e-a28b-bd9b0a9dff6f")
+			(uuid "583831e7-0b7d-4f01-9012-a7ab8a5fe60d")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR008")
 					(unit 1)
 				)
@@ -5914,7 +6290,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "15f1c6a1-3d0b-48e9-8819-5ec9b1ea75f8")
+		(uuid "8045b2c6-cb67-4d59-b6eb-21997502b64a")
 	)
 	(label "LCD_B7"
 		(at 53.34 93.98 180)
@@ -5924,7 +6300,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b37f9f73-d063-488e-a4ff-9a33d67c23e4")
+		(uuid "bdbc89e1-2038-417a-bfb5-19a981846efd")
 	)
 	(wire
 		(pts
@@ -5934,7 +6310,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f32698d9-968d-4e19-afb4-6ca537720659")
+		(uuid "615c8a6a-fc56-42ba-8e93-b02a34b22861")
 	)
 	(label "LCD_R7"
 		(at 71.12 93.98 0)
@@ -5944,11 +6320,11 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "6018a825-acb2-45b5-bdb7-43d8208598c7")
+		(uuid "ff8f1084-8a4d-4362-995f-2c3bb2cb7d8e")
 	)
 	(no_connect
 		(at 55.88 96.52)
-		(uuid "582c3749-b81b-42ad-b81d-4de0dce953a2")
+		(uuid "9df3b5b5-85f9-45bc-9787-ba7a25285348")
 	)
 	(wire
 		(pts
@@ -5958,7 +6334,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6d096991-7ac1-4d36-ad2f-68b263e8bdac")
+		(uuid "0d646796-13a6-413e-91bd-2a8110b9fe73")
 	)
 	(label "LCD_B6"
 		(at 71.12 96.52 0)
@@ -5968,7 +6344,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "7676f5f4-eec9-4d69-9d5d-605affc42ced")
+		(uuid "156ec4f3-8c4a-40a9-85cd-6b22e000bf89")
 	)
 	(wire
 		(pts
@@ -5978,7 +6354,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7b6d42ae-28ef-42cc-935d-baa02b5885dd")
+		(uuid "f878bf34-1142-4a43-99e6-e5efb3b83c0c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5990,7 +6366,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "62add5ae-53d5-4faa-8f66-71cb726b3169")
+		(uuid "36fb02c4-53f8-40fb-b126-7151785ae3d9")
 		(property "Reference" "#PWR009"
 			(at 53.34 99.06 0)
 			(hide yes)
@@ -6036,11 +6412,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "3c27fd96-bdb2-497b-b3f6-66213d36da29")
+			(uuid "35a5f21f-9681-4569-a601-038ea9fbdb26")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR009")
 					(unit 1)
 				)
@@ -6055,7 +6431,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e273d5f-1181-4b29-8a41-aa6662ea8b73")
+		(uuid "fbea74a0-6a7c-4ab8-bf39-49c09fa6b09f")
 	)
 	(label "LCD_B5"
 		(at 71.12 99.06 0)
@@ -6065,7 +6441,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "21cd1643-baa8-4bbb-8922-c10fb2a70b4d")
+		(uuid "76c87889-5ddb-4403-9599-179423c0be24")
 	)
 	(wire
 		(pts
@@ -6075,7 +6451,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7bcf8ca7-936f-4876-8a19-1a08ef8d27cb")
+		(uuid "26f06f42-0cd8-4167-a3e2-d1ecdbb62006")
 	)
 	(label "PI_PCLK"
 		(at 53.34 101.60 180)
@@ -6085,7 +6461,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "36c600b2-3812-4bbb-a084-bb71e57962ae")
+		(uuid "d095e0cc-c685-4697-9db4-9d0f7d83396a")
 	)
 	(wire
 		(pts
@@ -6095,7 +6471,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7fc19f7b-827f-473e-9326-0e4b7f423686")
+		(uuid "46579a73-9ecf-41f6-a662-6fd95f24bee0")
 	)
 	(label "LCD_DE"
 		(at 71.12 101.60 0)
@@ -6105,7 +6481,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "89c764d0-b0c2-4288-b79f-c2e411683078")
+		(uuid "1b93ede6-c854-4218-819a-5ccfe106610d")
 	)
 	(wire
 		(pts
@@ -6115,7 +6491,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "14c5d03d-4e9b-4107-9ee2-de23a9a48b8b")
+		(uuid "271af810-d1c5-4828-9a23-50c530f0dad7")
 	)
 	(label "LCD_B3"
 		(at 53.34 104.14 180)
@@ -6125,7 +6501,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "1fcd53c3-7a15-4025-9b99-cf0188d84d16")
+		(uuid "b23087f5-45b0-47a8-a6ff-cd1affaa0cc1")
 	)
 	(wire
 		(pts
@@ -6135,7 +6511,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "372e2f19-5fa8-47ff-a500-7685e30f258f")
+		(uuid "0d641043-e5da-4d77-a79e-d5c1cfd5eff0")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6147,7 +6523,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "e22c127b-bf7e-4a11-93d8-683016a1f847")
+		(uuid "8d219795-5134-4596-a0d3-f74c363a4484")
 		(property "Reference" "#PWR010"
 			(at 71.12 104.14 0)
 			(hide yes)
@@ -6193,11 +6569,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "61fdb3c9-e767-4983-b092-3a8bbe0d26ef")
+			(uuid "bbaa86f5-8694-4039-9595-3837884a4e1a")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR010")
 					(unit 1)
 				)
@@ -6212,7 +6588,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "074d6ed8-3193-4975-b281-f45aa5bb69fe")
+		(uuid "17b489e1-7aac-405f-9bed-20f455215eca")
 	)
 	(label "LCD_B4"
 		(at 53.34 106.68 180)
@@ -6222,7 +6598,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "e8673d6b-73c0-41a2-9438-b3d03870b57a")
+		(uuid "692ca803-2a10-46d8-a107-ae048e514080")
 	)
 	(wire
 		(pts
@@ -6232,7 +6608,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2e70f5aa-8de4-4da5-8b47-7a07a865c1ab")
+		(uuid "3f05a89d-b586-4e37-9e70-7b4879a1e008")
 	)
 	(label "LCD_G2"
 		(at 71.12 106.68 0)
@@ -6242,7 +6618,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d02e7a76-9555-4008-a677-9f3b878313d7")
+		(uuid "e3b3a1ce-ac0b-4fc1-a844-7f0d217b2ece")
 	)
 	(wire
 		(pts
@@ -6252,7 +6628,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "92115b65-65f3-4307-8f0a-000c0441121e")
+		(uuid "f853351e-6c38-47dd-ab21-c79e97c66f6f")
 	)
 	(label "LCD_G3"
 		(at 53.34 109.22 180)
@@ -6262,7 +6638,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "017349a5-38a8-4ab3-a2ed-3356426e05af")
+		(uuid "1ccd16b3-e8cb-4ffc-93c1-48caaa6ec36f")
 	)
 	(wire
 		(pts
@@ -6272,7 +6648,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a9b1c5b0-b7ec-419f-9364-6e2865186e23")
+		(uuid "063a793f-798b-4c08-93cd-488f491e55c6")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6284,7 +6660,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "045d8fc8-4cf1-4e49-a3b5-0ff4a52877d5")
+		(uuid "79fda22d-dddf-48cd-91a5-0270936c1142")
 		(property "Reference" "#PWR011"
 			(at 71.12 109.22 0)
 			(hide yes)
@@ -6330,11 +6706,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "4f74d8d8-5127-4881-b269-1a0a018ca1d2")
+			(uuid "6bdb64bf-066c-4239-9991-64320f723b95")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR011")
 					(unit 1)
 				)
@@ -6349,7 +6725,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2f8f91fb-5066-4c75-ae9e-97858d87cf6a")
+		(uuid "fbc9248c-d410-4939-b6e5-ab1dd3a1e77c")
 	)
 	(label "AUD_R_PWM"
 		(at 53.34 111.76 180)
@@ -6359,7 +6735,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "ab1656a6-a9f8-4eb7-a822-5a2854ba0863")
+		(uuid "8fef0544-ba70-425a-ad51-32a522c76fb4")
 	)
 	(wire
 		(pts
@@ -6369,7 +6745,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cac38f77-eaa3-4623-b5b7-4bfe3e636414")
+		(uuid "acf939a9-e95b-419e-bc82-54ba325c4419")
 	)
 	(label "LCD_G6"
 		(at 71.12 111.76 0)
@@ -6379,7 +6755,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "3d225d74-85d2-4cbd-9e8a-dc846deb5e34")
+		(uuid "a0a4225e-76cb-4de1-b4b8-805bd02fb5ec")
 	)
 	(wire
 		(pts
@@ -6389,7 +6765,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "fa1cdd04-58d8-482d-9ede-f7a57918220d")
+		(uuid "3c524376-e5e7-4ba5-be96-55e5d2f22b7f")
 	)
 	(label "TOUCH_SDA"
 		(at 53.34 114.30 180)
@@ -6399,7 +6775,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "5d6e98cf-7553-4054-b759-a69a26237cc6")
+		(uuid "bde27404-7069-4bb8-bca0-594b1c77bce4")
 	)
 	(wire
 		(pts
@@ -6409,7 +6785,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8d389df7-e640-4fff-9f39-6fe33920520d")
+		(uuid "8e53105c-16ab-4ed9-8600-df2db0b2f4f3")
 	)
 	(label "LCD_R2"
 		(at 71.12 114.30 0)
@@ -6419,7 +6795,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "b8c8c4f8-625a-4349-8d46-d01c598a096a")
+		(uuid "af1998c0-56f2-42fe-a866-490e8ce6db10")
 	)
 	(wire
 		(pts
@@ -6429,7 +6805,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0c6b3cb1-cc4d-400e-a8a5-46f7a8037b66")
+		(uuid "689c2225-481a-4416-9cc2-72a0088dc4ec")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6441,7 +6817,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "cddbafdc-0fdf-470e-a6f9-9f09583e5a41")
+		(uuid "d2977062-a883-41be-89ba-8fa07e565016")
 		(property "Reference" "#PWR012"
 			(at 53.34 116.84 0)
 			(hide yes)
@@ -6487,11 +6863,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "46f03c5b-e992-4a8d-80ae-59ec95b986f7")
+			(uuid "c241f4fb-42be-4279-a651-6cd673bbfcd4")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR012")
 					(unit 1)
 				)
@@ -6506,7 +6882,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1d77bf06-b530-47a5-bc45-ce61afaa4668")
+		(uuid "4a77b22e-17e2-4291-b373-d267a801cd37")
 	)
 	(label "LCD_R3"
 		(at 71.12 116.84 0)
@@ -6516,7 +6892,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "802fa1d9-40e2-4641-acca-8505cae00073")
+		(uuid "1bba4048-49d1-44ed-a799-a79ddfeff17b")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -6528,7 +6904,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "d28db192-2ff9-42b7-890d-d9ec889ee91b")
+		(uuid "fa99d881-3fea-403e-8ab5-ed063d27729f")
 		(property "Reference" "R1"
 			(at 48.22 150.90 0)
 			(effects
@@ -6539,6 +6915,15 @@
 		)
 		(property "Value" "33"
 			(at 48.22 153.90 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17634"
+			(at 48.22 153.90 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6573,14 +6958,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "39ec5c3f-6805-4d0f-8b8b-4584dff6966f")
+			(uuid "7de3a817-e5ac-482b-b0f4-286553c42df8")
 		)
 		(pin "2"
-			(uuid "04a95bd0-280e-48e4-8f26-5b32973f9240")
+			(uuid "3c33ec54-cd8a-4543-ab4b-d12b74bee3e2")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R1")
 					(unit 1)
 				)
@@ -6595,7 +6980,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3a1a79d5-8e10-4fa9-9d8f-74bfad1998db")
+		(uuid "f388fa51-d410-4358-a8af-d242a87ac520")
 	)
 	(label "PI_PCLK"
 		(at 45.72 147.32 90)
@@ -6605,7 +6990,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "16eb606b-080f-4fd6-a32a-1c092210c5a9")
+		(uuid "188ba168-34b1-4a40-abd5-af1d7cec5a6e")
 	)
 	(wire
 		(pts
@@ -6615,7 +7000,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "391cf965-e746-44ba-9872-09385ba1de6b")
+		(uuid "2085aa82-3377-45b2-8dec-0cec2105a29c")
 	)
 	(label "LCD_PCLK"
 		(at 45.72 157.48 270)
@@ -6625,7 +7010,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "0499f849-086c-4bfd-b8b9-1cf5c335c855")
+		(uuid "3722d11f-3366-4e37-9cf4-a5cc800250c6")
 	)
 	(text "PCLK series termination"
 		(exclude_from_sim no)
@@ -6637,7 +7022,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "9a249cd9-4fb6-479b-8420-59c453ea14ac")
+		(uuid "474a5fdd-3de7-4b84-b9b5-051af7bfa9d5")
 	)
 	(text "40-pin RGB panel FPC, 0.5 mm, upper contact (contacts face up)"
 		(exclude_from_sim no)
@@ -6649,7 +7034,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d0ce6218-cbdd-45fd-8530-97c07ae45a89")
+		(uuid "39c862d4-8321-4e73-a64e-8e1506049925")
 	)
 	(text "Pinout identical to protoboard J1; R0-1/G0-1/B0-1 grounded"
 		(exclude_from_sim no)
@@ -6661,7 +7046,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "c337f3cd-f3af-43d9-bfbe-54d3a4679a75")
+		(uuid "950bca71-85ec-4dd4-929a-11314aa45838")
 	)
 	(symbol
 		(lib_id "PiZeroDPI:AFC07-S40ECA-00")
@@ -6673,7 +7058,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "a1521c63-f399-41b4-9913-0a4421e6fe19")
+		(uuid "16b23e94-992a-4e2e-a69f-baed240ac43c")
 		(property "Reference" "J1"
 			(at 162.52 89.94 0)
 			(effects
@@ -6727,134 +7112,134 @@
 			)
 		)
 		(pin "40"
-			(uuid "76f887cd-436c-4b02-ac66-20c93d22dbba")
+			(uuid "1b221738-5f6b-4a33-bd98-4400076a9256")
 		)
 		(pin "39"
-			(uuid "c75616c1-0a14-4551-b03c-57c31df28a96")
+			(uuid "4ee4f3dd-bf8e-4cc2-a7ce-e2473380c8a4")
 		)
 		(pin "38"
-			(uuid "57d92824-f7d5-444d-8ed8-3719988d6395")
+			(uuid "c92d6d80-8aab-422f-9fb9-32dc0906b159")
 		)
 		(pin "37"
-			(uuid "f2080450-bb22-497a-8849-93a68919fd15")
+			(uuid "218a6be6-5190-4904-a099-abacb2b2d230")
 		)
 		(pin "36"
-			(uuid "fbc0a805-3bc3-4713-b402-207ad779063a")
+			(uuid "14ac3d5e-db14-4e28-9c10-e1619d5705bb")
 		)
 		(pin "35"
-			(uuid "3bdef22c-5a79-43a7-8cfa-218d80d66fcd")
+			(uuid "b82defd6-4d5a-4242-ad79-660f8fa279d1")
 		)
 		(pin "34"
-			(uuid "fc663c90-1e8c-4d94-8561-40de5725b667")
+			(uuid "00643c1a-8409-4d96-a32b-dd9c0c6365d1")
 		)
 		(pin "33"
-			(uuid "500bc443-3f3c-4c56-84a8-741dd2e565f5")
+			(uuid "5033d3c7-4bb0-43eb-a24f-2854bb260454")
 		)
 		(pin "32"
-			(uuid "a3b10b34-8211-4595-a8de-b94bd8468a60")
+			(uuid "c588278e-10fc-468c-8e3c-bd5b66ed1d7a")
 		)
 		(pin "31"
-			(uuid "0585819f-c985-4672-8e50-1e7fe6d24e11")
+			(uuid "df80c857-6f06-4dd7-a3fd-16cb4ea5d6c6")
 		)
 		(pin "30"
-			(uuid "99a96783-eda9-437b-be36-5b5e70722b14")
+			(uuid "03639703-4fe8-4bf8-94b6-ec02fbf4310c")
 		)
 		(pin "29"
-			(uuid "a7d09b62-b6b1-4903-af7b-fbf1338af7a3")
+			(uuid "730eb928-b1ea-496f-82e1-99121653e918")
 		)
 		(pin "28"
-			(uuid "0d1b465b-244b-4b53-8572-e0003bb85b50")
+			(uuid "4918df5c-449e-46b5-af78-db9b094fc664")
 		)
 		(pin "27"
-			(uuid "504256d9-48a9-448a-9822-93ccfdb4dc7b")
+			(uuid "e1aae59f-8f7d-4d71-84c9-9f24cd2c035c")
 		)
 		(pin "26"
-			(uuid "4b4abf16-fbcd-4ee4-928b-3c20973cfb27")
+			(uuid "5104f098-8485-4c0d-bce6-4e046cb7e9e2")
 		)
 		(pin "25"
-			(uuid "bebb7ca1-d128-4ac8-92be-b0918760917b")
+			(uuid "332f911a-bbcb-4b55-a53b-d661263b7d4e")
 		)
 		(pin "24"
-			(uuid "7c1de4d5-d45c-45d2-a8e0-3c1508ce0897")
+			(uuid "f91afdad-e6fa-4988-92b1-6c39bbdf0228")
 		)
 		(pin "23"
-			(uuid "84556de2-8b65-485c-b115-42e7dff419b8")
+			(uuid "4064af85-5b47-4aba-b53c-bd54ade07e32")
 		)
 		(pin "22"
-			(uuid "4a3f0b6f-6b88-4e2b-a3df-22cd0f786170")
+			(uuid "14070881-e976-4f27-886e-7a52da2d4909")
 		)
 		(pin "21"
-			(uuid "d2eb9bd6-18e7-49b9-ae48-15ffec053070")
+			(uuid "b8b2d8f5-fe99-45f5-9abd-4fe892232e2d")
 		)
 		(pin "20"
-			(uuid "9957e4fb-2b19-4681-8599-d7dba76c5fdf")
+			(uuid "1f5bcf6d-9c92-498c-a78f-b1de9decbea5")
 		)
 		(pin "19"
-			(uuid "64a0a24b-aa3d-4632-bc3f-4a91dd8d7bda")
+			(uuid "b07fceb4-6d7b-4c2f-ba71-20b1388e5a1b")
 		)
 		(pin "18"
-			(uuid "8ca09365-cce0-415c-9906-49fc92a6eeef")
+			(uuid "85d121c4-cc27-49f1-adb3-fa32830f2dcc")
 		)
 		(pin "17"
-			(uuid "9c91319e-7327-49a1-8bd5-963a7f3cfe17")
+			(uuid "396e1efb-b32f-4188-a8c4-e16f08b7c5c6")
 		)
 		(pin "16"
-			(uuid "2e83726d-19a4-4c2f-aace-6714c3dd5e98")
+			(uuid "aeddbc6f-c1e3-41cd-b381-933b0f4df98f")
 		)
 		(pin "15"
-			(uuid "bff83f12-7516-429b-85a7-f8254db7af7f")
+			(uuid "2de0350d-1ecd-4db1-a8af-3bbd0c76e259")
 		)
 		(pin "14"
-			(uuid "46d0c1a9-7c6b-4241-b362-9e58bcb3ba86")
+			(uuid "9ec1a5f6-01b1-4e10-bc52-a17e9d9081cd")
 		)
 		(pin "13"
-			(uuid "306c5e7d-83eb-44f0-b2ef-a1ace0de2da5")
+			(uuid "0a72dbfe-9b81-4afc-8fc7-13db36f32a18")
 		)
 		(pin "12"
-			(uuid "4df81b13-9913-453b-8e6a-b10178159034")
+			(uuid "feac0c87-db64-4d16-abc4-35ba4c349f66")
 		)
 		(pin "11"
-			(uuid "20061793-7e80-4a63-a85b-a78e6a750633")
+			(uuid "6b913283-1412-464c-945d-c3905f4973a9")
 		)
 		(pin "10"
-			(uuid "91f44cbd-3d5f-40b9-b7dd-6e018df594a8")
+			(uuid "0f91385a-eede-46ba-a716-cd705dd76b95")
 		)
 		(pin "9"
-			(uuid "a2a06acc-4b63-4a31-b22d-db89351ac427")
+			(uuid "d77dd789-89ba-4733-9fe7-0a7d1d8d7f06")
 		)
 		(pin "8"
-			(uuid "6b73e7ae-4f21-4f28-bbf2-057fb5e75a04")
+			(uuid "601b9c63-85ca-4bd7-9a3d-60cee7706ee2")
 		)
 		(pin "7"
-			(uuid "d5e5a8c4-7657-4fb3-a8ba-e837555187e1")
+			(uuid "a58c1343-4319-441e-ab12-25bd84328b4b")
 		)
 		(pin "6"
-			(uuid "7088068e-b627-4f0c-8179-991b2c089095")
+			(uuid "93a1d0b7-47af-4683-afec-2779e745a4bf")
 		)
 		(pin "5"
-			(uuid "a5921713-f73e-42a6-8998-da5891738000")
+			(uuid "4f8808d7-0f62-4149-9bea-5a7612e0aa00")
 		)
 		(pin "4"
-			(uuid "86da85c3-36c2-4860-8a55-ccefa6d8873c")
+			(uuid "731f16ba-1987-437b-9700-4302dc3e5550")
 		)
 		(pin "3"
-			(uuid "11399d64-28cd-4b88-ad8b-504e853d8d53")
+			(uuid "eac01aae-664e-4d44-b498-bd7076ec860a")
 		)
 		(pin "2"
-			(uuid "49304ccd-0136-4fe0-8446-571f77445c35")
+			(uuid "1ea8e07a-b1e5-4808-902c-ec39d843e754")
 		)
 		(pin "1"
-			(uuid "de7b38c7-91cd-4e5b-b775-473ba981569f")
+			(uuid "f5866a87-33c5-47ae-8e1c-9703b415960d")
 		)
 		(pin "41"
-			(uuid "dfde4301-891b-4150-a63a-c3da9c0f06c0")
+			(uuid "e5940a43-e20d-4979-a229-2050531037ab")
 		)
 		(pin "42"
-			(uuid "25660c1e-7240-4ff2-b112-1d1083661f2d")
+			(uuid "2f3febfb-0237-4256-98a3-5c77fe9e22e8")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "J1")
 					(unit 1)
 				)
@@ -6869,7 +7254,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6c97bda6-3300-40e6-9262-bd23279f7bff")
+		(uuid "bddb619b-6abb-4a59-89d5-67565bf00ad6")
 	)
 	(label "LED_K"
 		(at 152.40 99.06 180)
@@ -6879,7 +7264,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "75d326ff-728d-4ff0-9723-500143f72645")
+		(uuid "299976b0-a075-45e9-ad76-1f2c1114617d")
 	)
 	(wire
 		(pts
@@ -6889,7 +7274,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c31e6fa6-2302-4ee2-92a4-332f7a7f2575")
+		(uuid "64976709-d29c-463b-bfcd-93b3a521a72b")
 	)
 	(label "LED_A"
 		(at 152.40 101.60 180)
@@ -6899,7 +7284,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "28c6507d-b351-431d-b641-ae7b807aeaab")
+		(uuid "fc2dd6f9-0731-48cd-95dc-ca9dcec461fc")
 	)
 	(wire
 		(pts
@@ -6909,7 +7294,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1d00dbfc-85d6-46a2-b732-6413834b8801")
+		(uuid "699c261f-e37f-4dac-9b19-0987e2fda16d")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6921,7 +7306,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "15847a35-2826-44c5-96ef-3b9668958fe7")
+		(uuid "8e66a201-53c3-4d8d-9c17-ec47f9eeece6")
 		(property "Reference" "#PWR013"
 			(at 152.40 104.14 0)
 			(hide yes)
@@ -6967,11 +7352,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "ae6fb811-501e-4d6d-b481-46822fe19055")
+			(uuid "514bc0f9-f43c-450e-9c38-881aa4e7b06f")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR013")
 					(unit 1)
 				)
@@ -6986,7 +7371,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "11086d3b-42f2-4484-9504-13232f91d09f")
+		(uuid "fb3adc3f-f5b9-4e29-8b9e-dafe3f33d6ac")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -6998,7 +7383,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "c09ab723-8f5f-43b2-9750-aaa85226c07d")
+		(uuid "26ea6d2c-4026-4326-9d5f-e5d4c56eccf2")
 		(property "Reference" "#PWR014"
 			(at 152.40 106.68 0)
 			(hide yes)
@@ -7044,11 +7429,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "f0007442-a9c7-43fb-b661-34bc5e5d9c16")
+			(uuid "07fe442d-fcf2-4a35-99ee-42e2ae9b7bbb")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR014")
 					(unit 1)
 				)
@@ -7063,7 +7448,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "33c7c8f0-5c0c-45ff-8b5a-0d04778068fa")
+		(uuid "89e8e8d1-05c8-452e-b0ae-c929d01c0ada")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7075,7 +7460,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "d4e20423-1a0f-4b34-b0ad-b7209cc3dc29")
+		(uuid "877d4227-fbb6-4df7-a67a-db658ca9cc0f")
 		(property "Reference" "#PWR015"
 			(at 152.40 109.22 0)
 			(hide yes)
@@ -7121,11 +7506,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "2410a2cb-5e6f-41ca-9174-2275e7e3031f")
+			(uuid "373306fb-a615-4218-ad2d-b28c2cc137f1")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR015")
 					(unit 1)
 				)
@@ -7140,7 +7525,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "98444678-3a59-4a99-ada2-8451b307b4e6")
+		(uuid "453e11e6-fcfa-447f-8641-abace8eed7b4")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7152,7 +7537,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "74144a8e-b8e0-439d-97df-94bcc2dca39d")
+		(uuid "84e602a5-3a23-4ccc-8572-4723273ad67d")
 		(property "Reference" "#PWR016"
 			(at 152.40 111.76 0)
 			(hide yes)
@@ -7198,11 +7583,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "343dcd15-28e6-44d1-9bfe-1e1181e85cf6")
+			(uuid "b73a6414-0a8e-4511-84d8-51f7386a0e4c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR016")
 					(unit 1)
 				)
@@ -7217,7 +7602,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "def1c84d-858c-43c8-bbf7-43d87540919c")
+		(uuid "fe43db5c-459d-4275-b9ef-833a26910e07")
 	)
 	(label "LCD_R2"
 		(at 152.40 114.30 180)
@@ -7227,7 +7612,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c4d62d24-53a6-48f3-bdc7-210788d76f3a")
+		(uuid "393b8e5d-2582-460b-b518-3140674f855e")
 	)
 	(wire
 		(pts
@@ -7237,7 +7622,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5f46bfe4-36b0-4a60-bd8c-9df93978230a")
+		(uuid "c612be64-37a6-4b1b-a5c7-b7ed69f63e09")
 	)
 	(label "LCD_R3"
 		(at 152.40 116.84 180)
@@ -7247,7 +7632,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "47b1316d-49e9-4c15-8d2e-36785e053a52")
+		(uuid "c317ed2a-cacb-4ec9-8dd5-9f5f5a16526e")
 	)
 	(wire
 		(pts
@@ -7257,7 +7642,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "17f41f80-ed50-4324-a9e5-c493988fe47c")
+		(uuid "03282dba-365f-4ee8-9ff9-39eae37ef7c4")
 	)
 	(label "LCD_R4"
 		(at 152.40 119.38 180)
@@ -7267,7 +7652,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "0240f429-074d-4172-9b2d-d92c4de90aae")
+		(uuid "07378c91-e65e-406d-9939-cc7c5be8471e")
 	)
 	(wire
 		(pts
@@ -7277,7 +7662,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d43bfca0-1f2a-4303-933d-59c54f0b6f9d")
+		(uuid "1cf84d8b-3c66-4ac1-9e4a-72754e17f2a2")
 	)
 	(label "LCD_R5"
 		(at 152.40 121.92 180)
@@ -7287,7 +7672,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6283f920-0f13-4fb8-879e-0d29a62d7c16")
+		(uuid "2419d312-67c0-412f-9250-3b10cbfea0e6")
 	)
 	(wire
 		(pts
@@ -7297,7 +7682,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "fee34d06-a5c6-41e7-9a58-2c9fd5b29804")
+		(uuid "c22d67d7-4ef1-4a1c-b742-70d36bb7fcb0")
 	)
 	(label "LCD_R6"
 		(at 152.40 124.46 180)
@@ -7307,7 +7692,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b9944ec1-c426-42c9-be34-fd8fe4a5e28d")
+		(uuid "481525a1-dd23-40c7-a538-1f786f8f3322")
 	)
 	(wire
 		(pts
@@ -7317,7 +7702,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d680e61f-0573-4eec-9881-9475cc2fc42a")
+		(uuid "199c8378-b9ed-423e-a228-b5871ea9a82a")
 	)
 	(label "LCD_R7"
 		(at 152.40 127.00 180)
@@ -7327,7 +7712,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b280c46b-9702-4d70-a817-0bd982004a88")
+		(uuid "d2631a84-0c29-4efa-bfa2-a983d440db18")
 	)
 	(wire
 		(pts
@@ -7337,7 +7722,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "91c05d7b-9c50-439a-9efd-a3db2657f2dc")
+		(uuid "ff4b5014-1d64-49f2-988a-504c1ad66b85")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7349,7 +7734,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "1b70271b-07f8-4510-bc48-fbd4f393bbdb")
+		(uuid "8d96b698-bc2a-492f-87b3-865a4e900abb")
 		(property "Reference" "#PWR017"
 			(at 152.40 129.54 0)
 			(hide yes)
@@ -7395,11 +7780,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "5a60eb80-5892-4dda-b6f1-54376d161fe8")
+			(uuid "8faeff71-7ee9-42f5-bec5-f4edb26d3c6d")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR017")
 					(unit 1)
 				)
@@ -7414,7 +7799,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "95252f17-30d3-4537-a8e0-10422cd60901")
+		(uuid "85704261-a792-4f84-996c-93d5d6de76d7")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7426,7 +7811,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4444492d-5384-4147-8c85-b53274fef219")
+		(uuid "e3c66e1d-fb48-46c8-9e85-e981df289540")
 		(property "Reference" "#PWR018"
 			(at 152.40 132.08 0)
 			(hide yes)
@@ -7472,11 +7857,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "a95333ee-ec1b-4ff5-b58e-9f884298a260")
+			(uuid "8b778afc-0e4c-42d3-998d-894b279058a9")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR018")
 					(unit 1)
 				)
@@ -7491,7 +7876,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1869d168-4408-4c74-9e0f-cdf839f7fcc2")
+		(uuid "3b1c3ae1-264b-40e4-ae7f-607647ba62ae")
 	)
 	(label "LCD_G2"
 		(at 152.40 134.62 180)
@@ -7501,7 +7886,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b41ed24f-8b91-4d82-947a-bcfcdf685313")
+		(uuid "dad6edbe-9fa2-49ef-af31-7edfc3cab69b")
 	)
 	(wire
 		(pts
@@ -7511,7 +7896,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "51b76959-cad2-4e20-b44c-cae7cbffc763")
+		(uuid "581fd352-6f1f-4f8d-b8d1-0489b23f8b74")
 	)
 	(label "LCD_G3"
 		(at 152.40 137.16 180)
@@ -7521,7 +7906,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "ced908e7-f44a-4f4b-bdef-e32fa9192b46")
+		(uuid "9f0595e3-482d-45c1-b1f5-b0b29280d14e")
 	)
 	(wire
 		(pts
@@ -7531,7 +7916,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "97f2ec56-c669-4131-8813-2f0cbea60302")
+		(uuid "f504876e-457b-43ea-92c5-8849894809f7")
 	)
 	(label "LCD_G4"
 		(at 152.40 139.70 180)
@@ -7541,7 +7926,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "12bff05b-fadd-46ef-af49-0dff83b419e3")
+		(uuid "ce7dcf64-84e6-4c06-aa25-e79041af47c6")
 	)
 	(wire
 		(pts
@@ -7551,7 +7936,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d0178ecb-8a2e-4b13-96cb-ff12d3e89b9f")
+		(uuid "292b81df-b1de-48c0-9184-5c40ea7e9146")
 	)
 	(label "LCD_G5"
 		(at 152.40 142.24 180)
@@ -7561,7 +7946,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6a6fd559-e445-4fc4-b80a-9ed10a1c2d52")
+		(uuid "e5fc8b62-36ba-41fe-8f80-3f9d5a579154")
 	)
 	(wire
 		(pts
@@ -7571,7 +7956,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "47093b07-8f0b-416b-93db-e3b3b84d337d")
+		(uuid "b9d5315e-7852-436f-bf45-00012e2f6efa")
 	)
 	(label "LCD_G6"
 		(at 152.40 144.78 180)
@@ -7581,7 +7966,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "6af7c95d-0f89-4b9a-8508-ea703c8cb599")
+		(uuid "04f3db94-fc73-43d4-b7d3-eb9e505a5d2a")
 	)
 	(wire
 		(pts
@@ -7591,7 +7976,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5a826811-1433-425d-b85e-ad1eff0c344b")
+		(uuid "c15867d0-1035-44f0-a29f-2ebaa60002a4")
 	)
 	(label "LCD_G7"
 		(at 152.40 147.32 180)
@@ -7601,7 +7986,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c1e8ee78-127c-4d77-b220-d1520c03ad1c")
+		(uuid "d765c20b-6d96-4369-bc03-25c637d0252c")
 	)
 	(wire
 		(pts
@@ -7611,7 +7996,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6737f4d1-e24e-4ccb-9a1c-4e9e28e0e2ad")
+		(uuid "8a340e5c-6139-4060-9cc3-5176fb8f1afb")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7623,7 +8008,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "af287a54-623f-4ebd-bba4-848559b2e677")
+		(uuid "eea6a9ab-f4a5-4567-9070-de879ca82fa1")
 		(property "Reference" "#PWR019"
 			(at 152.40 149.86 0)
 			(hide yes)
@@ -7669,11 +8054,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "3ac6aab9-c34f-4f47-8f5f-2b6c6ec15619")
+			(uuid "71fea9db-9c01-4420-a4a0-58657e7d2230")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR019")
 					(unit 1)
 				)
@@ -7688,7 +8073,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "136a8459-a6ad-4276-a5a7-c728cc255c99")
+		(uuid "48da3d83-03d6-453a-bb9a-4ce25bc13034")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7700,7 +8085,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "601eb9bc-8b50-406b-abba-4c01c5560b3d")
+		(uuid "975a7914-472d-46a6-bcf6-54a04cd0f946")
 		(property "Reference" "#PWR020"
 			(at 152.40 152.40 0)
 			(hide yes)
@@ -7746,11 +8131,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "d4c7267d-6a4d-4f50-a8d0-e26230775551")
+			(uuid "45a59bdb-6a31-4d81-aee7-cf072ef1bf41")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR020")
 					(unit 1)
 				)
@@ -7765,7 +8150,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3e9a2379-32cb-4dd4-a982-0e216601cbcb")
+		(uuid "b3876a84-ff9a-46df-946b-6db354ac6195")
 	)
 	(label "LCD_B2"
 		(at 152.40 154.94 180)
@@ -7775,7 +8160,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "30d88197-ddc2-4698-b856-d817812d7f71")
+		(uuid "0a066202-e4fb-4fe8-8904-152f69025154")
 	)
 	(wire
 		(pts
@@ -7785,7 +8170,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0f56528d-af6f-4ae2-a478-eab2870b57f0")
+		(uuid "5d47e332-2783-4376-aa54-660382b9b34d")
 	)
 	(label "LCD_B3"
 		(at 152.40 157.48 180)
@@ -7795,7 +8180,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "275618e8-6ec1-4894-b24e-fc6f15270d4e")
+		(uuid "ced9f96f-4f38-4b82-a00d-d31a1f8f1158")
 	)
 	(wire
 		(pts
@@ -7805,7 +8190,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ee6e77f3-d8a7-4de8-a42c-7d4093b1413c")
+		(uuid "9d1edc3f-d6b0-455e-af00-4c8d6d3a4a35")
 	)
 	(label "LCD_B4"
 		(at 152.40 160.02 180)
@@ -7815,7 +8200,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "fe5d30bd-4ec3-4ab2-b890-50fb7338c524")
+		(uuid "543d112d-e1ba-42a4-aeb4-f4cd3c0fb788")
 	)
 	(wire
 		(pts
@@ -7825,7 +8210,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c52f1816-1a30-4bcb-935e-d1ec600725ec")
+		(uuid "2de1e08f-f2c9-42d3-862e-379e092278e1")
 	)
 	(label "LCD_B5"
 		(at 152.40 162.56 180)
@@ -7835,7 +8220,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "7f06c87b-af71-490b-844e-146603c1ce8a")
+		(uuid "b025d314-286f-4643-935a-7308fb23a22a")
 	)
 	(wire
 		(pts
@@ -7845,7 +8230,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "eb237780-ada3-4f83-894a-014a53e6367a")
+		(uuid "4a313f8b-a253-4602-ba24-f1d7d7d59c7a")
 	)
 	(label "LCD_B6"
 		(at 152.40 165.10 180)
@@ -7855,7 +8240,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "0a575a90-6185-4797-9221-5c094d56728d")
+		(uuid "22edb1fc-c4b4-4b15-8d81-355207219b63")
 	)
 	(wire
 		(pts
@@ -7865,7 +8250,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1ecb7197-d0b7-4f1a-acad-4d4c34a99042")
+		(uuid "b2815b3a-6d1d-4013-9db2-5c1c6f0b9729")
 	)
 	(label "LCD_B7"
 		(at 152.40 167.64 180)
@@ -7875,7 +8260,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b87671ce-c618-43c2-8869-6318d267915b")
+		(uuid "02ab3e37-12f2-4a56-8623-4407c1f1d19d")
 	)
 	(wire
 		(pts
@@ -7885,7 +8270,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f0d23423-c93a-49e7-b3a1-a2ddff8a84c9")
+		(uuid "e6f994f3-2af9-484c-a654-82fdb0b2ee56")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7897,7 +8282,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "c716e0d7-f18a-4786-8459-6da0a35422f4")
+		(uuid "b31f0628-84fa-44d1-87f4-0b7881258841")
 		(property "Reference" "#PWR021"
 			(at 152.40 170.18 0)
 			(hide yes)
@@ -7943,11 +8328,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6eb999a7-5ac3-42d5-bb02-48b5c601445b")
+			(uuid "fcc61bca-9a39-47dd-bbb2-c1d5d8fcfa68")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR021")
 					(unit 1)
 				)
@@ -7962,7 +8347,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2a71b00e-8e7b-451e-93f2-eb400a0a782f")
+		(uuid "3590b0b0-ecb1-4724-a7d1-135d920e9638")
 	)
 	(label "LCD_PCLK"
 		(at 152.40 172.72 180)
@@ -7972,7 +8357,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "af96b266-136f-4278-ba01-06d33e5bdb77")
+		(uuid "48857818-eb3d-4213-a3eb-cbbe9112fa7e")
 	)
 	(wire
 		(pts
@@ -7982,7 +8367,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "01b3f517-05b5-4f18-8e61-a19121b599a7")
+		(uuid "aee34c66-de3f-4464-bf33-1589aa6f79da")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -7994,7 +8379,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "f29d3758-958f-41a2-a336-a2d91ef0dc95")
+		(uuid "36a8a50f-f766-4390-8a08-3f035b109095")
 		(property "Reference" "#PWR022"
 			(at 152.40 175.26 0)
 			(hide yes)
@@ -8040,11 +8425,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "220f7575-293d-4a7d-b76d-0d777d7ff40a")
+			(uuid "e56dd9b0-77c8-4129-8517-c4a57258420b")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR022")
 					(unit 1)
 				)
@@ -8059,7 +8444,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "990df11f-3ffd-4321-8b51-95e817104dcf")
+		(uuid "2458d8ff-42de-442b-a9ae-a40d37934a3d")
 	)
 	(label "LCD_HSYNC"
 		(at 152.40 177.80 180)
@@ -8069,7 +8454,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "4190e931-d20c-4f0f-9831-30c4b5aa270b")
+		(uuid "9939b35b-880b-4bc4-b0c7-0f3eea585583")
 	)
 	(wire
 		(pts
@@ -8079,7 +8464,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a11fc191-d9b0-4182-9a1a-bfd3a17075e6")
+		(uuid "ef06524d-39ab-4445-865b-c4cb2ccf4dea")
 	)
 	(label "LCD_VSYNC"
 		(at 152.40 180.34 180)
@@ -8089,7 +8474,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "0ecab9e7-3ea2-4c6c-b157-f3ceecf9b09b")
+		(uuid "d7abcf0a-3644-45a6-9a6d-6657a61be733")
 	)
 	(wire
 		(pts
@@ -8099,7 +8484,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c622f9d9-270e-4ee9-8a78-2541ccd4c8fe")
+		(uuid "b1b8e203-9df0-4d0f-b030-22871aa0eabc")
 	)
 	(label "LCD_DE"
 		(at 152.40 182.88 180)
@@ -8109,11 +8494,11 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "0e071790-6f3d-4df6-834e-4b177d6487c6")
+		(uuid "abf9087c-127c-42c0-8a50-6013b53f028d")
 	)
 	(no_connect
 		(at 154.94 185.42)
-		(uuid "906151c2-fedf-462a-9796-84534648c801")
+		(uuid "2487711d-f808-4455-becc-c8334c02b6be")
 	)
 	(wire
 		(pts
@@ -8123,7 +8508,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0bb71c7a-97c6-4639-a5fe-d0ebc4b1b97b")
+		(uuid "ec739377-a8bd-491d-b3dc-a9917819c59b")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8135,7 +8520,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "3d41ae88-aec3-464f-a96c-08574e5e5178")
+		(uuid "7b0f25c1-e434-4c57-ba28-8616fdb30931")
 		(property "Reference" "#PWR023"
 			(at 152.40 187.96 0)
 			(hide yes)
@@ -8181,11 +8566,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "bfc2ccd5-1ba4-43ce-8d1a-f23bf447a0f0")
+			(uuid "77f668eb-f176-4e4c-a46f-7920bdfd4a32")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR023")
 					(unit 1)
 				)
@@ -8200,7 +8585,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "19cb4df8-ddbb-415c-9564-117a495021b8")
+		(uuid "bc65952d-bbfb-4f95-b77c-1fb7d535b6ab")
 	)
 	(label "TOUCH_XP"
 		(at 152.40 190.50 180)
@@ -8210,7 +8595,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "4324fffc-2cb1-4198-8714-a94e37976e8f")
+		(uuid "5a9a8428-1d92-474a-9840-a3ec97e09ac3")
 	)
 	(wire
 		(pts
@@ -8220,7 +8605,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dd4b9dc1-7f8d-42a4-8f8c-f16ab67703f0")
+		(uuid "46c6a415-509b-4fdd-b6b8-f0881c1e9bf6")
 	)
 	(label "TOUCH_YP"
 		(at 152.40 193.04 180)
@@ -8230,7 +8615,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "f675c76c-e3d6-4cbe-95e8-4708390bdb1c")
+		(uuid "53006cad-415c-4ae0-85c6-8286d214815b")
 	)
 	(wire
 		(pts
@@ -8240,7 +8625,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "919043ad-cbb3-47d6-b4de-1f726fd1571d")
+		(uuid "b1383617-c0c6-4788-9a3b-cfdeafc17746")
 	)
 	(label "TOUCH_XN"
 		(at 152.40 195.58 180)
@@ -8250,7 +8635,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "98b2d567-d153-4729-b631-5646fa70f76a")
+		(uuid "a2773b45-d99d-4169-908f-d31389cc74b5")
 	)
 	(wire
 		(pts
@@ -8260,7 +8645,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5b77f974-da4e-4df1-ada8-35801e79aac0")
+		(uuid "f2270e5e-f765-4eef-b909-09ddf3798e33")
 	)
 	(label "TOUCH_YN"
 		(at 152.40 198.12 180)
@@ -8270,7 +8655,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "4b9aa25a-03e3-4ea0-aa68-f3f53d42331a")
+		(uuid "3240d49a-1a9a-47e3-b8d5-4dcd8d30bb7a")
 	)
 	(wire
 		(pts
@@ -8280,7 +8665,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8c7a66c5-a0ee-495f-9a24-0fbf079adc70")
+		(uuid "75aa499c-aad3-435e-a5a3-41bb1784288d")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8292,7 +8677,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "af39fb85-c069-45c6-b702-d873e82d62f3")
+		(uuid "58bd2878-f47b-475d-9e9b-87bd7167b5de")
 		(property "Reference" "#PWR024"
 			(at 152.40 200.66 0)
 			(hide yes)
@@ -8338,11 +8723,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "bb5d906e-680b-43db-b059-61d8034979b4")
+			(uuid "df5f74f5-eb21-4bac-9868-6a4f210edd50")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR024")
 					(unit 1)
 				)
@@ -8357,7 +8742,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "187dde90-5cdf-4fc8-b2f0-aaf0fb9cfae2")
+		(uuid "2937cfc4-9de5-4607-a29e-e7651a1e26f2")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8369,7 +8754,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "46b1f67d-13aa-40a6-82e0-937b06d123a5")
+		(uuid "419eed81-1573-420f-950d-19f45212d29d")
 		(property "Reference" "#PWR025"
 			(at 152.40 203.20 0)
 			(hide yes)
@@ -8415,11 +8800,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "4782ef9f-73e9-492c-b70e-945f7f4dd738")
+			(uuid "c3ec7d01-0216-446b-8d6e-69bc6c979a2c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR025")
 					(unit 1)
 				)
@@ -8436,7 +8821,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "7c349ed7-a9b4-4e8e-8d5d-44b03a26a9d9")
+		(uuid "f068c499-43d2-442c-b3c3-b80155f5a672")
 	)
 	(symbol
 		(lib_id "PiZeroDPI:TPS61169")
@@ -8448,7 +8833,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "da295bec-6e5c-427d-b6c8-53d1ce3f299e")
+		(uuid "0e4c7110-a722-4de8-ad9f-9e7ddcf54391")
 		(property "Reference" "U2"
 			(at 276.82 59.46 0)
 			(effects
@@ -8459,6 +8844,15 @@
 		)
 		(property "Value" "TPS61169DCKR"
 			(at 276.82 62.46 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C71045"
+			(at 276.82 62.46 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8493,23 +8887,23 @@
 			)
 		)
 		(pin "1"
-			(uuid "da082ebf-d04d-48e8-a425-ca1cbde22585")
+			(uuid "fe31f16b-d4ef-4f0e-b15e-7f7080d412b6")
 		)
 		(pin "2"
-			(uuid "40107336-9ff4-4a6f-a97e-2725ea98f327")
+			(uuid "6471d64a-426a-4851-8df4-aa4e89d05454")
 		)
 		(pin "3"
-			(uuid "5765f0d4-4a09-4b1a-96fc-111700681686")
+			(uuid "43dcd1c1-c991-4a41-9e4c-33dec714ada6")
 		)
 		(pin "4"
-			(uuid "1b86887b-daec-44f6-9ee4-8d54bb540223")
+			(uuid "a7217f0d-e5cf-4e24-a5a2-3257f23b9163")
 		)
 		(pin "5"
-			(uuid "e83e37e7-cd41-4392-b5fd-79c33962c557")
+			(uuid "0a44aecb-87d5-4b9c-b4f1-a8dc37d9ec29")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "U2")
 					(unit 1)
 				)
@@ -8524,7 +8918,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b0407c46-dbd8-4bc8-89c0-5e05e49c6a1d")
+		(uuid "0339c7dd-be7c-4da3-b108-c993a2842c4d")
 	)
 	(label "BL_SW"
 		(at 306.07 67.31 0)
@@ -8534,7 +8928,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "210ba2f9-c92b-4ce7-964f-9b1d2b6639f8")
+		(uuid "ffc8924e-5685-40b9-ac5e-238239599bdb")
 	)
 	(wire
 		(pts
@@ -8544,7 +8938,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a074c433-5ec0-4fd2-8b9d-223f12ae03b7")
+		(uuid "c07db4a0-60ce-4c93-bbb7-5c7c246cb974")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8556,7 +8950,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "3468cd92-c872-4064-b938-e2c5dce72fba")
+		(uuid "962e9d18-8584-4eca-87ea-68f4d7f37127")
 		(property "Reference" "#PWR026"
 			(at 266.70 86.36 0)
 			(hide yes)
@@ -8602,11 +8996,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "be324969-c12c-4ed7-99f5-0bdcdd8ba296")
+			(uuid "9587cce5-e078-4c55-bd5b-0ff62ccd1c5c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR026")
 					(unit 1)
 				)
@@ -8621,7 +9015,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "add36fb2-37a8-476a-8eb6-918808fae5af")
+		(uuid "9dd864e4-db6f-4d3d-8685-2dc203f79ce3")
 	)
 	(label "LED_K"
 		(at 306.07 86.36 0)
@@ -8631,7 +9025,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "83119e81-a435-4669-9a6b-73b8a2a43802")
+		(uuid "c7403db7-4a38-4654-b74f-1fabf82dfb95")
 	)
 	(wire
 		(pts
@@ -8641,7 +9035,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "188e2e8e-0a64-477a-943c-027b7b181b7d")
+		(uuid "f0bbe087-235c-47c5-b0c7-695d9a620646")
 	)
 	(label "BL_EN"
 		(at 266.70 77.47 180)
@@ -8651,7 +9045,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "06c20f07-5fb5-45d2-930f-4d9aa1c2f9f1")
+		(uuid "aceee7d1-15e3-4d5a-8d2c-b27db80a9225")
 	)
 	(wire
 		(pts
@@ -8661,7 +9055,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bd6be90d-3ce1-4750-922a-68f5478c271c")
+		(uuid "1d5a82a7-ea0b-4f35-ba68-6e60f9d8e067")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -8673,7 +9067,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "364159ff-e677-4d15-a8b6-47f2928d6118")
+		(uuid "1a069138-33bf-4604-ace8-a1699acd432f")
 		(property "Reference" "#PWR027"
 			(at 266.70 67.31 0)
 			(hide yes)
@@ -8719,11 +9113,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "d5fb16d5-a866-49ea-8697-76af1faa42a5")
+			(uuid "59488d45-bb17-4c1b-b31a-4e41d2f786a4")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR027")
 					(unit 1)
 				)
@@ -8740,7 +9134,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "1ebcbd01-4faa-4ccc-b0a6-b2c5f5c361a6")
+		(uuid "d47dbaf1-50ee-417e-a9c8-0c7054e58625")
 		(property "Reference" "L1"
 			(at 312.38 49.30 0)
 			(effects
@@ -8749,8 +9143,17 @@
 				)
 			)
 		)
-		(property "Value" "4.7µH Isat≥1A"
+		(property "Value" "4.7µH YNR4012-4R7M"
 			(at 312.38 52.30 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C497780"
+			(at 312.38 52.30 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8785,14 +9188,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "4c005c67-5b8b-4065-8867-f2d504437adc")
+			(uuid "ae7565c2-28c7-4a93-8503-94f475ba3669")
 		)
 		(pin "2"
-			(uuid "6741e48d-0beb-4e1a-8b2e-6d15c1d75fa5")
+			(uuid "59479c16-3fef-46c9-989c-391a7396a6c5")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "L1")
 					(unit 1)
 				)
@@ -8807,7 +9210,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d3904ef4-46c8-4cc2-a920-a2e72e40519b")
+		(uuid "9c43bbc0-91b7-4629-ae2c-369aa9142bcd")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -8819,7 +9222,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "ea616a6c-9fcf-4310-bf4a-d130f0ed3891")
+		(uuid "ca27f062-d090-4157-8aa1-76fcc9838234")
 		(property "Reference" "#PWR028"
 			(at 309.88 45.72 0)
 			(hide yes)
@@ -8865,11 +9268,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "c7644bd2-6dd4-436d-882a-f58d25136e2a")
+			(uuid "df33721a-7333-4e1a-901b-eecd4b9c72c4")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR028")
 					(unit 1)
 				)
@@ -8884,7 +9287,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bba83d55-33e5-4e55-940a-0cbe71bf96b6")
+		(uuid "f2769c12-e9cd-4caf-9672-c3a3c05c36ba")
 	)
 	(label "BL_SW"
 		(at 309.88 55.88 270)
@@ -8894,7 +9297,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c85b005d-e84d-40c2-8f96-57112714f333")
+		(uuid "4fe04d99-7ce2-4473-8851-f1f587b77cde")
 	)
 	(symbol
 		(lib_id "Device:D_Schottky")
@@ -8906,7 +9309,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "2c85970b-b81b-419e-abfc-c3cf6025e2f5")
+		(uuid "4b8e55e3-0c21-4755-9811-42e9cf20d872")
 		(property "Reference" "D1"
 			(at 312.38 64.54 0)
 			(effects
@@ -8915,8 +9318,17 @@
 				)
 			)
 		)
-		(property "Value" "SS14"
+		(property "Value" "SS16"
 			(at 312.38 67.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2481"
+			(at 312.38 67.54 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8951,14 +9363,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "514a9b7d-21a7-4cb8-adac-a414338c49d2")
+			(uuid "71c5b28a-9e16-40f5-9620-b391f2ac4c6d")
 		)
 		(pin "2"
-			(uuid "e374491b-ced6-47dd-9384-67b34aa94755")
+			(uuid "c38a6905-74ff-4f98-a8fe-83755c44c6cc")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "D1")
 					(unit 1)
 				)
@@ -8973,7 +9385,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b7e59ff8-3981-439b-9e55-47c722f9e17b")
+		(uuid "12cdd9b0-f90a-4a2d-a0c9-066879755af2")
 	)
 	(label "LED_A"
 		(at 303.53 66.04 180)
@@ -8983,7 +9395,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "fe75ec14-9cbc-439e-b99c-f2e3ca2deb2c")
+		(uuid "039d2c88-353b-4707-9d3d-cd0129f72acb")
 	)
 	(wire
 		(pts
@@ -8993,7 +9405,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5247f8ec-8580-4c97-b1eb-b6c041793901")
+		(uuid "3ecf4b94-5bb5-4a7e-a42f-0a40a4cc69fd")
 	)
 	(label "BL_SW"
 		(at 316.23 66.04 0)
@@ -9003,7 +9415,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e419119d-663b-41fd-b1cb-9cfae20806e7")
+		(uuid "bbff1c8a-ea26-41eb-8a6d-b72d4f473873")
 	)
 	(symbol
 		(lib_id "Device:C_Small")
@@ -9015,7 +9427,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "0aa76cba-50cd-4d8c-ae80-6393ff3d556b")
+		(uuid "f5403f06-f2d9-467b-a3d5-d033e0f6aad4")
 		(property "Reference" "C3"
 			(at 312.38 77.24 0)
 			(effects
@@ -9026,6 +9438,15 @@
 		)
 		(property "Value" "10µ"
 			(at 312.38 80.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15850"
+			(at 312.38 80.24 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9060,14 +9481,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "5909881b-fe8b-4fb9-93b3-3357086102f2")
+			(uuid "a3650086-3317-4e41-a056-02ab6e2f0dc7")
 		)
 		(pin "2"
-			(uuid "6f9175b2-0f30-43cf-851e-3de1e4b0ae3a")
+			(uuid "e32a6f77-89c4-4f42-9637-37b5e01fbab5")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C3")
 					(unit 1)
 				)
@@ -9082,7 +9503,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e5ef81b1-c6dd-4cfc-a76e-9e3a4d652841")
+		(uuid "8d8b2695-f365-4668-8dd5-3655f94407fa")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -9094,7 +9515,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "fef74fa0-68e9-4e6c-881f-23f8b4316570")
+		(uuid "8aa68a4f-20b0-49bd-9378-954b86049c57")
 		(property "Reference" "#PWR029"
 			(at 309.88 73.66 0)
 			(hide yes)
@@ -9140,11 +9561,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "fc4f3ac0-2ce1-4183-bd1e-d8e369a4e5c8")
+			(uuid "0ed435f9-86a6-40c7-a208-85f0e4b78d87")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR029")
 					(unit 1)
 				)
@@ -9159,7 +9580,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "15761ac1-2615-425b-a196-1a91516024d9")
+		(uuid "bfbaefad-37d7-421d-ac35-088325649eba")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -9171,7 +9592,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "1c11e4c1-380e-4b34-a3bd-4e59933d1096")
+		(uuid "57638a67-95c2-494f-9872-9bcfb4d2d83c")
 		(property "Reference" "#PWR030"
 			(at 309.88 83.82 0)
 			(hide yes)
@@ -9217,11 +9638,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "5c1b6f7b-b03e-4f8b-913b-078fa73bcd40")
+			(uuid "94725fe6-2b84-4644-aeb6-46e96d00a1c5")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR030")
 					(unit 1)
 				)
@@ -9238,7 +9659,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "2021a209-0a3e-4afb-8653-ccc68cf0af15")
+		(uuid "2cca9ccf-b0b4-4592-9887-dc19d3cad6aa")
 		(property "Reference" "C4"
 			(at 327.62 77.24 0)
 			(effects
@@ -9249,6 +9670,15 @@
 		)
 		(property "Value" "2.2µ / 50V"
 			(at 327.62 80.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C50254"
+			(at 327.62 80.24 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9283,14 +9713,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "71c9ed59-eced-46ce-94eb-59cfd6a849ce")
+			(uuid "20e2ba01-7db1-4bcb-b02e-04b04a56bd06")
 		)
 		(pin "2"
-			(uuid "6fed5c15-dbdb-497f-b778-cce48d58f5cf")
+			(uuid "cd0b61fa-1aac-4040-82cc-7803153fb900")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C4")
 					(unit 1)
 				)
@@ -9305,7 +9735,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "05dde8a6-6b3c-4067-94b0-516b0d889a99")
+		(uuid "d81b9d64-e58b-4ff8-8d4f-962d3fa93f88")
 	)
 	(label "LED_A"
 		(at 325.12 73.66 90)
@@ -9315,7 +9745,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e7335521-f0f8-42f8-a513-a8dac0096148")
+		(uuid "c4efcf17-a13e-4a28-a862-1b4cbc39b992")
 	)
 	(wire
 		(pts
@@ -9325,7 +9755,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7a5e407f-3839-4110-abe6-32c15f2c690e")
+		(uuid "54ef1dda-6864-4743-b649-64be323972a4")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -9337,7 +9767,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "79b7b9fa-218d-4868-89a1-ceceae66fea3")
+		(uuid "090f312d-7d4a-4a54-ba4f-01e68f092fd5")
 		(property "Reference" "#PWR031"
 			(at 325.12 83.82 0)
 			(hide yes)
@@ -9383,11 +9813,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "539d8110-b70a-4a24-b0eb-b57119bbf092")
+			(uuid "cf98d78a-df4e-4897-97d5-0e3c0f98e30f")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR031")
 					(unit 1)
 				)
@@ -9404,7 +9834,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "959de067-4af3-4c65-b996-adc1a0cd0a0c")
+		(uuid "473393be-01c6-4e98-a6ca-f878d403994e")
 		(property "Reference" "R2"
 			(at 327.62 64.54 0)
 			(effects
@@ -9413,8 +9843,17 @@
 				)
 			)
 		)
-		(property "Value" "1.47Ω 1%"
+		(property "Value" "1.5Ω 1%"
 			(at 327.62 67.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17392"
+			(at 327.62 67.54 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9449,14 +9888,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "a8d64644-b687-4858-8278-12701d7642ca")
+			(uuid "a307b678-d1ac-46fd-873a-c8c003b512ad")
 		)
 		(pin "2"
-			(uuid "a0aff0b6-e4c1-4218-aefd-a8c917bcb6a1")
+			(uuid "05b847ac-7312-479c-a165-a6642e3232df")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R2")
 					(unit 1)
 				)
@@ -9471,7 +9910,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1163e17d-dfcf-4cf4-a205-f7eb5054725e")
+		(uuid "97137b3d-9061-49de-8eb2-e9368cb751d7")
 	)
 	(label "LED_K"
 		(at 325.12 60.96 90)
@@ -9481,7 +9920,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "96d5da0b-782f-48ac-b6cc-9e361483cebb")
+		(uuid "4faba673-5e14-471d-a6ab-f53c5431614f")
 	)
 	(wire
 		(pts
@@ -9491,7 +9930,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "53cab582-e31a-46d5-83e0-ac8316384d86")
+		(uuid "8f7b8ccc-6dd7-4f07-b258-d782b5fafafb")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -9503,7 +9942,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "762b7944-0c45-476b-a0fc-34a027c954ae")
+		(uuid "828cabd1-6470-40dc-9f23-74a0f6fc13cc")
 		(property "Reference" "#PWR032"
 			(at 325.12 71.12 0)
 			(hide yes)
@@ -9549,11 +9988,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "504415d3-f77e-4c4e-96e2-dc030e2df423")
+			(uuid "8972ecb3-aca5-4cbf-abf5-fda1efdadd65")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR032")
 					(unit 1)
 				)
@@ -9570,7 +10009,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "5510e710-2ff6-437c-948a-6b99a7d3ba1c")
+		(uuid "96c6f9e6-3fe6-4ec4-a328-6e631578ee93")
 		(property "Reference" "R3"
 			(at 246.34 92.48 0)
 			(effects
@@ -9587,6 +10026,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17477"
+			(at 246.34 95.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 243.84 93.98 0)
 			(hide yes)
@@ -9615,14 +10063,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "04143daf-ca54-4bbb-8689-bcc3ddb65f0f")
+			(uuid "b443f345-8282-4337-80c0-ec3bd97eb4ec")
 		)
 		(pin "2"
-			(uuid "84e20126-75b7-41cb-a607-8371c1326b79")
+			(uuid "9211a13e-e5cb-4387-ba98-87cd7b6844ef")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R3")
 					(unit 1)
 				)
@@ -9637,7 +10085,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4f61d204-6cbc-4a26-b71a-96a1b9badc94")
+		(uuid "f913b1c8-888c-4bb8-be3a-ddcd43974b34")
 	)
 	(label "BL_SEL"
 		(at 243.84 88.90 90)
@@ -9647,7 +10095,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "065e49f2-516d-49e3-8e04-0113094b0cae")
+		(uuid "b8495c9e-1061-4a17-ad02-0286f1438f6e")
 	)
 	(wire
 		(pts
@@ -9657,7 +10105,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5b15c59f-4708-4dd4-bce9-54161df276f6")
+		(uuid "a6041220-f665-42db-96b8-c59e6f1cf21f")
 	)
 	(label "BL_EN"
 		(at 243.84 99.06 270)
@@ -9667,7 +10115,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "48fa1189-61e1-4c57-9627-aac2fabaa270")
+		(uuid "cb26456f-07c5-4eb0-a63b-2c3bd78ce507")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -9679,7 +10127,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "20e66dc5-7f10-4d54-a989-9ea63d90dde0")
+		(uuid "c3c712dc-8be3-4b34-a7c2-5206b8cd07b5")
 		(property "Reference" "R4"
 			(at 266.66 92.48 0)
 			(effects
@@ -9696,6 +10144,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17414"
+			(at 266.66 95.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 264.16 93.98 0)
 			(hide yes)
@@ -9724,14 +10181,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "c7866290-e0ef-4777-89ae-da86da716322")
+			(uuid "32d8a27c-e726-4e3f-b2d9-3d14ab09a784")
 		)
 		(pin "2"
-			(uuid "69e7a26e-fea9-4349-abff-9c8613c0669c")
+			(uuid "0f267e18-ce8f-4e7b-b9cb-1e4ab7ffac13")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R4")
 					(unit 1)
 				)
@@ -9746,7 +10203,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8d3028b3-168b-49a5-9885-19cbf45cda7b")
+		(uuid "cf8fe319-9fab-465d-bb82-1c698d89a758")
 	)
 	(label "BL_EN"
 		(at 264.16 88.90 90)
@@ -9756,7 +10213,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "703ada99-fb93-4ec1-94b3-4f6baec5fbff")
+		(uuid "f5d6dc5c-2d2c-402e-886b-494e294128c1")
 	)
 	(wire
 		(pts
@@ -9766,7 +10223,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8d1b1e8e-4696-49c5-bc64-40a26be13ada")
+		(uuid "a40440fa-c1c2-45e1-b50f-dfe54fef66f6")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -9778,7 +10235,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4c4ba0b9-b603-489d-8627-b70f3083abd4")
+		(uuid "99057249-aa61-49d1-a37b-0d75292d9fcd")
 		(property "Reference" "#PWR033"
 			(at 264.16 99.06 0)
 			(hide yes)
@@ -9824,11 +10281,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6dd8b6a3-4602-46ff-a4bd-74fca7b5f4d7")
+			(uuid "90044963-f70e-451d-90a5-76bddf0289f1")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR033")
 					(unit 1)
 				)
@@ -9845,7 +10302,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "5ba9b2df-4a1f-442c-bc9a-9f2cfe889d4a")
+		(uuid "fd3e262b-7417-45d9-8e1d-1332dd9e6841")
 	)
 	(text "JP1 GPIO18: 2-3 = left audio PWM (cut 1-2, then close JP2)"
 		(exclude_from_sim no)
@@ -9857,9 +10314,9 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "20d7d349-fb14-42b1-8368-a88e60fb2799")
+		(uuid "35f6beae-b8c1-4c57-9909-3b0b8e086dad")
 	)
-	(text "JP2 closed = backlight enable from GPIO10"
+	(text "JP2 closed = backlight enable from GPIO10 (then no NeoPixels: they use GPIO10)"
 		(exclude_from_sim no)
 		(at 240.00 120.00 0)
 		(effects
@@ -9869,7 +10326,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "034e62a1-f3ad-4645-b429-3536935c11c8")
+		(uuid "fb262841-9f4d-405a-ac16-b1950505cb25")
 	)
 	(symbol
 		(lib_id "Jumper:SolderJumper_3_Bridged12")
@@ -9881,7 +10338,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "3de11372-040c-44ca-8d7f-23e1967387bf")
+		(uuid "bd8401af-221a-43cd-9744-7bfcba4d7d35")
 		(property "Reference" "JP1"
 			(at 251.42 133.12 0)
 			(effects
@@ -9926,17 +10383,17 @@
 			)
 		)
 		(pin "1"
-			(uuid "3f946636-63b2-4723-9251-45e90573d5b8")
+			(uuid "f0be8521-f671-4c8c-8bcd-df79a3d5b9cb")
 		)
 		(pin "2"
-			(uuid "f7fe41f0-b09f-4053-a343-2ccd9077bbac")
+			(uuid "96eef60d-f380-48f6-98cd-38a9a9bf92ef")
 		)
 		(pin "3"
-			(uuid "7e211b29-2fe7-4c86-bab9-357d8ce2965a")
+			(uuid "a6092c88-4320-46a1-8565-5169be8f38e7")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "JP1")
 					(unit 1)
 				)
@@ -9951,7 +10408,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "926907c1-5fe3-4416-8656-c68bcccecc5f")
+		(uuid "d561c2b7-8bbc-479a-87e6-06a8cbaaaa74")
 	)
 	(label "BL_SEL"
 		(at 241.30 134.62 180)
@@ -9961,7 +10418,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "2594ad0d-97be-4dac-ae0e-fa32160ddbc5")
+		(uuid "d0ebc1b5-2f11-4e82-99f2-027d2e5f7df1")
 	)
 	(wire
 		(pts
@@ -9971,7 +10428,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "631503b2-df7d-47bb-84a6-4ce7102017ae")
+		(uuid "9bd39bac-fa81-4227-9fd3-1e2f80b6d157")
 	)
 	(label "GPIO18"
 		(at 248.92 140.97 270)
@@ -9981,7 +10438,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "de9d1bfb-92ea-42e1-8bf3-2255eb1e2a35")
+		(uuid "bc3893ca-b157-4f6f-bd26-1c458b06ab25")
 	)
 	(wire
 		(pts
@@ -9991,7 +10448,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "821e3887-bfba-4316-b992-2cd6f7d0c152")
+		(uuid "3555e07d-0aa0-4b98-bc0b-5432c4234330")
 	)
 	(label "AUD_L_PWM"
 		(at 256.54 134.62 0)
@@ -10001,7 +10458,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "bbe7896d-772b-41e5-a823-fc798d33c552")
+		(uuid "ac2610d6-4824-4246-8297-0e86be4c3f44")
 	)
 	(symbol
 		(lib_id "Jumper:SolderJumper_2_Open")
@@ -10013,7 +10470,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "05af0591-9101-4e90-ba3e-aba9873721a3")
+		(uuid "b6e60f2c-c844-4905-a8c6-89b4b9e5f10c")
 		(property "Reference" "JP2"
 			(at 281.90 133.12 0)
 			(effects
@@ -10058,14 +10515,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "ecd2379a-81bc-43b9-bfd5-0c02c8bcfcdc")
+			(uuid "e9623c54-2170-4e32-b734-21fe8bdd57eb")
 		)
 		(pin "2"
-			(uuid "d21c343f-5c88-467c-91b0-b5fa5c92a626")
+			(uuid "6142acea-a9b5-4b82-a732-00a716dd6dac")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "JP2")
 					(unit 1)
 				)
@@ -10080,7 +10537,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1e39712a-e5a2-440e-8aea-6a00f0a609f1")
+		(uuid "f3ffd341-fd11-400e-bfc9-35949cafe14c")
 	)
 	(label "GPIO10"
 		(at 271.78 134.62 180)
@@ -10090,7 +10547,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "388eca81-898b-40ae-ac3b-696427e3c6d3")
+		(uuid "673321a6-d6d6-46a4-ad18-567230b2871a")
 	)
 	(wire
 		(pts
@@ -10100,7 +10557,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "71104814-45f7-4e81-844d-4c6ea5f3f2a1")
+		(uuid "1174016d-34c6-4fb9-8982-00dd5b469129")
 	)
 	(label "BL_SEL"
 		(at 287.02 134.62 0)
@@ -10110,7 +10567,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "f689c9c6-6040-4199-977b-eff386b7258e")
+		(uuid "29de0362-90bf-46da-8fd4-11ad6532c670")
 	)
 	(text "Resistive touch: NS2009 @0x48, i2c-gpio SDA=GPIO26 SCL=GPIO27"
 		(exclude_from_sim no)
@@ -10122,7 +10579,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "10ecb1e7-570d-4bb6-a808-6dedc259cd06")
+		(uuid "fb86cada-17ce-405d-a1b3-178f7a73f92b")
 	)
 	(symbol
 		(lib_id "PiZeroDPI:NS2009")
@@ -10134,7 +10591,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "3d8fc9ab-00af-4526-a795-6d0af7f3317e")
+		(uuid "b310a035-3892-421e-bca5-a290d03659bb")
 		(property "Reference" "U3"
 			(at 271.74 183.92 0)
 			(effects
@@ -10145,6 +10602,15 @@
 		)
 		(property "Value" "NS2009"
 			(at 271.74 186.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C219024"
+			(at 271.74 186.92 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10179,38 +10645,38 @@
 			)
 		)
 		(pin "1"
-			(uuid "6c92def4-a33d-4d00-9ca6-273e3388fd26")
+			(uuid "fcd839fc-168f-440d-acad-22dc886eceb8")
 		)
 		(pin "2"
-			(uuid "6a2db79a-4e23-4095-8ed5-8967c8d169a8")
+			(uuid "f838cb3e-ae97-4785-96c5-0734d9645314")
 		)
 		(pin "3"
-			(uuid "699de146-e8ef-4af8-bc59-69ad9cc7c9cd")
+			(uuid "6b1775c6-b6b0-4a1f-a056-b88ea6768518")
 		)
 		(pin "4"
-			(uuid "10f8a99c-69dd-4079-ac29-09094d2808cb")
+			(uuid "91bd2a9f-1ebd-441d-9285-7f2faca0569d")
 		)
 		(pin "5"
-			(uuid "b6d156e9-902e-413e-8462-0ea16631df3c")
+			(uuid "53d5d090-a525-44f5-babe-623030df3846")
 		)
 		(pin "6"
-			(uuid "ec197d28-486a-4d7e-a739-455a23013034")
+			(uuid "41ea8aa7-5560-421e-bd51-e33e9859bf42")
 		)
 		(pin "7"
-			(uuid "16a79480-b521-4035-93ca-fcf4b2877382")
+			(uuid "935bf09f-ddb9-4fc4-97da-575eccb745bd")
 		)
 		(pin "8"
-			(uuid "f795fdc4-9375-43a9-a7ef-97d70741ed94")
+			(uuid "b55da277-70a8-495d-824d-3151feaa62d3")
 		)
 		(pin "9"
-			(uuid "c5789481-855b-4493-a418-9c6484b40689")
+			(uuid "08325589-6fc3-421b-b7e2-d326ac9e7226")
 		)
 		(pin "10"
-			(uuid "112f4ffa-0c5f-4d7a-a540-e7f57112dcbb")
+			(uuid "4b1d4f25-83d3-44f1-ab66-84636f7eeead")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "U3")
 					(unit 1)
 				)
@@ -10225,7 +10691,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "db5e7122-64b0-4bfe-8f46-f5f88fd16281")
+		(uuid "2ea4ef10-5e3c-4baf-99c7-b250dc7f0205")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -10237,7 +10703,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "8b85303d-8ee4-4502-92aa-ca1f39f8bd12")
+		(uuid "e89d2c34-ff82-4cb9-b876-fc6a64d2ed01")
 		(property "Reference" "#PWR034"
 			(at 304.80 189.23 0)
 			(hide yes)
@@ -10283,11 +10749,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "15c0c165-e8f3-4ea1-8a89-a0e73ba7b0d1")
+			(uuid "e2a67e67-c8e0-4ba3-94dc-1bdd7f16c5c8")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR034")
 					(unit 1)
 				)
@@ -10302,7 +10768,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "724a1027-f6be-457e-98b4-adfc5bcd4822")
+		(uuid "31138c88-872a-4ae5-a615-6c06ca169df8")
 	)
 	(label "TOUCH_XP"
 		(at 304.80 198.12 0)
@@ -10312,7 +10778,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "424b51fc-0fe9-4fc2-a1e0-d373d8c84861")
+		(uuid "7489d548-6581-45db-ac50-c395e7fea16f")
 	)
 	(wire
 		(pts
@@ -10322,7 +10788,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "000a034d-081c-460d-a63c-7d9567f47c1f")
+		(uuid "d9349589-7011-49b7-a320-bac69fcd3c3a")
 	)
 	(label "TOUCH_YP"
 		(at 304.80 204.47 0)
@@ -10332,7 +10798,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "57eb2a16-969b-4c4f-a38f-827ae8a83325")
+		(uuid "594d5fd5-f8a5-4aa2-8a31-3a550b2fb88d")
 	)
 	(wire
 		(pts
@@ -10342,7 +10808,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "23bdce9f-da8d-4122-90d2-945239373a60")
+		(uuid "22feda79-5d05-4afa-8532-6d5ef9cac6c1")
 	)
 	(label "TOUCH_XN"
 		(at 304.80 210.82 0)
@@ -10352,7 +10818,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "86adaf98-4c81-4638-8bf1-2f2bed031020")
+		(uuid "666138a1-2b83-455f-bc47-bf791cdf83f2")
 	)
 	(wire
 		(pts
@@ -10362,7 +10828,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "81bb0f3d-5a91-4f9e-863a-bf7726d8d475")
+		(uuid "0050b21c-1627-4e30-9533-be52cd62e7ef")
 	)
 	(label "TOUCH_YN"
 		(at 304.80 217.17 0)
@@ -10372,7 +10838,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "24bb4747-61d1-4c88-b349-2d5ab1bbe6be")
+		(uuid "2a2dd7af-dd61-47f6-a554-ccc907671063")
 	)
 	(wire
 		(pts
@@ -10382,7 +10848,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e8846652-e78a-43e1-99f3-8a184234f33b")
+		(uuid "d246a28e-1963-4d74-958d-82b24a0218a4")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -10394,7 +10860,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "d48b83d8-96cd-4165-8ee8-cc3da1e86167")
+		(uuid "bd0f61dd-ed29-4ebc-a72a-e0237c93326b")
 		(property "Reference" "#PWR035"
 			(at 261.62 215.90 0)
 			(hide yes)
@@ -10440,11 +10906,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "a00a4a96-1b87-4358-ae85-c7f686075c48")
+			(uuid "071b740d-7a34-4a4f-8c33-edefcf3fc20a")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR035")
 					(unit 1)
 				)
@@ -10453,7 +10919,7 @@
 	)
 	(no_connect
 		(at 264.16 222.25)
-		(uuid "a5fc2af5-fb20-4808-a43f-23f521b57239")
+		(uuid "dc666eb0-eeba-4717-9bba-83dc22bfa6b3")
 	)
 	(wire
 		(pts
@@ -10463,7 +10929,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "02f29035-159f-41ac-a999-375ceee7d0f7")
+		(uuid "ad50a44f-a8b9-493c-b1e6-29e3d1213d96")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -10475,7 +10941,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "044f83c8-0b8b-46f3-92ea-a41d775a53d4")
+		(uuid "45ae7f87-8e0f-40ac-ae04-8a0c07c81758")
 		(property "Reference" "#PWR036"
 			(at 261.62 209.55 0)
 			(hide yes)
@@ -10521,11 +10987,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "e6f23bd4-2e85-462c-9143-813425526257")
+			(uuid "36e22c8a-a0a5-49eb-9116-fff876c8ab82")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR036")
 					(unit 1)
 				)
@@ -10540,7 +11006,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ae9b8177-5378-4d9b-9804-fa00b543cfc8")
+		(uuid "edd1b5a5-3f89-4d31-bb97-23a4d0d11faa")
 	)
 	(label "TOUCH_SDA"
 		(at 261.62 200.66 180)
@@ -10550,7 +11016,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "fcf26dff-5706-48ab-966d-7083ad2aab86")
+		(uuid "3f29a894-aca2-4a4a-8780-5fece2435227")
 	)
 	(wire
 		(pts
@@ -10560,7 +11026,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0be6c03f-b714-4fb7-bfe9-a21d1f7dff4e")
+		(uuid "eaee739b-610d-49c1-b3cd-0a16d4e8bcc8")
 	)
 	(label "TOUCH_SCL"
 		(at 261.62 193.04 180)
@@ -10570,7 +11036,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "1ad2bfbf-e1aa-4ec6-a791-cd070088dc05")
+		(uuid "a5cfb745-1344-4e92-b850-1e22d9875f5c")
 	)
 	(symbol
 		(lib_id "Device:C_Small")
@@ -10582,7 +11048,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "1741c035-d636-4e90-ba67-3d78399ded57")
+		(uuid "75487747-bdba-4055-a3ef-ef1e2b75ec48")
 		(property "Reference" "C5"
 			(at 307.30 173.76 0)
 			(effects
@@ -10593,6 +11059,15 @@
 		)
 		(property "Value" "100n"
 			(at 307.30 176.76 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49678"
+			(at 307.30 176.76 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10627,14 +11102,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "8b503d2d-02e9-4c66-94b8-c62d84acb4aa")
+			(uuid "8503b3ce-ea85-4df1-b39b-e28efb78e992")
 		)
 		(pin "2"
-			(uuid "d6d6f7f4-a37a-4b48-8933-41eafcb9021f")
+			(uuid "63539adb-d96a-4853-818a-707601c2e859")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C5")
 					(unit 1)
 				)
@@ -10649,7 +11124,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e9298f58-281d-419e-b69c-c02f072a5a00")
+		(uuid "bc4c0ee2-0749-41b9-a113-5a342a0d5e27")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -10661,7 +11136,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "25e0618d-9d87-4eae-b6fe-efd2aec6d35a")
+		(uuid "94dad93b-bb00-46b9-a569-4b723e0f9114")
 		(property "Reference" "#PWR037"
 			(at 304.80 170.18 0)
 			(hide yes)
@@ -10707,11 +11182,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "bbc3adf5-8bed-4160-9620-63ba8d68668b")
+			(uuid "9ff8fbfe-6464-4d2a-8c40-c9231951a914")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR037")
 					(unit 1)
 				)
@@ -10726,7 +11201,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "735e4208-61f9-461b-b003-6bbf3152feb7")
+		(uuid "459762f4-77ae-4b70-94ff-5583d4f03448")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -10738,7 +11213,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "b2e312df-b52b-450e-b45f-115370bf6ce7")
+		(uuid "c182da76-aa26-437e-93b7-74b6620c02cb")
 		(property "Reference" "#PWR038"
 			(at 304.80 180.34 0)
 			(hide yes)
@@ -10784,11 +11259,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "0053cf55-dad9-4c58-8a6f-e1517634ba4a")
+			(uuid "6984a690-2657-4b03-87b6-3d99753df3ef")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR038")
 					(unit 1)
 				)
@@ -10805,7 +11280,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "01c3a3ae-9b94-4387-9e5e-5838e01564d0")
+		(uuid "5b924266-6f7c-4f9b-8300-a3683a39c812")
 		(property "Reference" "R5"
 			(at 307.30 189.00 0)
 			(effects
@@ -10816,6 +11291,15 @@
 		)
 		(property "Value" "4.7k"
 			(at 307.30 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17673"
+			(at 307.30 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10850,14 +11334,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "eb1cc4bb-1ea0-43fe-be25-32ce5bdfd0ea")
+			(uuid "1778d35a-4e6b-4d7c-99b1-552a4234aba0")
 		)
 		(pin "2"
-			(uuid "5dcf78a2-edd9-4826-80f8-1177de435091")
+			(uuid "5f6ecdce-5d5a-4d62-87c0-67084baf87bc")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R5")
 					(unit 1)
 				)
@@ -10872,7 +11356,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3844298c-554f-4bc8-bc00-d202d00fd078")
+		(uuid "41053a81-ba61-410a-b95d-fa14bbd4ddc4")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -10884,7 +11368,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "6255e02a-661d-4727-b545-68536636d14d")
+		(uuid "3d50276a-8f6e-456f-b036-611af3cc257c")
 		(property "Reference" "#PWR039"
 			(at 304.80 185.42 0)
 			(hide yes)
@@ -10930,11 +11414,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "e09bed69-6243-4a30-b7f6-34a9350581e3")
+			(uuid "7e784c0f-5f61-4da0-8603-5ccb3ee9249c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR039")
 					(unit 1)
 				)
@@ -10949,7 +11433,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bb0e1c71-d681-449c-9e92-32ceed462a6c")
+		(uuid "3b622eb8-8987-43f5-8f82-27d925e61fa2")
 	)
 	(label "TOUCH_SCL"
 		(at 304.80 195.58 270)
@@ -10959,7 +11443,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "40cde084-d41e-4db8-886b-fd05756637d2")
+		(uuid "8effb8fe-954f-4fd5-8255-fbe7a2b27eb8")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -10971,7 +11455,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "fdb1dba3-dd22-4da6-93b3-8bbe3dad1f96")
+		(uuid "6bb0b35d-2385-43f5-9366-192bcff6be57")
 		(property "Reference" "R6"
 			(at 322.54 189.00 0)
 			(effects
@@ -10982,6 +11466,15 @@
 		)
 		(property "Value" "4.7k"
 			(at 322.54 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17673"
+			(at 322.54 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11016,14 +11509,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "ee4e55e1-50c5-4dc7-9c66-6772a0ae2840")
+			(uuid "e11b4b98-5762-4cde-9699-ab7514af0a05")
 		)
 		(pin "2"
-			(uuid "649cbc75-ec89-43dd-9de0-4aa85d1c1137")
+			(uuid "3ee68a7c-066e-4fcb-b49c-70722137b5db")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R6")
 					(unit 1)
 				)
@@ -11038,7 +11531,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "445050e3-f2b4-4837-9e3e-d98271166932")
+		(uuid "bae3a012-38ea-4e6f-95fd-b655d6667237")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -11050,7 +11543,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4cf3f0f4-7f4e-4772-9643-02516a21c66c")
+		(uuid "e616a237-61de-4d48-b7eb-09947b951a39")
 		(property "Reference" "#PWR040"
 			(at 320.04 185.42 0)
 			(hide yes)
@@ -11096,11 +11589,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "28afd057-97b6-47cf-a746-b968a2ddaa6b")
+			(uuid "96976dc9-af0e-425f-bb74-a3b1fa8b1bce")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR040")
 					(unit 1)
 				)
@@ -11115,7 +11608,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e2e9d81-ba52-4e12-a3f0-6041e797892a")
+		(uuid "63e8a29c-6349-458d-906c-6a0c7493943e")
 	)
 	(label "TOUCH_SDA"
 		(at 320.04 195.58 270)
@@ -11125,7 +11618,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "08af9142-0768-489f-afba-4c829d3c4f95")
+		(uuid "f7c34a2a-47e5-42d1-bc19-7e6e694f7faa")
 	)
 	(text "Audio: Pi PWM audio (dtoverlay=audremap,pins_18_19) -> RC low-pass -> PAM8403"
 		(exclude_from_sim no)
@@ -11137,7 +11630,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "1e6c28e8-68a4-4952-8f38-5f709038ecf1")
+		(uuid "b64e09a9-c291-4d72-b620-85a6e119139b")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -11148,8 +11641,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "26e1c639-84e3-4e09-97c3-ba86e6767f73")
+		(dnp yes)
+		(uuid "a3456d95-64f6-47bb-a436-0ac8e98ff6bb")
 		(property "Reference" "R7"
 			(at 43.14 189.00 0)
 			(effects
@@ -11166,6 +11659,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17590"
+			(at 43.14 192.00 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 40.64 190.50 0)
 			(hide yes)
@@ -11194,14 +11696,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "9963fb23-39aa-4923-9bde-7802fc313860")
+			(uuid "eabaf2a9-df49-40d1-8457-09545a717900")
 		)
 		(pin "2"
-			(uuid "37350738-d468-4522-baca-f536a5aac35c")
+			(uuid "38cb153a-b36b-4271-943d-d48c19bc4022")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R7")
 					(unit 1)
 				)
@@ -11216,7 +11718,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "470eee31-c1e7-4dd6-82d2-901891458162")
+		(uuid "f2c5f88a-01b6-45d0-8ca7-a71fe6057279")
 	)
 	(label "AUD_L_PWM"
 		(at 40.64 185.42 90)
@@ -11226,7 +11728,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "a1be5d71-8f83-486e-a419-1c19e1ecbd98")
+		(uuid "c3e6cfa0-7d2c-49dd-b228-5a55c66f9f85")
 	)
 	(wire
 		(pts
@@ -11236,7 +11738,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1385df71-d517-402d-ab67-c53074115731")
+		(uuid "f0d018e0-6fd7-4e50-a0d0-35d2f93a9006")
 	)
 	(label "AUD_L_F"
 		(at 40.64 195.58 270)
@@ -11246,7 +11748,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "1106f0c5-7bd5-430e-bc71-09dc9ace2506")
+		(uuid "90d39bd2-eb83-49cd-bb1a-f755c6cadf09")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -11257,8 +11759,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "195639aa-3f14-433b-968e-df49448fc64a")
+		(dnp yes)
+		(uuid "ea32ad86-f86b-4154-bd9b-82b83b64a3cf")
 		(property "Reference" "R8"
 			(at 58.38 189.00 0)
 			(effects
@@ -11275,6 +11777,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17471"
+			(at 58.38 192.00 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 55.88 190.50 0)
 			(hide yes)
@@ -11303,14 +11814,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "d1623b48-51f0-439d-9188-6e60ae108bcf")
+			(uuid "11cfc80f-4b78-42be-bd77-b6f05320fef5")
 		)
 		(pin "2"
-			(uuid "aa1cc747-bd28-43a5-92b7-d81d7a412b0b")
+			(uuid "58191017-f764-4e2e-a577-3c58e82375db")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R8")
 					(unit 1)
 				)
@@ -11325,7 +11836,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a3b07f8a-638b-417b-b804-1bede79d85e5")
+		(uuid "1d7d7c15-276f-4317-b4d0-792ed9bdfb5f")
 	)
 	(label "AUD_L_F"
 		(at 55.88 185.42 90)
@@ -11335,7 +11846,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "1275048c-36e8-425d-8951-5198c4472fef")
+		(uuid "96106bba-ff58-4a07-b317-2b082d336d3a")
 	)
 	(wire
 		(pts
@@ -11345,7 +11856,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "64674667-e30f-41f6-af02-2c7b106ee7ae")
+		(uuid "3842af6b-f7c0-4689-b7ca-7d7e1805473a")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -11357,7 +11868,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "6ec79b38-98ac-4e5c-ad17-0af0d6c2c4f4")
+		(uuid "5a180a42-d7c7-47f3-9ab6-7d49e42e0740")
 		(property "Reference" "#PWR041"
 			(at 55.88 195.58 0)
 			(hide yes)
@@ -11403,11 +11914,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6fe193c7-6331-460f-a5a4-f3749b6bbee7")
+			(uuid "a3e26e56-ef6b-44b3-a4bf-02e3fa8dc3b6")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR041")
 					(unit 1)
 				)
@@ -11423,8 +11934,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "99616962-acb8-4e89-81bc-3081f3e8f000")
+		(dnp yes)
+		(uuid "19e58048-303f-4c60-a791-4983a12d3ee5")
 		(property "Reference" "C6"
 			(at 73.62 189.00 0)
 			(effects
@@ -11435,6 +11946,15 @@
 		)
 		(property "Value" "33n"
 			(at 73.62 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1739"
+			(at 73.62 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11469,14 +11989,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "d89513a0-e126-4e98-9dfc-d83b187b60fb")
+			(uuid "9e866129-7f1e-4fe4-b9ba-59873946c176")
 		)
 		(pin "2"
-			(uuid "4e7a8117-8d27-4557-87c9-948fd7839349")
+			(uuid "1aa782ce-3605-4ee7-82bd-13b52d5364cb")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C6")
 					(unit 1)
 				)
@@ -11491,7 +12011,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "48e3c47a-a68f-4319-9988-20d4e18b8088")
+		(uuid "efc10676-ac88-4cbf-a056-ca3f61e0f22c")
 	)
 	(label "AUD_L_F"
 		(at 71.12 185.42 90)
@@ -11501,7 +12021,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d75dddc2-f785-45e4-8fac-991a918e5ce5")
+		(uuid "719e3e75-6f40-4a2a-8447-83867a3636d9")
 	)
 	(wire
 		(pts
@@ -11511,7 +12031,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "56f4695d-8718-44d3-a38f-00f3724bf81a")
+		(uuid "6d39cee2-590b-4b01-a428-66fbe7dbe48f")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -11523,7 +12043,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "a64f732a-bfd9-4693-8ced-121049fa9f39")
+		(uuid "4dcc8389-fda3-43b5-9d3b-2615425bfced")
 		(property "Reference" "#PWR042"
 			(at 71.12 195.58 0)
 			(hide yes)
@@ -11569,11 +12089,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "d90f3c3a-b7cf-4b7d-b672-d71ae1ba2d23")
+			(uuid "ea622db4-3634-48b4-a926-edfc5ce5ae66")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR042")
 					(unit 1)
 				)
@@ -11589,8 +12109,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "7ca25920-eff8-4317-aa2c-ee6b936bb47a")
+		(dnp yes)
+		(uuid "b5be24a2-cc2f-4520-991e-d97bfc6b6db3")
 		(property "Reference" "C7"
 			(at 86.32 189.00 0)
 			(effects
@@ -11601,6 +12121,15 @@
 		)
 		(property "Value" "470n"
 			(at 86.32 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C13967"
+			(at 86.32 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11635,14 +12164,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "6a51a31d-b7d5-4b71-a647-6429d0157803")
+			(uuid "5db8e7a9-a182-41a1-862c-7a07eeb5079d")
 		)
 		(pin "2"
-			(uuid "4cfb7f8f-08d9-4b2c-b64b-7a8b0948bb3e")
+			(uuid "ccac5da8-1a91-46d9-a979-456e4942f3f2")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C7")
 					(unit 1)
 				)
@@ -11657,7 +12186,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cf1c562e-8cb4-45bd-aa48-ad7c8f295895")
+		(uuid "285e8cb1-5e15-4f06-8146-437f8f62ca84")
 	)
 	(label "AUD_L_F"
 		(at 83.82 185.42 90)
@@ -11667,7 +12196,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "79d9770f-3921-4f3b-a043-8641354aa2b2")
+		(uuid "96c4d920-8c79-4f77-ab18-4c59799e0cbb")
 	)
 	(wire
 		(pts
@@ -11677,7 +12206,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "58033159-1ab9-4882-b3c2-5b101af60de1")
+		(uuid "7d74703b-2dd7-460a-b660-ba9290429c18")
 	)
 	(label "AUD_L_AC"
 		(at 83.82 195.58 270)
@@ -11687,7 +12216,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "49827439-4d8b-4973-8643-ad620a0b5fd1")
+		(uuid "d1cf1db2-860c-4184-bb5b-b029d402c22f")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -11698,8 +12227,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "13b89603-6d9b-49a9-8b4b-b6ea61c7af04")
+		(dnp yes)
+		(uuid "a78ad2af-ca4f-4509-b754-5996a6e8be38")
 		(property "Reference" "R9"
 			(at 101.56 189.00 0)
 			(effects
@@ -11716,6 +12245,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17713"
+			(at 101.56 192.00 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 99.06 190.50 0)
 			(hide yes)
@@ -11744,14 +12282,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "324ac3fd-fe1c-487f-ac72-182477e57f29")
+			(uuid "dc05ac4d-302e-4c8e-a36f-85efce6bd01c")
 		)
 		(pin "2"
-			(uuid "5c832215-230b-4d8a-a3f9-f944d7d64588")
+			(uuid "66300cfa-1068-432d-8275-a2e199ac502f")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R9")
 					(unit 1)
 				)
@@ -11766,7 +12304,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cb1e3ab6-f2fa-4718-9285-c11cdfb2b8ac")
+		(uuid "54108967-4550-40f0-9996-b5fdde457d5e")
 	)
 	(label "AUD_L_AC"
 		(at 99.06 185.42 90)
@@ -11776,7 +12314,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "c25a54b1-f2e5-41b0-bf2a-f3368b0b3671")
+		(uuid "847114b6-2ee3-420d-bbbb-6c43d76b1bc8")
 	)
 	(wire
 		(pts
@@ -11786,7 +12324,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "681aead9-65c8-4ee0-a7ad-f4d86b53f346")
+		(uuid "70275709-ccc5-4a26-8db9-5aee54ec8d66")
 	)
 	(label "AUD_INL"
 		(at 99.06 195.58 270)
@@ -11796,7 +12334,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c4b1e8a7-0601-4b4f-bd10-00d489228226")
+		(uuid "47197b91-d7a0-4967-b7bd-4e9e6a91df3a")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -11807,8 +12345,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "43d1e099-ad30-44fe-b6f8-ab4edc868dda")
+		(dnp yes)
+		(uuid "12dbabd6-f154-41da-b34c-2a614a2dbe89")
 		(property "Reference" "R11"
 			(at 43.14 219.48 0)
 			(effects
@@ -11825,6 +12363,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17590"
+			(at 43.14 222.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 40.64 220.98 0)
 			(hide yes)
@@ -11853,14 +12400,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "a5bda0f5-86af-46cb-94fc-da3a1ad03898")
+			(uuid "aaf3b1b3-16ab-4f40-b67f-aaf4fe9ff204")
 		)
 		(pin "2"
-			(uuid "3c3e5ac3-df33-4b58-b645-ab849cf385c1")
+			(uuid "0047233d-3d0e-4114-b49b-a10958dfbfdb")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R11")
 					(unit 1)
 				)
@@ -11875,7 +12422,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "45d119da-9e6e-43ea-959c-0bb626821d95")
+		(uuid "dd81b63e-66ef-4e10-a8c1-180eb2c086e8")
 	)
 	(label "AUD_R_PWM"
 		(at 40.64 215.90 90)
@@ -11885,7 +12432,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "722557a7-2395-48bc-aaba-47745cd44db2")
+		(uuid "9f30d9e3-b7ab-4200-ba48-59ceeb439a45")
 	)
 	(wire
 		(pts
@@ -11895,7 +12442,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "438d324a-4af0-47f6-ace6-bd50096fc395")
+		(uuid "cffdd17f-31b8-4b93-bc35-81794b8d23ae")
 	)
 	(label "AUD_R_F"
 		(at 40.64 226.06 270)
@@ -11905,7 +12452,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "1668665e-7c72-4bb7-bd8f-c0dbec7c0898")
+		(uuid "d117722e-4df6-49cb-94bf-efe79d3ecd10")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -11916,8 +12463,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "581dd1ce-edd6-4311-88b4-7241150e5ddd")
+		(dnp yes)
+		(uuid "71cbbfd9-95cf-4515-b43f-f7a2fa7cef8b")
 		(property "Reference" "R12"
 			(at 58.38 219.48 0)
 			(effects
@@ -11934,6 +12481,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C17471"
+			(at 58.38 222.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
 			(at 55.88 220.98 0)
 			(hide yes)
@@ -11962,14 +12518,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "dcd67009-860b-4ffe-9f9e-4c632a158e15")
+			(uuid "ea0dbc6a-036b-4593-bb57-69484b99b541")
 		)
 		(pin "2"
-			(uuid "5f795c99-bb21-4ff5-9877-e6d95957fbd5")
+			(uuid "7112e540-db68-49c1-a629-79f13ea11e81")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R12")
 					(unit 1)
 				)
@@ -11984,7 +12540,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "75a1a3af-32fc-47fd-82dd-97a4fb4c79a4")
+		(uuid "7cd36d26-4c09-4e8a-ac10-d69ce5c0b8eb")
 	)
 	(label "AUD_R_F"
 		(at 55.88 215.90 90)
@@ -11994,7 +12550,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "d48b2ff1-1480-44d8-95f6-a0f0b9cd60dd")
+		(uuid "7ab61d6b-81e5-4703-a702-b12e56fb507c")
 	)
 	(wire
 		(pts
@@ -12004,7 +12560,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0b7b1255-0112-4bc8-a2c6-808f1a9ba2a6")
+		(uuid "ee8764a8-6b3b-4ca7-b5d2-ec51669fd122")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -12016,7 +12572,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "98ba703d-60df-44fc-8a9a-5a9c91fa0feb")
+		(uuid "5480a98b-6ee9-4fc5-80ba-d177b4f8860e")
 		(property "Reference" "#PWR043"
 			(at 55.88 226.06 0)
 			(hide yes)
@@ -12062,11 +12618,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "00eff0da-e40e-4a9c-83a6-8b52842b11db")
+			(uuid "38021639-328a-40ca-ac0a-d1b7d0a38865")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR043")
 					(unit 1)
 				)
@@ -12082,8 +12638,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "037c0d28-b9a3-428e-b1f3-610914d05d72")
+		(dnp yes)
+		(uuid "45881d50-4cc3-4b7d-81d0-7d8fe17164ad")
 		(property "Reference" "C8"
 			(at 73.62 219.48 0)
 			(effects
@@ -12094,6 +12650,15 @@
 		)
 		(property "Value" "33n"
 			(at 73.62 222.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C1739"
+			(at 73.62 222.48 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12128,14 +12693,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "19b14081-809a-42bd-b92b-172a7aab8e42")
+			(uuid "1868c880-0613-4e3c-bad6-43850a7caf9c")
 		)
 		(pin "2"
-			(uuid "212ce4fb-4bd9-4c9c-a357-cc169737cd92")
+			(uuid "d68e1f52-aa10-4d5d-913e-e31ac35cdd1f")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C8")
 					(unit 1)
 				)
@@ -12150,7 +12715,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9be029ca-eabc-4e37-b14f-341cd5506bc1")
+		(uuid "5958d489-2c78-43d2-ba24-0149b5754a63")
 	)
 	(label "AUD_R_F"
 		(at 71.12 215.90 90)
@@ -12160,7 +12725,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "7c21668e-ad6c-4d79-9757-42ce791537e4")
+		(uuid "8c172e06-3130-40c4-9796-7a6ec8b38de6")
 	)
 	(wire
 		(pts
@@ -12170,7 +12735,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e533b8c0-f501-41e8-94c7-24c7e23ca80d")
+		(uuid "37c45d67-f333-4e94-ab2e-a61a4991830e")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -12182,7 +12747,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "d2e3ddba-f895-42fe-9fe3-1cf24fb19bf2")
+		(uuid "81d8c8ca-e252-4cc3-b33d-f28e38f6d12c")
 		(property "Reference" "#PWR044"
 			(at 71.12 226.06 0)
 			(hide yes)
@@ -12228,11 +12793,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "a10850d6-242c-45df-933b-ffa58b09e4bf")
+			(uuid "28c1a64b-9daa-46c1-b355-1f955b2c2b1e")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR044")
 					(unit 1)
 				)
@@ -12248,8 +12813,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "4ee47f39-d23a-4fde-b436-8041702e2d3e")
+		(dnp yes)
+		(uuid "3439d130-db6f-4f1b-a086-e8652dd6bfcb")
 		(property "Reference" "C9"
 			(at 86.32 219.48 0)
 			(effects
@@ -12260,6 +12825,15 @@
 		)
 		(property "Value" "470n"
 			(at 86.32 222.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C13967"
+			(at 86.32 222.48 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12294,14 +12868,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "a0f1cbe0-3311-4a68-8377-8912f6b97bc0")
+			(uuid "efd63f56-9f03-4b67-8fe7-4066b42dec72")
 		)
 		(pin "2"
-			(uuid "49d062b1-6de7-443a-aa42-c78be5aa7ea3")
+			(uuid "a9ba411b-9b2f-46d5-a385-6a2d4f21a87d")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C9")
 					(unit 1)
 				)
@@ -12316,7 +12890,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "75fa70d2-3a36-42ab-b493-b45affe0515b")
+		(uuid "69ce7ee2-5f91-4a62-99b6-4e8301942db1")
 	)
 	(label "AUD_R_F"
 		(at 83.82 215.90 90)
@@ -12326,7 +12900,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "545660cc-f654-41b5-b40c-6746ac5c96ef")
+		(uuid "3cc4d60a-6c08-4b86-accc-317e48fc4cdf")
 	)
 	(wire
 		(pts
@@ -12336,7 +12910,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1dd92e2a-fbae-4c91-9b78-f1e98107dded")
+		(uuid "bf308b81-8e1d-4624-8fd1-8d9b373b2ed8")
 	)
 	(label "AUD_R_AC"
 		(at 83.82 226.06 270)
@@ -12346,7 +12920,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "db2a215f-4677-4595-b1db-677094f29915")
+		(uuid "2c5bf921-88a8-4e2a-b39b-e06876749c43")
 	)
 	(symbol
 		(lib_id "Device:R_Small")
@@ -12357,8 +12931,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "39d6ef95-27b9-40b9-9217-6402eb28bae0")
+		(dnp yes)
+		(uuid "e250185d-0399-4ecc-aaff-e99cf58b927f")
 		(property "Reference" "R13"
 			(at 101.56 219.48 0)
 			(effects
@@ -12369,6 +12943,15 @@
 		)
 		(property "Value" "47k"
 			(at 101.56 222.48 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17713"
+			(at 101.56 222.48 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12403,14 +12986,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "a07c7ab5-d6e6-490e-8f3d-551552ce5d92")
+			(uuid "c129d89c-b4a6-4a79-b8ed-5d08ea9f3dde")
 		)
 		(pin "2"
-			(uuid "246c0ca3-b99a-4b29-acb9-e34e61c4f5a5")
+			(uuid "4da2a424-6c7a-4517-9ece-2de2423cd3ab")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "R13")
 					(unit 1)
 				)
@@ -12425,7 +13008,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "32cf6bd3-a877-46b8-b7a0-27fb0fa3985f")
+		(uuid "3a569a72-4f5b-4890-9d8b-102bb7cf2090")
 	)
 	(label "AUD_R_AC"
 		(at 99.06 215.90 90)
@@ -12435,7 +13018,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "28f7ffb3-2777-444a-ba47-e7510925d306")
+		(uuid "27948474-daba-42f9-9af5-a3c9312f31b8")
 	)
 	(wire
 		(pts
@@ -12445,7 +13028,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "20d087c8-5d9e-4e87-b4ff-1edf71630370")
+		(uuid "f300294e-f020-403d-af25-2ad274810a56")
 	)
 	(label "AUD_INR"
 		(at 99.06 226.06 270)
@@ -12455,7 +13038,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c0aba85a-ecec-4f70-aedb-65f90d75e5d3")
+		(uuid "b69b0ad9-5f48-4e65-bd8c-2f89f3d29f51")
 	)
 	(symbol
 		(lib_id "PiZeroDPI:PAM8403DR")
@@ -12466,8 +13049,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "4024fb8c-42cb-4228-90c7-9d7fcea57e75")
+		(dnp yes)
+		(uuid "11b6ebb4-2c83-439a-a892-b3158832696c")
 		(property "Reference" "U4"
 			(at 152.36 209.32 0)
 			(effects
@@ -12478,6 +13061,15 @@
 		)
 		(property "Value" "PAM8403DR"
 			(at 152.36 212.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17337"
+			(at 152.36 212.32 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12512,56 +13104,56 @@
 			)
 		)
 		(pin "1"
-			(uuid "4d835ede-af91-461a-b27a-8b8ba4bf896d")
+			(uuid "ce17bf7d-9ba6-4110-a3be-868adba0a5cf")
 		)
 		(pin "2"
-			(uuid "c814cdad-b5ef-4182-964e-b0b361737fd6")
+			(uuid "598c2e6a-e69f-4566-807b-69a0708775d7")
 		)
 		(pin "3"
-			(uuid "72b7e884-9972-4e69-9c34-a9a10b90db13")
+			(uuid "4d6ed2d7-6980-477f-bb9d-1907057b7524")
 		)
 		(pin "4"
-			(uuid "9d1dfbf8-a02d-45da-b7f5-8e78ba64d477")
+			(uuid "27935a99-fc8d-4b17-8327-350f5d64876c")
 		)
 		(pin "5"
-			(uuid "e1a44c4b-8269-45bf-aa17-d4c5d3748e5b")
+			(uuid "c6a5b16d-10d9-4324-a894-b815172af6b2")
 		)
 		(pin "6"
-			(uuid "bdaa3165-3d4b-4867-a63f-6fa5e5180d75")
+			(uuid "88b730cd-7076-4110-84d8-7ba9178b73fe")
 		)
 		(pin "7"
-			(uuid "8044915d-f984-42f9-984f-653741d65641")
+			(uuid "08135447-576d-4a45-9766-f31a9238531b")
 		)
 		(pin "8"
-			(uuid "43cdc9f0-180a-44fc-8081-f9bbd7499c2b")
+			(uuid "1651a521-4cba-4093-b291-9ec3b4face0b")
 		)
 		(pin "9"
-			(uuid "647e6eff-1948-40b5-8619-1721da4ef1d4")
+			(uuid "a1349399-0680-43d9-a1d1-c17e8b5d9108")
 		)
 		(pin "10"
-			(uuid "ffc67daf-2348-4752-8938-ff1513293a77")
+			(uuid "a9df8306-72f9-4c47-9796-951b7804322c")
 		)
 		(pin "11"
-			(uuid "5b495508-d725-4e60-9520-b3fe8373f474")
+			(uuid "3ce023d9-776e-4c6f-b33f-b8c850a35317")
 		)
 		(pin "12"
-			(uuid "2a780457-ce51-48d9-ab13-4ad4a4ae6c76")
+			(uuid "59d844cd-9548-4f00-9293-732ce95196a0")
 		)
 		(pin "13"
-			(uuid "2a542e32-f95f-4a93-b76c-3607e3646130")
+			(uuid "3b277362-5dd1-4530-96b1-062865b5d939")
 		)
 		(pin "14"
-			(uuid "a246e670-88f2-4719-9e2a-ca9266debeae")
+			(uuid "528c5850-8ed3-49a0-891e-8c524f7d3e94")
 		)
 		(pin "15"
-			(uuid "009df33b-62ce-4374-9f9b-a595d100aa1b")
+			(uuid "84279900-1d23-4923-a31b-eaa92ac48874")
 		)
 		(pin "16"
-			(uuid "4f524c3b-472b-4004-b57e-a6bb358a0745")
+			(uuid "85b526ce-5b23-41e7-901f-51cc136a8d37")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "U4")
 					(unit 1)
 				)
@@ -12576,7 +13168,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3302f309-6df0-4cc2-8896-29dd89a903c1")
+		(uuid "bcfdeabc-1574-425d-b3e5-6cd3fb51847e")
 	)
 	(label "SPK_LP"
 		(at 195.58 218.44 0)
@@ -12586,7 +13178,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "a9b21ef4-5402-419e-a27f-dcdd48aca1e6")
+		(uuid "bd324ec8-97dc-45aa-8e4e-acb964345e45")
 	)
 	(wire
 		(pts
@@ -12596,7 +13188,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a687380a-8fe0-4495-b626-5c9f760a20f3")
+		(uuid "2a94d211-d437-47cb-aafb-de8c2f032cd7")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -12608,7 +13200,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "c83a0e5a-b485-4638-8e94-9165a65eb1b5")
+		(uuid "4252c179-6780-4453-a270-82a56dccf78e")
 		(property "Reference" "#PWR045"
 			(at 195.58 265.43 0)
 			(hide yes)
@@ -12654,11 +13246,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "5fbcc0dc-7481-4b11-afc0-1d9ce95ce808")
+			(uuid "901988f7-d717-466f-bd26-9b3417dd8dac")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR045")
 					(unit 1)
 				)
@@ -12673,7 +13265,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "73a3da1b-23ef-4892-8972-0bd03182ec5a")
+		(uuid "7c4489fe-7e90-4297-896c-b7005fda4aec")
 	)
 	(label "SPK_LN"
 		(at 195.58 226.06 0)
@@ -12683,7 +13275,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "7cdb558a-3f0e-44ba-b885-af28a7bf204a")
+		(uuid "2a8cf877-6186-4773-83e7-f398169dc850")
 	)
 	(wire
 		(pts
@@ -12693,7 +13285,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5dee2507-6226-4968-8da8-a3edf18c87fb")
+		(uuid "94068c79-b916-44c4-a734-6ebdbe7fa2ac")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -12705,7 +13297,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "fe4376dd-4d08-4e17-ad9d-da39e12f2c35")
+		(uuid "b7098cc3-121c-4393-ae81-ac09225372e5")
 		(property "Reference" "#PWR046"
 			(at 142.24 264.16 0)
 			(hide yes)
@@ -12751,11 +13343,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "1e14d5b7-5098-49c3-bf65-0405a6cac4d5")
+			(uuid "8680e6c7-11c2-47d6-8301-c978aa2ad313")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR046")
 					(unit 1)
 				)
@@ -12770,7 +13362,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3755c8eb-1606-4e02-a617-83a2c32843c5")
+		(uuid "29481ced-e14d-4487-b35a-d491eec50bce")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -12782,7 +13374,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "7e60351a-65a4-4ba7-9bb8-3f9a90b39041")
+		(uuid "b5f2493d-4baf-45d2-b67b-02a037a896ac")
 		(property "Reference" "#PWR047"
 			(at 142.24 242.57 0)
 			(hide yes)
@@ -12828,11 +13420,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "18d95ade-4046-46b6-82ca-a726f802e9ee")
+			(uuid "0bf94dc1-48a4-4e8d-b1a4-9bff3330672e")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR047")
 					(unit 1)
 				)
@@ -12847,7 +13439,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e91cf19c-2773-4e34-9068-fe468ad84608")
+		(uuid "2bf3d11f-6ec0-459a-8f50-69b38fc8c721")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -12859,7 +13451,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "07f78f47-55ca-4a9d-b95e-592c1f3e5c92")
+		(uuid "707ebd6d-7b01-4df9-826e-8c583951e2c1")
 		(property "Reference" "#PWR048"
 			(at 142.24 257.81 0)
 			(hide yes)
@@ -12905,11 +13497,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "68c43f99-900d-4193-9747-620e28eac327")
+			(uuid "57d11cb8-04d4-4657-a5ad-93cbe1642299")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR048")
 					(unit 1)
 				)
@@ -12924,7 +13516,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f7ce2351-c329-452f-afd0-36eb8d1c7ccb")
+		(uuid "bb64b7b6-9b38-4115-9669-4ec3f1f71bd1")
 	)
 	(label "AUD_INL"
 		(at 142.24 218.44 180)
@@ -12934,7 +13526,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "8e4fded5-8a04-426c-b95e-4e820c57768e")
+		(uuid "58863869-ceaa-4abe-95ed-dbe839768c9b")
 	)
 	(wire
 		(pts
@@ -12944,7 +13536,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "78539b77-e9fd-4800-a4a4-57b0449eb54b")
+		(uuid "b90c2d7d-afa9-4a93-afcf-183b491f75f2")
 	)
 	(label "AUD_VREF"
 		(at 142.24 233.68 180)
@@ -12954,11 +13546,11 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "c8eca4a2-50e9-4955-ab3e-97e4899e53c0")
+		(uuid "d9f7111a-5d07-4883-be90-cdc05218a671")
 	)
 	(no_connect
 		(at 144.78 276.86)
-		(uuid "26ab7861-5a04-4cef-9a99-437e7c4376fd")
+		(uuid "8884659a-8155-47e1-9120-a6f040b7e9e7")
 	)
 	(wire
 		(pts
@@ -12968,7 +13560,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2015a32d-5764-418f-96a8-c84e6c321651")
+		(uuid "8323c969-83aa-4856-a462-2209b6e760e8")
 	)
 	(label "AUD_INR"
 		(at 142.24 223.52 180)
@@ -12978,7 +13570,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "a2a1b9f0-84c8-4c49-bc83-5429bb420324")
+		(uuid "a03917dd-58af-4f7b-a222-3a817b6b600f")
 	)
 	(wire
 		(pts
@@ -12988,7 +13580,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2be7c509-7fa6-43cc-9b4e-f3eefec69bf6")
+		(uuid "6567fc74-f6e5-4bfd-b967-e2da1f982d1d")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -13000,7 +13592,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "e62bea16-f422-4cf2-b214-647f45e361b2")
+		(uuid "df49386e-bda6-40a3-a5f9-9167d57475af")
 		(property "Reference" "#PWR049"
 			(at 195.58 259.08 0)
 			(hide yes)
@@ -13046,11 +13638,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "3db40389-0a36-4172-8454-2d1078840e22")
+			(uuid "22ffa7da-84a7-42a1-bb97-a9eda2e4f086")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR049")
 					(unit 1)
 				)
@@ -13065,7 +13657,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "867cc639-4e91-4986-bbff-1499bd2dfbef")
+		(uuid "f876f1b8-6a1a-4b78-a994-1909cbec48c5")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -13077,7 +13669,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "2b122206-af75-49b5-bf18-4a1e95e0ecf7")
+		(uuid "c050eb6f-321c-4511-88d6-1435eeaa9a8f")
 		(property "Reference" "#PWR050"
 			(at 142.24 248.92 0)
 			(hide yes)
@@ -13123,11 +13715,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "fbb579e7-0d57-4b3e-9bec-f96620ef1182")
+			(uuid "4e89a816-13bf-40dc-aa30-f240290be432")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR050")
 					(unit 1)
 				)
@@ -13142,7 +13734,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "882a1d47-cef9-45c3-a1bf-7f3c608cc233")
+		(uuid "e7329693-3a0c-4c83-baf1-616cf19bd3f2")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -13154,7 +13746,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "9ad6f98a-433f-4c47-a4ca-185a1f55a3e0")
+		(uuid "8d4ec288-622e-4e67-b8b5-042f479004ab")
 		(property "Reference" "#PWR051"
 			(at 142.24 270.51 0)
 			(hide yes)
@@ -13200,11 +13792,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "e29bb6bd-6304-4e81-8966-45f09192a25d")
+			(uuid "68320a2b-68ac-4a9f-9b4e-8e1f56729fca")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR051")
 					(unit 1)
 				)
@@ -13219,7 +13811,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0a8f8d1c-0b7f-4bda-a191-aa91420fa99c")
+		(uuid "79635a47-96a1-407f-90e7-32abac14c0a8")
 	)
 	(label "SPK_RN"
 		(at 195.58 245.11 0)
@@ -13229,7 +13821,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "cf3b2f53-97c2-40a3-8ef9-ced9c92faa6f")
+		(uuid "f4f05eee-0124-44c1-b2f0-8156c421bfc1")
 	)
 	(wire
 		(pts
@@ -13239,7 +13831,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "10687bdb-d52a-4560-b624-ba3c5857821a")
+		(uuid "cece3592-db0d-485d-9489-a5f0886f8535")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -13251,7 +13843,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "2f188ce8-9320-47af-acec-e7021c60ca2f")
+		(uuid "912cec98-f5b2-4922-8298-3ae5f552e4c7")
 		(property "Reference" "#PWR052"
 			(at 195.58 271.78 0)
 			(hide yes)
@@ -13297,11 +13889,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "4f0e8ac8-114c-4ad9-a75e-760681f25cc5")
+			(uuid "bf7e506f-b372-40c4-a373-0e5b3a1ef82c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR052")
 					(unit 1)
 				)
@@ -13316,7 +13908,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "35ee56a2-34c0-4325-bff0-c078c183611b")
+		(uuid "e904070f-0479-4a71-a643-cf2daeee47fd")
 	)
 	(label "SPK_RP"
 		(at 195.58 237.49 0)
@@ -13326,7 +13918,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "e47740f7-4678-45be-9b1e-7d3783073f3f")
+		(uuid "6f066b3a-a25a-472c-acbd-cc07bfe02ad1")
 	)
 	(symbol
 		(lib_id "Device:C_Small")
@@ -13337,8 +13929,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "ba11bb2a-83de-47cd-b62a-aa89c8556a2e")
+		(dnp yes)
+		(uuid "1ce3db4f-2e33-48a4-9dbd-89e16de9fb5b")
 		(property "Reference" "C10"
 			(at 193.00 189.00 0)
 			(effects
@@ -13349,6 +13941,15 @@
 		)
 		(property "Value" "1µ"
 			(at 193.00 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C28323"
+			(at 193.00 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -13383,14 +13984,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "816ea516-3cc7-4579-aae9-c412b30d6f56")
+			(uuid "9a23c2ca-19e5-4daf-b0ee-8eb8fab9f6a4")
 		)
 		(pin "2"
-			(uuid "d7e91bca-4633-4312-8387-cfc53bc66b5c")
+			(uuid "f0f12eb9-37ee-4e30-b294-cd07432b323e")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C10")
 					(unit 1)
 				)
@@ -13405,7 +14006,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "fd48284c-bef0-443c-b7d8-ced8356e1173")
+		(uuid "3533c3fe-bee3-4862-828f-0fa64c1c329c")
 	)
 	(label "AUD_VREF"
 		(at 190.50 185.42 90)
@@ -13415,7 +14016,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "26b2cd5a-060a-414f-acde-492b1f7d2dfa")
+		(uuid "2c232fc0-d7f6-4e92-977e-bcc2094732f6")
 	)
 	(wire
 		(pts
@@ -13425,7 +14026,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "94a1fd9d-de21-4f93-bb13-147cd7ba5f6e")
+		(uuid "14c256f3-e029-41be-b956-c1ebcce1afcf")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -13437,7 +14038,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "f1cca915-7f1c-436c-812b-9a83a373c6b9")
+		(uuid "6872625a-ed82-4247-a2d7-3693c807c331")
 		(property "Reference" "#PWR053"
 			(at 190.50 195.58 0)
 			(hide yes)
@@ -13483,11 +14084,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "04032e62-558e-4c89-928d-24606e2daa03")
+			(uuid "686d12be-1517-49cd-86e0-9be1397dc52d")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR053")
 					(unit 1)
 				)
@@ -13503,8 +14104,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "e1017bad-1648-4467-aca7-0cd638c3e301")
+		(dnp yes)
+		(uuid "5a3ae73f-8b07-48f8-bb1c-602d2b21da4c")
 		(property "Reference" "C11"
 			(at 208.24 189.00 0)
 			(effects
@@ -13515,6 +14116,15 @@
 		)
 		(property "Value" "1µ"
 			(at 208.24 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C28323"
+			(at 208.24 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -13549,14 +14159,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "437f583b-edea-494a-a097-a4d45427ce13")
+			(uuid "ce391665-21fb-4451-8fdb-895aef5cca98")
 		)
 		(pin "2"
-			(uuid "5c30ae07-497c-4ba5-a815-b59efda00482")
+			(uuid "4aeaaac6-c3a5-4fc9-90c5-7ed883b7621c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C11")
 					(unit 1)
 				)
@@ -13571,7 +14181,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6e1e0c91-eab4-4ba8-85d2-5e6b8422bc44")
+		(uuid "077bf86c-14ec-4b6b-a01d-2314407ae598")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -13583,7 +14193,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "3d931a17-4ab6-4a7e-80f5-661a2e4bdd52")
+		(uuid "5d298e10-7f39-4170-a370-47e02f326ae2")
 		(property "Reference" "#PWR054"
 			(at 205.74 185.42 0)
 			(hide yes)
@@ -13629,11 +14239,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "3d4608cc-aa52-4895-9084-5cb43d6573b7")
+			(uuid "be1835a9-f9fd-4d11-b4ec-ce5813d5c0ce")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR054")
 					(unit 1)
 				)
@@ -13648,7 +14258,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "93199a02-98e0-4e62-be2a-7919965de80b")
+		(uuid "23e46b34-68d6-4f7b-8b3e-7709f757ec6c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -13660,7 +14270,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "edee2411-392c-426b-bb6e-132fb9c5c7f0")
+		(uuid "579eda2a-8e6a-4c45-af0d-e451219696e7")
 		(property "Reference" "#PWR055"
 			(at 205.74 195.58 0)
 			(hide yes)
@@ -13706,11 +14316,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "52d990a1-0b9d-4b58-8e69-01b2f6275dde")
+			(uuid "1b3177ec-5b20-4a21-bfb5-ba0095c6d86a")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR055")
 					(unit 1)
 				)
@@ -13726,8 +14336,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "9604ead8-58ed-432d-9dc8-eb4a59c6eda5")
+		(dnp yes)
+		(uuid "1ca1112b-b5c1-4609-a8fa-4b7beec36b79")
 		(property "Reference" "C12"
 			(at 223.48 189.00 0)
 			(effects
@@ -13738,6 +14348,15 @@
 		)
 		(property "Value" "1µ"
 			(at 223.48 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C28323"
+			(at 223.48 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -13772,14 +14391,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "af7838de-cb3a-468a-8839-77ce8c538573")
+			(uuid "73ef7893-da27-4219-8646-39dbc0f3960a")
 		)
 		(pin "2"
-			(uuid "7d0f6cc2-dcde-4f76-a12a-ec8388787220")
+			(uuid "651025ee-1580-4511-a789-1908199c1905")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C12")
 					(unit 1)
 				)
@@ -13794,7 +14413,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f660acdf-2719-4d07-bc82-a8cf4c2c4d63")
+		(uuid "1f1317d7-139c-46b5-bd32-9d98d88f4110")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -13806,7 +14425,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "ea241ac0-7346-4fa7-91da-74e56498b325")
+		(uuid "f5e89614-f318-4a70-b455-499f0b2ebd1f")
 		(property "Reference" "#PWR056"
 			(at 220.98 185.42 0)
 			(hide yes)
@@ -13852,11 +14471,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "a29a0208-901b-45b8-bd39-9a539ae497d9")
+			(uuid "40fa37f0-d4f6-4ac5-8dfb-ff0d1e8b8034")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR056")
 					(unit 1)
 				)
@@ -13871,7 +14490,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dbe0847a-297e-4a29-896a-7c12f4051e1a")
+		(uuid "f6284831-ee12-432d-b0cd-514562c77743")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -13883,7 +14502,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "eb5d046c-f70e-4b6c-b5ea-57a87a6b8c23")
+		(uuid "091a0300-6798-46cf-a5be-db57c1c821b8")
 		(property "Reference" "#PWR057"
 			(at 220.98 195.58 0)
 			(hide yes)
@@ -13929,11 +14548,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "f83de045-7ce7-4aa6-877f-d41e2f5c4e12")
+			(uuid "6683fbc9-948b-4be9-9fcd-7a44c714dc29")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR057")
 					(unit 1)
 				)
@@ -13949,8 +14568,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "a3e0101a-9622-4564-b75f-b6ffc5117e56")
+		(dnp yes)
+		(uuid "b47d40c8-19e1-41ea-b170-328e3c67577b")
 		(property "Reference" "C13"
 			(at 238.72 189.00 0)
 			(effects
@@ -13959,8 +14578,17 @@
 				)
 			)
 		)
-		(property "Value" "47µ / 10V"
+		(property "Value" "47µ / 16V"
 			(at 238.72 192.00 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C2932477"
+			(at 238.72 192.00 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -13995,14 +14623,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "e60cba99-0c8d-469e-81e5-22c76956aebb")
+			(uuid "cc674bc0-fdd5-4e10-960b-853054757077")
 		)
 		(pin "2"
-			(uuid "3c731e15-10aa-43fa-8406-0a10fc5df740")
+			(uuid "df949d12-b4a5-406b-afdd-77aac7ec309b")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C13")
 					(unit 1)
 				)
@@ -14017,7 +14645,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a3e6aafa-86ec-41c8-9cb8-2d1c211d325d")
+		(uuid "a74cb711-de93-4035-916d-ab33657214f7")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -14029,7 +14657,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "4cb34bd1-e1a0-47b7-9450-52ac123b9da5")
+		(uuid "13660b7e-30df-436a-87e6-5b96c4c599f1")
 		(property "Reference" "#PWR058"
 			(at 236.22 185.42 0)
 			(hide yes)
@@ -14075,11 +14703,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "f4bf9ecd-04e7-4642-b9be-6ad7a21987cf")
+			(uuid "5552d123-01eb-4751-8338-dba341a5e443")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR058")
 					(unit 1)
 				)
@@ -14094,7 +14722,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "997a8632-3fc2-4920-9378-458af319f6fb")
+		(uuid "f91a3ea6-6d61-4429-997f-1ab73fca73c3")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -14106,7 +14734,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "487a6015-07cd-485b-a972-4ddbfa3ca4fe")
+		(uuid "f40a4a6c-1fcd-4223-9738-3e4efdb00c1a")
 		(property "Reference" "#PWR059"
 			(at 236.22 195.58 0)
 			(hide yes)
@@ -14152,11 +14780,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "35a695d3-bed8-430b-b463-02388cac4e80")
+			(uuid "f21895c8-dea9-4a12-8109-108a3768ffd6")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR059")
 					(unit 1)
 				)
@@ -14172,8 +14800,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "21673d7a-c626-4d8b-ba39-bba278661991")
+		(dnp yes)
+		(uuid "0f39b7ea-2701-4691-bcac-af41572edc26")
 		(property "Reference" "J3"
 			(at 193.00 219.48 0)
 			(effects
@@ -14190,6 +14818,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C131337"
+			(at 193.00 222.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
 			(at 190.50 220.98 0)
 			(hide yes)
@@ -14218,14 +14855,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "f513a04f-85e9-4dbc-bd1f-49172bed8243")
+			(uuid "def005c9-7305-4ae8-91f8-91a1b951524c")
 		)
 		(pin "2"
-			(uuid "6af876ae-953c-4a89-9d92-d2137cca3b2c")
+			(uuid "7e8b287e-bf19-4f6d-8d0e-9899978ad9b2")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "J3")
 					(unit 1)
 				)
@@ -14240,7 +14877,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c755b253-e0aa-46e7-b924-f72ee806bb9e")
+		(uuid "9ae7202e-d9e5-4207-9da4-dd01c7d5d4a0")
 	)
 	(label "SPK_LP"
 		(at 182.88 227.33 180)
@@ -14250,7 +14887,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "ca6d1b54-24ee-4bf7-be17-5107d11c88a8")
+		(uuid "34421134-dc33-4b8e-b381-1b7c361ea9ed")
 	)
 	(wire
 		(pts
@@ -14260,7 +14897,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "29661551-1864-446c-967e-0b551e16be36")
+		(uuid "f8fc885a-e6a1-452c-94e4-c951e42f931d")
 	)
 	(label "SPK_LN"
 		(at 182.88 234.95 180)
@@ -14270,7 +14907,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "9b4853f1-e232-415d-b759-9ed99b0c9944")
+		(uuid "f82f5bb3-dae2-4e96-a93f-5ee241010cfc")
 	)
 	(symbol
 		(lib_id "PiZeroDPI:Speaker_pair")
@@ -14281,8 +14918,8 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
-		(uuid "6295bb7d-cc34-4bb4-9b03-f3bc598ba71d")
+		(dnp yes)
+		(uuid "6ebc2b36-65d7-4582-b46c-7d651b1b07d0")
 		(property "Reference" "J4"
 			(at 223.48 219.48 0)
 			(effects
@@ -14299,6 +14936,15 @@
 				)
 			)
 		)
+		(property "LCSC" "C131337"
+			(at 223.48 222.48 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Footprint" "Connector_JST:JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical"
 			(at 220.98 220.98 0)
 			(hide yes)
@@ -14327,14 +14973,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "6106da4f-da58-43e5-a76a-165123525cb5")
+			(uuid "246ef506-aedb-46d6-9c82-65a2417c1540")
 		)
 		(pin "2"
-			(uuid "1f12a66c-79dd-4cd1-aa77-159f0fda3f6f")
+			(uuid "bf54c873-2674-4630-87f4-67752f38bc93")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "J4")
 					(unit 1)
 				)
@@ -14349,7 +14995,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e02378d1-f1f8-4674-977c-c3b9d8a027ed")
+		(uuid "f2c93a85-6d30-4522-b2ac-845021f776f2")
 	)
 	(label "SPK_RP"
 		(at 213.36 227.33 180)
@@ -14359,7 +15005,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "b62cf9ba-45a7-42a7-a0aa-106620f466b6")
+		(uuid "ef5f1b9c-478c-4295-ab3c-f2e2df1ae510")
 	)
 	(wire
 		(pts
@@ -14369,7 +15015,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "54b03c88-b34b-4805-bbf5-b4805d847449")
+		(uuid "f995dedd-39fe-44a5-abb5-608b5c0f86b4")
 	)
 	(label "SPK_RN"
 		(at 213.36 234.95 180)
@@ -14379,7 +15025,7 @@
 			)
 			(justify right bottom)
 		)
-		(uuid "3bafadc8-1948-4ce9-9b6e-96c3717eae1f")
+		(uuid "6fdb82c4-b1d9-4788-bc78-96c89f8edb87")
 	)
 	(text "Power from the Pi header (feed the Pi's PWR micro-USB, 5 V 2.5 A)"
 		(exclude_from_sim no)
@@ -14391,7 +15037,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "5bc3e701-1513-433f-9a3e-32d1f7b11c18")
+		(uuid "ec6ccb99-ae78-4566-90a8-6721c3ada24d")
 	)
 	(symbol
 		(lib_id "Device:C_Small")
@@ -14403,7 +15049,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "397b5e83-ac56-4f5a-8f4d-40bba526ee74")
+		(uuid "d8f487fc-efb9-4e84-9ba9-9bde9ab5861f")
 		(property "Reference" "C1"
 			(at 251.42 242.34 0)
 			(effects
@@ -14414,6 +15060,15 @@
 		)
 		(property "Value" "22µ"
 			(at 251.42 245.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C12891"
+			(at 251.42 245.34 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14448,14 +15103,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "2e43f67b-613b-4407-a5b0-5a7c799e232d")
+			(uuid "0e0db0bc-a479-4484-8474-ca1532a6fd0f")
 		)
 		(pin "2"
-			(uuid "509eac68-7440-4542-80a5-426f511ac6c5")
+			(uuid "2ed0e95d-a6d0-4fcc-8016-3c8d2442cb6c")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C1")
 					(unit 1)
 				)
@@ -14470,7 +15125,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e23c716-1791-4c40-8e9a-85b69fd629ee")
+		(uuid "5ade3536-4ef1-41f4-911f-7880e486dad6")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -14482,7 +15137,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "5fd81994-f666-4675-bdff-6d9f02a70951")
+		(uuid "f612a11c-7533-4429-8435-7f783d9cc94d")
 		(property "Reference" "#PWR060"
 			(at 248.92 238.76 0)
 			(hide yes)
@@ -14528,11 +15183,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "109aa678-872e-4fa5-a90b-7bced9c36693")
+			(uuid "292d687c-cf0a-4eef-b7cf-09c5a62ff4a7")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR060")
 					(unit 1)
 				)
@@ -14547,7 +15202,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "55777f9b-93d4-469a-90e8-a19e16b5f682")
+		(uuid "4aa1acbc-2d0e-4c53-941e-c44ccdceb6af")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -14559,7 +15214,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "651c436a-a85a-4352-b0ac-c2a35cb2aead")
+		(uuid "171f0da1-380d-46e3-919a-abce114e0203")
 		(property "Reference" "#PWR061"
 			(at 248.92 248.92 0)
 			(hide yes)
@@ -14605,11 +15260,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "f34983b3-37ee-46a2-9edd-136bc470f88f")
+			(uuid "58b2d541-2dcc-4a45-91e4-c789ceb3e69a")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR061")
 					(unit 1)
 				)
@@ -14626,7 +15281,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "652692d8-62f9-4261-9be8-7720188a17b2")
+		(uuid "02fba7a7-5f0b-450b-b710-97fb55e26a4b")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x02")
@@ -14638,7 +15293,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "57254de2-9099-480a-a084-193d87846350")
+		(uuid "cd3f729a-e1fd-4ab3-bb64-01092e6efbc9")
 		(property "Reference" "J5"
 			(at 241.26 272.82 0)
 			(effects
@@ -14683,14 +15338,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "209c59b1-c82d-4051-aed8-978e01684464")
+			(uuid "9e3d54a4-7b6b-449c-bbd7-c71e2320bf3d")
 		)
 		(pin "2"
-			(uuid "2442dac8-b793-48bc-bb29-3710757bf344")
+			(uuid "b270b177-921c-4624-94a6-cb9e8c9828cf")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "J5")
 					(unit 1)
 				)
@@ -14705,7 +15360,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6ad3f200-b262-47c6-a27f-d0af8331cc86")
+		(uuid "fcbaf5f2-c14b-4dfd-95d6-30e8315d8812")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -14717,7 +15372,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "377631a3-f4f5-45c2-948b-855aa33729c5")
+		(uuid "9bf6ee9d-27e7-411d-acc3-cb1f97b1673a")
 		(property "Reference" "#PWR062"
 			(at 231.14 274.32 0)
 			(hide yes)
@@ -14763,11 +15418,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "9bb1a1a9-deb3-4a52-a2d3-bfb414ac0108")
+			(uuid "cdb5854a-9573-4a10-9260-1fb9e9244648")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR062")
 					(unit 1)
 				)
@@ -14782,7 +15437,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "421d6a82-6b01-4800-b9f8-357d2fdd2e88")
+		(uuid "2758e04c-bfda-49eb-83bd-9abd2546f2f8")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -14794,7 +15449,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "2616c63c-86a1-4ad0-ba3a-6e1d48130397")
+		(uuid "9f43c017-b7e3-4efa-b263-0a4da9fdc303")
 		(property "Reference" "#PWR063"
 			(at 231.14 276.86 0)
 			(hide yes)
@@ -14840,11 +15495,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "b48d97b6-ccf5-4df9-8bd4-b9a5cd69636d")
+			(uuid "e3b2eadb-fdd7-4aa8-9e81-09af1dfeea32")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR063")
 					(unit 1)
 				)
@@ -14861,7 +15516,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "5d055c1f-2cf1-4ba9-986f-871484beb3ac")
+		(uuid "0e672c97-b012-44f9-ac71-a7d099c1eee7")
 		(property "Reference" "C2"
 			(at 266.66 242.34 0)
 			(effects
@@ -14872,6 +15527,15 @@
 		)
 		(property "Value" "1µ"
 			(at 266.66 245.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C28323"
+			(at 266.66 245.34 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14906,14 +15570,14 @@
 			)
 		)
 		(pin "1"
-			(uuid "d1928828-a995-4a1b-930c-28ada0c623aa")
+			(uuid "5cd92c1a-84c2-4f93-901f-afed6982e3b3")
 		)
 		(pin "2"
-			(uuid "254aa0dc-b167-4d8b-a4aa-4d2d19441556")
+			(uuid "8aa57e0b-62d4-4b1a-b0b6-8bae8089eace")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "C2")
 					(unit 1)
 				)
@@ -14928,7 +15592,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0252a85d-280d-4e37-96b5-0804b6b246ea")
+		(uuid "fa5c9ca0-136c-48b8-b8d7-3cb61097e879")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -14940,7 +15604,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "dfa3ed20-197c-4d32-946a-74bbd6b90030")
+		(uuid "1a4c6b31-0b0c-49dc-a741-dce802bfd5d2")
 		(property "Reference" "#PWR064"
 			(at 264.16 238.76 0)
 			(hide yes)
@@ -14986,11 +15650,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "ae4b97cc-c444-475f-80d1-ed94c568a894")
+			(uuid "9643a21b-1728-481f-90ce-16c05dc1736a")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR064")
 					(unit 1)
 				)
@@ -15005,7 +15669,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "79b76e00-89a8-4b83-ab3d-378ebbfd3c1c")
+		(uuid "66500bec-e3eb-4e51-9250-dc12dd1a79fc")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -15017,7 +15681,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "76b8ffa3-a62c-492f-ad86-983d4a576f8f")
+		(uuid "9f0382a9-5b27-48ef-acca-34ea96bbffdd")
 		(property "Reference" "#PWR065"
 			(at 264.16 248.92 0)
 			(hide yes)
@@ -15063,11 +15727,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "68dcfd7f-d755-4b42-beb5-55c66b982f6a")
+			(uuid "7d95b62b-2cfb-4409-9bdc-d7d657eb8ce1")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR065")
 					(unit 1)
 				)
@@ -15084,7 +15748,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "75136be2-a817-4e02-9f95-b9bd9a2dd983")
+		(uuid "918bc38e-23ec-4190-aeb6-eeb05c17362c")
 		(property "Reference" "#FLG01"
 			(at 292.06 242.34 0)
 			(hide yes)
@@ -15131,11 +15795,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "84ea97db-33de-40da-8b32-d90d6b5962f7")
+			(uuid "2e5aa017-9b77-48e6-90cc-55d9a9158998")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#FLG01")
 					(unit 1)
 				)
@@ -15150,7 +15814,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "04495e36-6ef8-4aa0-9976-bd66632a6cb6")
+		(uuid "276020a9-6613-41b3-b6e5-1799f4887086")
 	)
 	(symbol
 		(lib_id "power:+5V")
@@ -15162,7 +15826,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "6c89647f-b0fe-4bc2-afed-5987ca590320")
+		(uuid "19a2c870-c15f-4806-bc6d-75178c4823ce")
 		(property "Reference" "#PWR066"
 			(at 289.56 246.38 0)
 			(hide yes)
@@ -15208,11 +15872,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6db4c535-d065-4e6c-ab40-9073b560ca17")
+			(uuid "98e9fc8d-3dce-4852-8e30-de2d39c0ee74")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR066")
 					(unit 1)
 				)
@@ -15229,7 +15893,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "46842057-7f01-46a3-ab13-b8757da4db8a")
+		(uuid "eed10801-3c2a-439e-bf30-c1234aca2659")
 		(property "Reference" "#FLG02"
 			(at 307.30 242.34 0)
 			(hide yes)
@@ -15276,11 +15940,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "6d998f09-1560-441e-8dad-17547456db57")
+			(uuid "2ec79cf2-7ea7-472d-a42c-2f2f922d9304")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#FLG02")
 					(unit 1)
 				)
@@ -15295,7 +15959,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac03bd85-179c-43ff-b30b-216518d5cd41")
+		(uuid "f96a65e3-853b-46d4-beb3-9e228cef28a6")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -15307,7 +15971,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "b888dd9c-f441-4077-9313-66224312e447")
+		(uuid "832e4590-1f42-4c1e-b74f-1be56f470827")
 		(property "Reference" "#PWR067"
 			(at 304.80 246.38 0)
 			(hide yes)
@@ -15353,11 +16017,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "acc457d6-0182-4026-9653-fd021d518d74")
+			(uuid "543203bf-44f7-4cab-97c6-191654fae9da")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR067")
 					(unit 1)
 				)
@@ -15374,7 +16038,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "a5614aa1-ee70-4ca4-8443-52057eb38d46")
+		(uuid "28607992-1600-4be5-a15d-ecad888bcb19")
 		(property "Reference" "#FLG03"
 			(at 322.54 242.34 0)
 			(hide yes)
@@ -15421,11 +16085,11 @@
 			)
 		)
 		(pin "1"
-			(uuid "46056d22-6686-4a84-9da6-e2ebca5fa781")
+			(uuid "58277187-f77e-4574-8ca3-b8ade8f83ec8")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#FLG03")
 					(unit 1)
 				)
@@ -15440,7 +16104,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b77b5edc-45cc-4a83-827d-edbf0ae96bba")
+		(uuid "8e7d260b-7c73-40e2-8538-8f5bce03e30c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -15452,7 +16116,7 @@
 		(on_board yes)
 		(in_pos_files no)
 		(dnp no)
-		(uuid "60cf1268-bb80-4d76-b5b6-cc63eecc411f")
+		(uuid "2c94f6bd-0c95-4cc4-a2db-0b305ecf37b5")
 		(property "Reference" "#PWR068"
 			(at 320.04 246.38 0)
 			(hide yes)
@@ -15498,18 +16162,1228 @@
 			)
 		)
 		(pin "1"
-			(uuid "40c0c114-025b-47ba-9952-efaed9ba307a")
+			(uuid "4e74f79f-2c72-429b-862a-6916817ae2be")
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "#PWR068")
 					(unit 1)
 				)
 			)
 		)
 	)
-	(text "Mounting: 4x M3 board corners, 4x M2.5 Pi Zero standoffs"
+	(text "NeoPixel out: GPIO10 (SPI0 MOSI) -> 5 V"
+		(exclude_from_sim no)
+		(at 325.00 138.00 0)
+		(effects
+			(font
+				(size 2.0 2.0)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "9ad1fbd6-7dd7-4453-8d16-3f8ba7c45896")
+	)
+	(text "Optional parts. Shares GPIO10 with JP2: leave JP2 open"
+		(exclude_from_sim no)
+		(at 325.00 142.00 0)
+		(effects
+			(font
+				(size 1.5 1.5)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "da44c39a-79e4-408d-acd2-625eab071754")
+	)
+	(symbol
+		(lib_id "74xGxx:74LVC1G125")
+		(at 350.52 160.02 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "e95488fe-78e1-4a3b-8537-4e34163322ba")
+		(property "Reference" "U5"
+			(at 353.02 158.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "74AHCT1G125"
+			(at 353.02 161.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C7484"
+			(at 353.02 161.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
+			(at 350.52 160.02 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/sn74ahct1g125.pdf"
+			(at 350.52 160.02 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 350.52 160.02 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "27fff5af-2207-4216-967c-128f675fa0f0")
+		)
+		(pin "2"
+			(uuid "ae0f0347-3449-41d7-a913-750fdb15e209")
+		)
+		(pin "3"
+			(uuid "2d2a0264-73fd-4fa2-b67d-f3aafe300595")
+		)
+		(pin "4"
+			(uuid "8109d82e-b5e1-43f2-bafc-ab56662649e5")
+		)
+		(pin "5"
+			(uuid "96c3e9ef-d0ad-4100-9e04-811671f71582")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "U5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 350.52 149.86) (xy 350.52 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8e95347e-2c2f-452e-afaa-81c7f53d5a43")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 350.52 147.32 180)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "361b6760-ca02-4f43-84f9-cc2547e12798")
+		(property "Reference" "#PWR069"
+			(at 350.52 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 350.52 150.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 350.52 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 350.52 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 350.52 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "23c16be2-d1e9-4c17-9707-a68f87f110c9")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR069")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 335.28 160.02) (xy 332.74 160.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "360ef16c-d8ae-4e72-bef4-8d904f382ef2")
+	)
+	(label "GPIO10"
+		(at 332.74 160.02 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "6882e06c-208f-4add-9c0e-3c7f379e541e")
+	)
+	(wire
+		(pts
+			(xy 345.44 170.18) (xy 345.44 172.72)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "28c9d97c-045e-46ff-8668-dc1ff5324192")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 345.44 172.72 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "de87dde6-3ce1-4149-8686-bfafdada4fa6")
+		(property "Reference" "#PWR070"
+			(at 345.44 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 345.44 175.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 345.44 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 345.44 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 345.44 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ed439cfc-e543-4272-8dc7-58bc0b9e8ac9")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR070")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 363.22 160.02) (xy 365.76 160.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e2990396-fabc-48b4-96d5-5c33c44a5bc3")
+	)
+	(label "NEO_BUF"
+		(at 365.76 160.02 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "d022767f-fe3d-434f-bf20-d697826fbbc8")
+	)
+	(wire
+		(pts
+			(xy 345.44 149.86) (xy 345.44 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "32acee76-f06a-4e73-bec9-bf2c5ce01bc5")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 345.44 147.32 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "02edf9e2-c841-47c4-9e42-16d44a85d6ed")
+		(property "Reference" "#PWR071"
+			(at 345.44 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 345.44 144.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 345.44 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 345.44 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 345.44 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "174a58fc-ffb9-4624-9ed9-874c2005457e")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR071")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_Small")
+		(at 375.92 149.86 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "ddf57c6f-b522-4b41-bfc1-7368f01bdc87")
+		(property "Reference" "C14"
+			(at 378.42 148.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100n"
+			(at 378.42 151.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C49678"
+			(at 378.42 151.36 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+			(at 375.92 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 375.92 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 375.92 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "443009a2-69f0-47f2-897e-aba57a196ac1")
+		)
+		(pin "2"
+			(uuid "e2b43d3f-3995-4a4c-a391-ae09fbe796d3")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "C14")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 375.92 147.32) (xy 375.92 144.78)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "823cda0f-545e-4a99-9631-04af9d3c1f0e")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 375.92 144.78 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "58557671-ecf1-4fa2-a684-6fa162e22069")
+		(property "Reference" "#PWR072"
+			(at 375.92 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 375.92 141.78 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 375.92 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 375.92 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 375.92 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8f180bf7-537e-4e34-87b2-c62ff5af503c")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR072")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 375.92 152.40) (xy 375.92 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3867af13-29e1-4493-8970-3633a9ad561d")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 375.92 154.94 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "ce26b16e-fe3e-45f5-b645-c1888d63fc58")
+		(property "Reference" "#PWR073"
+			(at 375.92 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 375.92 157.94 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 375.92 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 375.92 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 375.92 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "364e823a-9abf-4065-8bf1-ebe02f814f07")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR073")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R_Small")
+		(at 375.92 165.10 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "e8afcbf3-f910-45f2-8a98-972e8a984c22")
+		(property "Reference" "R14"
+			(at 378.42 163.60 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "330"
+			(at 378.42 166.60 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C17630"
+			(at 378.42 166.60 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric"
+			(at 375.92 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 375.92 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 375.92 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "cd9adb62-e772-44cb-883c-245df473e9dd")
+		)
+		(pin "2"
+			(uuid "ec2d69ba-bb05-42b9-83c8-d2c94380e52c")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "R14")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 375.92 162.56) (xy 375.92 160.02)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "554423a6-8fe6-4162-a3d8-6ba15f23b8ea")
+	)
+	(label "NEO_BUF"
+		(at 375.92 160.02 90)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "1451e8a0-0f28-4702-a19d-eee229567d5c")
+	)
+	(wire
+		(pts
+			(xy 375.92 167.64) (xy 375.92 170.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "96ec64f6-3491-4925-9555-81873d4afb10")
+	)
+	(label "NEO_DIN"
+		(at 375.92 170.18 270)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "796d52bb-9b0e-450c-9b0e-ccdaf32d1abc")
+	)
+	(symbol
+		(lib_id "Device:C_Small")
+		(at 391.16 149.86 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "fa2952b2-b14a-4a2a-b08d-fa47a5b36211")
+		(property "Reference" "C15"
+			(at 393.66 148.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10µ"
+			(at 393.66 151.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C15850"
+			(at 393.66 151.36 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
+			(at 391.16 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 391.16 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 391.16 149.86 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "586382f2-9231-494f-920d-05c63296c479")
+		)
+		(pin "2"
+			(uuid "43774bbc-799a-4edb-96ad-c2c6acd43c2c")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "C15")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 391.16 147.32) (xy 391.16 144.78)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "64ff4dc1-7d2d-4d83-9469-94103dbd2171")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 391.16 144.78 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "d682de7a-d6ff-46db-b835-ef4c6b772575")
+		(property "Reference" "#PWR074"
+			(at 391.16 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 391.16 141.78 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 391.16 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 391.16 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 391.16 144.78 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ee96c083-c2ea-4797-bf52-305e113cdc9f")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR074")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 391.16 152.40) (xy 391.16 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0731f710-322f-49fc-a5f6-af582c0b1fbe")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 391.16 154.94 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "e45f3bca-db70-4720-8823-9ec8a9884170")
+		(property "Reference" "#PWR075"
+			(at 391.16 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 391.16 157.94 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 391.16 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 391.16 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 391.16 154.94 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "c072ce36-c01b-408f-8ac9-66e802d4e6e6")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR075")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x03")
+		(at 403.86 165.10 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "671b30d4-e57b-4d70-984a-ccc18b46ea02")
+		(property "Reference" "J6"
+			(at 406.36 163.60 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "NEOPIXEL"
+			(at 406.36 166.60 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
+			(at 403.86 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 403.86 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 403.86 165.10 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2264fe6b-e365-4353-ac90-6f5e06fdf5eb")
+		)
+		(pin "2"
+			(uuid "b7027dfa-4f60-40a1-affe-c15a010454da")
+		)
+		(pin "3"
+			(uuid "c14e4ff2-e76e-4a05-8208-6f210ff90918")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "J6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 398.78 162.56) (xy 396.24 162.56)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9c732820-da6b-4734-9db6-09d220283ea1")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 396.24 162.56 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "04044e74-e954-4679-ba9f-509b59999512")
+		(property "Reference" "#PWR076"
+			(at 396.24 162.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "+5V"
+			(at 396.24 159.56 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 396.24 162.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 396.24 162.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 396.24 162.56 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "114e5e98-46a8-49b0-b9fe-8de502e24338")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR076")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 398.78 165.10) (xy 396.24 165.10)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "70ee8b29-8ed8-4446-9070-94bf6ea89911")
+	)
+	(label "NEO_DIN"
+		(at 396.24 165.10 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ec004704-d001-4b43-8f71-37ab15f5d1e4")
+	)
+	(wire
+		(pts
+			(xy 398.78 167.64) (xy 396.24 167.64)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a49c8ad6-a525-4076-9d3d-defb1316ed51")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 396.24 167.64 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "d6c157c3-3a80-44ba-8be0-b401d405f6da")
+		(property "Reference" "#PWR077"
+			(at 396.24 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 396.24 170.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 396.24 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 396.24 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 396.24 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f5d8717e-e8b7-43d4-8437-387f447de574")
+		)
+		(instances
+			(project "PiZeroDPI"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
+					(reference "#PWR077")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(text "Mounting: 4x M2.5, the Pi Zero's hole pattern (pHAT outline, 65 x 30 mm)"
 		(exclude_from_sim no)
 		(at 120.00 250.00 0)
 		(effects
@@ -15519,7 +17393,7 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "25951ee3-c56a-40f6-93b6-1e1ffaca198a")
+		(uuid "7b17b912-01e2-4e71-9d69-1322d3a2c73c")
 	)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
@@ -15531,7 +17405,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "830d0174-f31f-4448-b22a-a23e494e15c0")
+		(uuid "215b299a-a24c-4481-af96-7c2f8d759063")
 		(property "Reference" "H1"
 			(at 126.96 260.12 0)
 			(effects
@@ -15540,7 +17414,7 @@
 				)
 			)
 		)
-		(property "Value" "M3"
+		(property "Value" "M2.5"
 			(at 126.96 263.12 0)
 			(effects
 				(font
@@ -15548,7 +17422,7 @@
 				)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
 			(at 124.46 261.62 0)
 			(hide yes)
 			(effects
@@ -15577,7 +17451,7 @@
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "H1")
 					(unit 1)
 				)
@@ -15594,7 +17468,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "d2296c95-b704-4001-856a-38d6aaece068")
+		(uuid "7016c327-8d9a-49fe-8f07-7fcb7b931391")
 		(property "Reference" "H2"
 			(at 139.66 260.12 0)
 			(effects
@@ -15603,7 +17477,7 @@
 				)
 			)
 		)
-		(property "Value" "M3"
+		(property "Value" "M2.5"
 			(at 139.66 263.12 0)
 			(effects
 				(font
@@ -15611,7 +17485,7 @@
 				)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
 			(at 137.16 261.62 0)
 			(hide yes)
 			(effects
@@ -15640,7 +17514,7 @@
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "H2")
 					(unit 1)
 				)
@@ -15657,7 +17531,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "b3def03e-dd11-4e0b-b200-3e01c6949c3f")
+		(uuid "1ee87258-2f43-4ebe-b70a-8bdfd6efe1a5")
 		(property "Reference" "H3"
 			(at 152.36 260.12 0)
 			(effects
@@ -15666,7 +17540,7 @@
 				)
 			)
 		)
-		(property "Value" "M3"
+		(property "Value" "M2.5"
 			(at 152.36 263.12 0)
 			(effects
 				(font
@@ -15674,7 +17548,7 @@
 				)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
 			(at 149.86 261.62 0)
 			(hide yes)
 			(effects
@@ -15703,7 +17577,7 @@
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "H3")
 					(unit 1)
 				)
@@ -15720,7 +17594,7 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "79a350e4-690a-43bc-b073-f22b27763070")
+		(uuid "cc7a201f-9c2e-4eb6-8ebb-2ad04c853676")
 		(property "Reference" "H4"
 			(at 162.52 260.12 0)
 			(effects
@@ -15729,7 +17603,7 @@
 				)
 			)
 		)
-		(property "Value" "M3"
+		(property "Value" "M2.5"
 			(at 162.52 263.12 0)
 			(effects
 				(font
@@ -15737,7 +17611,7 @@
 				)
 			)
 		)
-		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
 			(at 160.02 261.62 0)
 			(hide yes)
 			(effects
@@ -15766,260 +17640,8 @@
 		)
 		(instances
 			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
+				(path "/da5a2830-7f56-4abd-bdc3-7b58f27a0758"
 					(reference "H4")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 124.46 274.32 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "a735f573-91fa-4254-8021-fec5948dd74d")
-		(property "Reference" "H5"
-			(at 126.96 272.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "M2.5"
-			(at 126.96 275.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
-			(at 124.46 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 124.46 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 124.46 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(instances
-			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
-					(reference "H5")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 137.16 274.32 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "6640195b-a218-4d07-b859-64c2a10e8e38")
-		(property "Reference" "H6"
-			(at 139.66 272.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "M2.5"
-			(at 139.66 275.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
-			(at 137.16 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 137.16 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 137.16 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(instances
-			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
-					(reference "H6")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 149.86 274.32 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "a9d4ca11-5a5b-40b3-b351-b007b868f471")
-		(property "Reference" "H7"
-			(at 152.36 272.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "M2.5"
-			(at 152.36 275.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
-			(at 149.86 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 149.86 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 149.86 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(instances
-			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
-					(reference "H7")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Mechanical:MountingHole")
-		(at 160.02 274.32 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "ea725df0-8280-4ed1-bf73-9fb3155e21b1")
-		(property "Reference" "H8"
-			(at 162.52 272.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "M2.5"
-			(at 162.52 275.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "MountingHole:MountingHole_2.7mm_M2.5"
-			(at 160.02 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 160.02 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 160.02 274.32 0)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(instances
-			(project "PiZeroDPI"
-				(path "/7b0c5187-5dbb-4093-a400-e43172f8cecf"
-					(reference "H8")
 					(unit 1)
 				)
 			)
