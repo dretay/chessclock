@@ -76,12 +76,43 @@ def clock_versions():
     return json.loads(body)
 
 
+def offer_publish(apps):
+    """Let the user approve one batch and keep the terminal available for signing."""
+    if not apps or not sys.stdin.isatty():
+        return True
+    print("\nLocal app versions available to publish:")
+    for name, version in apps.items():
+        print(f"  {name} {version}")
+    try:
+        answer = input("Publish these versions from this checkout to GitHub? [y/N] ")
+    except EOFError:
+        return True
+    if answer.strip().lower() not in ("y", "yes"):
+        return True
+
+    cmd = [sys.executable, str(ROOT / "tools/apps/publish.py"), *apps]
+    try:
+        result = subprocess.run(cmd, cwd=ROOT, check=False)
+    except OSError as exc:
+        print(f"Could not start publish.py: {exc}", file=sys.stderr)
+        return False
+    if result.returncode:
+        print(f"publish.py exited with status {result.returncode}.", file=sys.stderr)
+        return False
+    return True
+
+
 def main():
     desktop = {p.parent.name: json.loads(p.read_text())["version"]
                for p in sorted((ROOT / "apps").glob("*/app.json"))}
     desktop["base"] = (ROOT / "board/licheepi_nano/VERSION").read_text().strip()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog="In a terminal, offer to publish selected app versions missing from or newer than the release catalog.",
+    )
     parser.add_argument("packages", nargs="*", help="package IDs or base (default: all)")
+    parser.add_argument("--fix", action="store_true",
+                        help="bump changed apps to the next release version when needed, without publishing")
     args = parser.parse_args()
     names = args.packages or sorted(desktop)
     for name in names:
@@ -107,6 +138,7 @@ def main():
         unknown = True
 
     print(f"\n{'Package':16} {'Desktop':12} {'Release':12} {'Clock':12} Result")
+    apps_to_publish = {}
     for name in names:
         here = desktop[name]
         installed = "unknown" if clock is None else clock.get(name) or "missing"
@@ -124,9 +156,23 @@ def main():
                 if info["changed"]:
                     notes.append(f"{len(info['changed'])} package file(s) differ from release")
                     different = True
+                if args.fix and info["blocked"] and not info["unknown"]:
+                    next_version = info["next"]
+                    try:
+                        published.set_version(name, next_version)
+                    except (ValueError, OSError) as exc:
+                        notes.append(f"version bump failed ({exc})")
+                        unknown = True
+                    else:
+                        notes.append(f"bumped {here} to {next_version}")
+                        here = desktop[name] = next_version
+                        info["ready"] = True
                 if info["unknown"]:
                     notes.append("release files unverified")
                     unknown = True
+                if info["ready"]:
+                    notes.append("ready to publish")
+                    apps_to_publish[name] = here
         for label, version in (("release", release), ("clock", installed)):
             if version == "unknown":
                 notes.append(label + " unverified")
@@ -134,6 +180,8 @@ def main():
                 notes.append(label + " differs")
                 different = True
         print(f"{name:16} {here:12} {release:12} {installed:12} {', '.join(notes) or 'versions match'}")
+    if not args.fix and not offer_publish(apps_to_publish):
+        return 2
     return 2 if unknown else int(different)
 
 

@@ -161,6 +161,8 @@ only an app whose `.signature` checks out against the trusted keys, and its runt
 brew install gh && gh auth login                 # once: the GitHub CLI
 tools/apps/publish.py system countdown castle cruise chess
 tools/apps/publish.py --install castle           # ... and onto the frame on USB too (one passphrase)
+tools/apps/check_versions.py                    # compare versions and offer to publish unpublished app versions
+tools/apps/check_versions.py --fix voxel        # bump the version if package files changed and need a bump
 ```
 
 `publish.py` packs and signs each app, makes a GitHub release `ID-VERSION` with its tarball and
@@ -178,6 +180,13 @@ boards install the catalog's updates by themselves ([system](system.md), "Update
 apps turns it off). `tools/test/test_catalog.py` runs it all against a local
 server. `tools/apps/published.py` says, for each app, whether it changed since its published version
 (the Scene Builder's Publish does the same, and publishes from there).
+In a terminal, `tools/apps/check_versions.py [APP ...]` lists app versions
+eligible for publication and asks before running the same signing and publishing
+workflow. A newer local version or an app missing from the catalog is eligible.
+The base system remains a version check, and the publish prompt requires a terminal.
+Use `--fix` to bump changed apps to the next patch version after the published
+version when their local version is too low to publish. This mode skips the
+publish prompt.
 
 **Keys:** the private key never goes in the repository (`*.pem` is ignored); `trusted.keys` can hold
 several, so a new key can be added in one base-system update and the old one removed in a later one.
