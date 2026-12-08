@@ -1,8 +1,9 @@
 #!/bin/sh
-# Flash build/countdown.bin over SWD with a J-Link, reset, and run.
+# Flash the firmware over SWD with a J-Link, reset, and run.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-bin="$here/build/countdown.bin"
+# APP=clock (default) or APP=cruise, as for build.sh
+case ${APP:-clock} in clock) bin="$here/build/countdown.bin" ;; *) bin="$here/build-$APP/$APP.bin" ;; esac
 [ -f "$bin" ] || { echo "no $bin: run tools/build.sh first" >&2; exit 1; }
 cmd=$(mktemp)
 trap 'rm -f "$cmd"' EXIT

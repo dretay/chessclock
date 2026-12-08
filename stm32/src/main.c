@@ -49,6 +49,8 @@ int main(void)
         window_bad |= cycles_lost();
         uint32_t t0 = DWT->CYCCNT;
         ui_tick(HAL_GetTick());
+        static uint32_t last_bg_poll;
+        if (HAL_GetTick() - last_bg_poll > 500) { last_bg_poll = HAL_GetTick(); ui_poll_background(); }
         lv_timer_handler();
         uint32_t spent = DWT->CYCCNT - t0;
         busy += spent / 1000;                                   /* in k-cycles, so it can't overflow */

@@ -1,51 +1,249 @@
-# Countdown on an STM32F746 (experiment)
+# The countdown on an STM32F746 (experiment)
 
-The question: could the countdown run on a microcontroller, like Nintendo's Alarmo (STM32H730),
-instead of a Linux board? This ports **one** screen, the flip clock, to C + LVGL on the
-STM32F746IGT6 (216 MHz Cortex-M7) to measure frame rate, CPU, memory and porting effort. The F746 is
-slower than an H7, so a result that is good here is good on an H7.
+The question: could the countdown run on a microcontroller, like Nintendo's Alarmo (an STM32H730), instead of
+a Linux board? To find out, this folder ports it to the **STM32F746IGT6**, a 216 MHz Cortex-M7 with 320 KB of
+RAM. That chip is older and slower than an H7, so whatever runs well here runs well on an H7.
 
-Hardware: Waveshare **Open746I-C** (Core746I: STM32F746IGT6, 8 MB IS42S16400J SDRAM), Waveshare
-**7inch Capacitive Touch LCD (F)** (1024x600, GT911) on the FFC LCD connector, a **J-Link** on SWD.
+Two firmwares:
 
-## Build, flash, watch
+* **`APP=clock`:** the first stage, one flip-clock screen redone in C with LVGL, to measure the drawing cost.
+* **`APP=cruise`:** the real thing. The countdown apps' own drawing engine (`apps/system/fx/vacfx.c`, the
+  same file the Pi runs) is built for the microcontroller, with vacation.py's countdown loop ported to C. It
+  covers:
+  * the living scene, the flip cards and fireworks;
+  * touch, and Settings (press and hold for 2 s);
+  * the chip's real-time clock, and settings saved in flash.
 
-    tools/fetch_deps.sh      # ST CMSIS + HAL, SEGGER RTT, LVGL 9.6 (pinned) into third_party/
-    tools/build.sh           # render-only build -> build/countdown.bin
-    tools/flash.sh           # J-Link: load, verify, run
-    tools/log.sh             # RTT log: frames/s, busy %, worst frame, pixels per frame
+  Any app whose picture is a scene can be loaded: cruise, castle, epcot, universal, new-york-city and
+  backpacking. Each one is a "scene pack" that tools on the Mac make from the app's own files.
 
-The RTT block lives in DTCM (uncached), or the J-Link reads stale data; `JLinkRTTLogger` still
-won't find it on this part, so `log.sh` reads it through the GDB server's telnet port.
+## Hardware
 
-Needs STM32CubeCLT (arm-none-eabi-gcc is found in /opt/ST/STM32CubeCLT_*), CMake, Ninja, J-Link.
+| Part | Notes |
+|---|---|
+| Waveshare **Open746I-C** | Core746I module: STM32F746IGT6, 8 MB IS42S16400J SDRAM, 8 MHz and 32.768 kHz crystals |
+| Waveshare **7inch Capacitive Touch LCD (F)** | 1024x600, GT811 touch controller, on the board's FFC LCD connector |
+| A SEGGER **J-Link** | on the board's 20-pin JTAG/SWD header; it flashes, loads the scene packs and carries the log |
+| 5 V power | the board's own power input (the J-Link doesn't power it) |
 
-## Stages
+The board has no battery on the clock's backup supply (VBAT): the time survives a reset but not a power cut.
 
-1. **Render only (works now).** No board pins needed: clocks from the internal oscillator, the
-   flip clock renders into SRAM, the flush just counts, and timing goes out over RTT through the J-Link. This
-   measures LVGL's drawing cost on its own. `DEMO_FAST` (ui.c) flips the day cards every 3 s so all nine
-   cards animate together, the worst case.
-2. **On the panel.** `tools/build.sh -DWITH_DISPLAY=ON` adds SDRAM (8 MB on FMC bank 2 at 0xD0000000,
-   uncached via the MPU, checked at boot; frame buffer 1.2 MB), LTDC at 1024x600 RGB565 and DMA2D copies.
-   Pins, timings, crystal (8 MHz HSE) and SDRAM settings come from Waveshare's demo
-   `29.LCD-Display/3.display 1024x600` (its CubeMX files; the BSP pin code there is Discovery-kit leftover).
-3. **Next:** big card digits (`tools/gen_fonts.sh`, Arvo Bold via lv_font_conv; uses Montserrat 48 until
-   run), a photo background from QSPI flash (W25Q128), GT911 touch, RTC.
+## Software on the Mac
 
-## What to record
+* **[STM32CubeCLT](https://www.st.com/en/development-tools/stm32cubeclt.html):** the scripts find
+  `arm-none-eabi-gcc` and `gdb` in `/opt/ST/STM32CubeCLT_*`.
+* **[J-Link Software](https://www.segger.com/downloads/jlink/):** `JLinkExe` and `JLinkGDBServerCLExe`, on
+  `PATH` or in `/Applications/SEGGER`.
+* **CMake and Ninja:** `brew install cmake ninja`.
+* **The repository's Python:** `tools/setup.sh` at the top of the repository, used for the scene packs.
 
-Runs of 7 Dec 2026 (DMA2D on, Montserrat 48 digits, gradient background; panel at 32 MHz / 37.5 Hz):
+`tools/build.sh` runs `tools/fetch_deps.sh` the first time. It fetches ST's CMSIS and HAL, SEGGER RTT and
+LVGL 9.6 (pinned versions) into `third_party/`.
+
+## Flashing the cruise countdown
+
+All commands run from `stm32/`. Wire the J-Link to the board and power both, then:
+
+```sh
+# 1. the firmware: build, then write it to the chip's flash (it stays there)
+APP=cruise tools/build.sh                 # -> build-cruise/cruise.bin (must stay under 128 KB: checked)
+APP=cruise tools/flash.sh                 # J-Link: load, verify, reset, run
+
+# 2. the scene: make the app's scene pack, then load it
+uv run python tools/make_scene_pack.py ../apps/cruise build-cruise/cruise.pack
+tools/load_pack.sh build-cruise/cruise.pack
+```
+
+After step 1 the panel stays black, and the log says "waiting for the scene pack" until step 2 loads it.
+`load_pack.sh` does two things, then restarts the chip:
+
+* it writes the biggest pictures that fit (`cruise-flash.bin`, up to 768 KB) into the chip's flash, where
+  they stay;
+* it writes the rest (`cruise.pack`, up to 3.9 MB) into SDRAM.
+
+The countdown starts a moment after the restart.
+
+**Another app.** Make its pack and load it. The firmware is the same for every app, so it doesn't need
+flashing again:
+
+```sh
+uv run python tools/make_scene_pack.py ../apps/epcot build-cruise/epcot.pack
+tools/load_pack.sh build-cruise/epcot.pack
+```
+
+**After a power cut,** SDRAM is empty: reload the pack. `FLASH=0` skips rewriting the part that is still in
+flash:
+
+```sh
+FLASH=0 tools/load_pack.sh build-cruise/cruise.pack
+```
+
+**Re-flashing the firmware** (step 1) leaves the pack's flash part and the saved settings alone, because
+they're in other flash sectors. It does restart the chip, which reads the SDRAM pack again; that pack is
+still there unless the power went off.
+
+### Using it
+
+* **Press and hold the screen for 2 s.** A bar fills under the cards, then Settings opens. It has:
+  * **the trip's date;**
+  * **Device ›:** today's date and time, which sets the clock;
+  * **Fireworks ›:** random bursts, a nightly show, both or off; how often; the show's time; "Demo show on
+    exit";
+  * **Theme ›:** the app's own setting: the ship to follow, or the rides.
+
+  **Save** keeps the changes in flash. Settings cancels by itself after 90 s untouched.
+* **The clock** starts at 2026-12-08 12:00 if it was never set or lost power. Set the real time in
+  Settings › Device after every power cut.
+* **Saved settings belong to the board, not to the app.** After switching apps, set the date and theme
+  again.
+
+### The log, and commands
+
+```sh
+APP=cruise tools/log.sh        # the live log (RTT through the J-Link); type commands into it
+APP=cruise tools/dump_log.sh   # what's new in the log, read from RAM: a fallback when log.sh shows nothing
+```
+
+Every 10 s the log shows frames per second, how busy the drawing is, the hour, and the time spent copying to
+the panel. Commands typed into `log.sh`:
+
+| Command | Does |
+|---|---|
+| `fw`, `show` | some fireworks, or the nightly show |
+| `birds`, `dolphins` | the scene's birds or dolphins |
+| `settings` | opens Settings, as a press and hold does |
+| `hour 21.5` | holds the picture at that hour |
+| `lapse 240` | a whole day in 240 s, for a demo; `lapse 0` returns to real time |
+| `now 2027-02-15 15:50` | sets the clock |
+| `trip 2027-02-16` | the trip's date, until the next start (Settings saves it) |
+| `redraw`, `stats` | resend the whole picture to the panel; the engine's timing |
+
+### Where things are
+
+| Memory | Holds |
+|---|---|
+| flash `0x08000000` | the firmware, at most 128 KB (sectors 0-3) |
+| flash `0x08020000` | the saved settings (sector 4; Save erases and rewrites it) |
+| flash `0x08040000` | the scene pack's flash part, up to 768 KB (sectors 5-7) |
+| SDRAM `0xD0000000` | the engine's 800x480 frame (bank 0), then its heap: the blended scene, the cards (~1.6 MB) |
+| SDRAM `0xD0300000` | the scene pack, up to 3.9 MB |
+| SDRAM `0xD06D4000` | the panel's 1024x600 RGB565 buffer (uncached) |
+
+A pack (format `VPK1`) holds the day, dusk and night pictures as RGB565, the water and mask, the window lights,
+and the cards pre-scaled. With them come:
+
+* `setup.bin`: the engine calls that vacation.py makes from the theme;
+* `countdown.bin`: the app's labels, its time of day and its default settings;
+* `theme.txt`: the options for the Theme page;
+* `ui.bin.gz`: the Settings text, cut down to what these pages use (190 KB).
+
+## How the cruise port works
+
+* **The engine is unchanged in what it draws.** Builds with `VACFX_MCU` and `VFX_PIX16` change only three
+  things:
+  * it keeps 16-bit (RGB565) pixels throughout, which halves memory traffic;
+  * it reads files from the pack, not a filesystem;
+  * it reports which rows changed instead of writing to a Linux frame buffer.
+
+  The Linux build stays 32-bit and draws byte for byte as before; `tools/test/check.py` compares all the
+  renders.
+* **`src/cruise/port.c`** is everything chip-specific that the engine needs: the pack lookup, `malloc` in
+  SDRAM, the log, the time, and the copy to the panel.
+* **No tearing.** The engine draws into its own frame. Each frame, only the changed rows are copied to the
+  panel buffer, and only once the panel's scan-out is clear of them.
+* **800x480 stretched to 1024x600** during that copy:
+  * **across:** the CPU converts 25 source pixels to 32 panel pixels at a time, with constant weights,
+    into a 4-row ring in fast internal RAM;
+  * **down:** the DMA2D blends the two ring rows around each panel row.
+
+  About 24 us per panel row, for the changed parts only.
+* **Touch:** the GT811 on a bit-banged I2C bus (PD12 and PD13, reset PD11, interrupt PD7). It's read only
+  after its interrupt fires; reading at other times returns garbage.
+* **The clock:** the RTC on the 32.768 kHz crystal, started only if it isn't already running.
+
+Source: `src/cruise/` (`cruise_main.c` is the loop, `settings.c` the Settings pages, `port.c` the port
+layer), and `src/hw/` (display, touch, RTC).
+
+## Results
+
+The cruise on the panel, 8 Dec 2026:
+
+| | |
+|---|---|
+| frames per second | 25 by day, 22-24 at night, about 18 while the light changes (dusk, dawn) |
+| CPU busy drawing | 45-50% (Epcot: 25-31%) |
+| copy to the panel | about 9 ms a frame: 380 rows, 190k pixels |
+| firmware | 115 KB of the 128 KB allowed |
+| SDRAM | full: the frame, a 1.6 MB heap, the 3.3 MB pack and the 1.2 MB panel buffer |
+
+The clock experiment, 7 Dec 2026 (LVGL; panel at 32 MHz, 37.5 Hz):
 
 | | render only | on the panel |
 |---|---|---|
-| frames/s with all cards flipping | 17.5 (what the animations ask for; not a limit) | 17.5 |
-| busy % (CPU in LVGL) | 3-8% | 4-8% (16% in the first 2 s: full-screen draw) |
-| worst frame (ms) | 10 (day cards flipping, ~16k px redrawn) | 12; full screen 63 |
-| copy to frame buffer (DMA2D) | | 1-4 ms per second |
-| flash / RAM used | 374 KB / 248 KB | 378 KB / 248 KB + 1.2 MB SDRAM |
-| hours spent porting | | |
+| CPU busy, all cards flipping | 3-8% | 4-8%; 7-10% with a photo and 150 px Arvo digits |
+| worst frame | 10 ms | 12 ms; 18 ms with photo and big digits; 78 ms for a full-screen draw |
+| flash / RAM | 374 KB / 248 KB | 378 KB / 248 KB plus 1.2 MB of SDRAM |
 
-The scan-out alone reads 1024 x 600 x 2 bytes x ~56 Hz = ~69 MB/s from a 16-bit SDRAM bus at 108 MHz
-(216 MB/s peak), so expect a photo background to be the hard part, as the water effect was on the
-F1C100s. If needed: lower the pixel clock (`LCD_PLLSAI*` in the board header) or use L8 layers.
+What it took to get there:
+
+* **Memory bandwidth, not the CPU, sets the pace.** The panel's scan-out alone reads about 46 MB/s from a
+  16-bit SDRAM bus. Two changes did more than any code change:
+  * turning on SDRAM read bursts, which took the copy from 54 to 34 us per row;
+  * keeping the streams in different SDRAM banks.
+* **8 MB of SDRAM is barely enough.** It fits only because the 16-bit engine needs half the memory, and the
+  largest pictures live in the chip's flash.
+* **About 40% of the screen changes every frame,** mostly the water. Copying only what changed is essential.
+
+### The clock firmware (`APP=clock`)
+
+```sh
+tools/build.sh                     # render only: measures LVGL's drawing, no panel -> build/countdown.bin
+tools/build.sh -DWITH_DISPLAY=ON   # on the panel: SDRAM, LTDC 1024x600 RGB565, DMA2D
+tools/flash.sh
+tools/log.sh
+```
+
+Photo background for it: `uv run python tools/make_bg.py [scene.rgb.gz|picture.png]`, then
+`tools/load_bg.sh`, which loads it at 0xD0200000. The card digits are Arvo Bold 150 px, from
+`tools/gen_fonts.sh`.
+
+## Not done
+
+* **Standalone running.** The pack lives in SDRAM and is lost at power-off. Keeping it needs permanent
+  storage: a QSPI flash chip (16 MB, about $1) or a microSD card.
+* **The screens between countdowns:** the ship map, ride waits and weather. Their drawing would work (it's
+  the same `vfx_ui_*` code Settings uses), but they need WiFi for their data and room for their pictures.
+* **WiFi:** none on this chip. It would take an ESP32 module as a coprocessor. So there's no catalog, no
+  updates and no network time.
+* **A coin cell on VBAT,** so the clock survives a power cut.
+* **The non-scene apps** (chess, the kids' apps, Cube school) would each be a C port.
+
+## ESP32: what this means for other microcontrollers
+
+Research done alongside the port (estimates, not measured):
+
+* **ESP32-S3 boards with a display** (800x480, 8 MB PSRAM, 16 MB flash, WiFi and touch built in, about $15-30
+  with the panel) are the cheapest that could work.
+  * **For:**
+    * the panel matches the art, so there's no stretch;
+    * the flash can be read in place, so the pictures stay there and free the RAM for two panel buffers
+      (no tearing by design);
+    * WiFi is on the chip.
+  * **Against:**
+    * PSRAM is slower than this SDRAM;
+    * there's no 2D accelerator;
+    * the RGB panel reads its buffer from PSRAM continuously.
+
+  The estimate is 15-20 fps.
+* **ESP32-P4** (two 400 MHz cores, up to 32 MB of faster PSRAM, a 2D accelerator, and an ESP32-C6 alongside for
+  WiFi) is the comfortable fit. The whole cruise app, map included, would fit without the memory juggling
+  done here. Boards like Elecrow's 7" 1024x600 cost about $70. Check the P4's chip revision before buying: v3
+  is the production one.
+* **Either way, only the port layer moves.** `port.c` and the display code would be rewritten for ESP-IDF,
+  and the pack would go into memory-mapped flash; `vacfx.c` stays as it is.
+
+**The conclusion so far:** ship on the Raspberry Pi Zero. Every app already runs there, with WiFi, the catalog,
+updates and the web remote. A microcontroller would save roughly $10-15 a unit and bring an instant start-up
+with no SD card to corrupt. But it means rewriting every app in C, which only pays off at thousands of units.
+This branch is the evidence that such a cost-down can be done later, and the target for it: 16-32 MB of RAM
+and a 2D accelerator.

@@ -3,6 +3,8 @@
  * down from a fixed value at boot. DEMO_FAST makes the day cards flip every few seconds too, the
  * worst case (all cards animating at once) for the frame-rate measurement. */
 #include <stdio.h>
+#include <string.h>
+#include "SEGGER_RTT.h"
 #include "ui.h"
 
 #ifndef DEMO_FAST
@@ -13,9 +15,12 @@
 
 #ifdef HAVE_CARD_FONT
 LV_FONT_DECLARE(font_card_150);
+LV_FONT_DECLARE(font_label_34);
 #define CARD_FONT (&font_card_150)
+#define LABEL_FONT (&font_label_34)
 #else
 #define CARD_FONT (&lv_font_montserrat_48)      /* until tools/gen_fonts.sh has been run */
+#define LABEL_FONT (&lv_font_montserrat_28)
 #endif
 
 #define FLIP_MS 160                             /* each half of the flip */
@@ -28,6 +33,7 @@ typedef struct {
 } card_t;
 
 static card_t days[3], hms[6];
+static lv_obj_t *screen;
 static void card_set(card_t *c, char d);
 
 static lv_obj_t *half(lv_obj_t *card, int16_t w, int16_t h2, bool lower, lv_color_t bg,
@@ -141,7 +147,7 @@ static lv_obj_t *caption(lv_obj_t *parent, const char *text, int16_t y, const lv
 
 void ui_create(lv_display_t *disp)
 {
-    lv_obj_t *scr = lv_display_get_screen_active(disp);
+    lv_obj_t *scr = screen = lv_display_get_screen_active(disp);
     lv_obj_set_scrollable(scr, false);
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x0B3D6B), 0);
     lv_obj_set_style_bg_grad_color(scr, lv_color_hex(0x3FA7B5), 0);
@@ -151,7 +157,7 @@ void ui_create(lv_display_t *disp)
     const int16_t W = 1024, dw = 170, dh = 220, gap = 16;
     int16_t x0 = (W - 3 * dw - 2 * gap) / 2;
     for (int i = 0; i < 3; i++) card_init(&days[i], scr, x0 + i * (dw + gap), 60, dw, dh, CARD_FONT);
-    caption(scr, "DAYS", 290, &lv_font_montserrat_28);
+    caption(scr, "DAYS", 290, LABEL_FONT);
 
     const int16_t hw = 80, hh = 110, hgap = 8, sep = 36;
     int16_t total = 6 * hw + 4 * hgap + 2 * sep, x = (W - total) / 2;
@@ -177,4 +183,29 @@ void ui_tick(uint32_t now_ms)
              (unsigned)(left / 3600 % 24), (unsigned)(left / 60 % 60), (unsigned)(left % 60));
     for (int i = 0; i < 3; i++) card_set(&days[i], buf[i]);
     for (int i = 0; i < 6; i++) card_set(&hms[i], buf[3 + i]);
+}
+
+void ui_poll_background(void)
+{
+#ifdef WITH_DISPLAY
+    static lv_image_dsc_t dsc;
+    static lv_obj_t *img;
+    const uint8_t *p = (const uint8_t *)BG_ADDR;
+    if (img || memcmp(p, "BG565\0\0\0", 8) != 0) return;
+    uint16_t w, h;
+    memcpy(&w, p + 8, 2); memcpy(&h, p + 10, 2);
+    if (w != 1024 || h != 600) return;
+
+    dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+    dsc.header.w = w; dsc.header.h = h;
+    dsc.header.stride = w * 2;
+    dsc.data_size = (uint32_t)w * h * 2;
+    dsc.data = p + 16;
+    img = lv_image_create(screen);
+    lv_image_set_src(img, &dsc);
+    lv_obj_set_pos(img, 0, 0);
+    lv_obj_move_background(img);
+    SEGGER_RTT_WriteString(0, "background: photo from SDRAM\n");
+#endif
 }

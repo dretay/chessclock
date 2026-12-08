@@ -36,7 +36,7 @@ SECTIONS
 
   /* First thing in RAM, so it lands in DTCM (0x20000000-0x2000FFFF), which the D-cache doesn't
    * cover: the J-Link reads the RTT log straight from RAM and would see stale cached data. */
-  .dtcm (NOLOAD) : { . = ALIGN(8); *(.rtt) *(.rtt*) . = ALIGN(8); } >RAM
+  .dtcm (NOLOAD) : { . = ALIGN(8); *(.rtt) *(.rtt*) *(.dtcm) *(.dtcm*) . = ALIGN(8); } >RAM
 
   _sidata = LOADADDR(.data);
   .data :
