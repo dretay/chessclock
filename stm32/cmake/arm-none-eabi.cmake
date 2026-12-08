@@ -1,0 +1,20 @@
+# Toolchain: the arm-none-eabi GCC from STM32CubeCLT (or any arm-none-eabi-gcc on PATH).
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+
+if(NOT DEFINED ARM_TOOLCHAIN_DIR)
+    file(GLOB _clt "/opt/ST/STM32CubeCLT_*/GNU-tools-for-STM32/bin")
+    if(_clt)
+        list(SORT _clt)
+        list(GET _clt -1 ARM_TOOLCHAIN_DIR)
+    endif()
+endif()
+if(ARM_TOOLCHAIN_DIR)
+    set(_p "${ARM_TOOLCHAIN_DIR}/")
+endif()
+
+set(CMAKE_C_COMPILER   ${_p}arm-none-eabi-gcc)
+set(CMAKE_ASM_COMPILER ${_p}arm-none-eabi-gcc)
+set(CMAKE_OBJCOPY      ${_p}arm-none-eabi-objcopy)
+set(CMAKE_SIZE         ${_p}arm-none-eabi-size)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
