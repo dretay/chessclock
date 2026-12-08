@@ -44,3 +44,4 @@ sim-out/
 .venv/
 # the boot splashes' previews (tools/themegen/app_splash.py)
 /apps/*/splash/preview.png
+stm32/build*
