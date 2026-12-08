@@ -5270,7 +5270,16 @@
 				)
 			)
 		)
-		(property "Footprint" "PiZeroDPI:PinSocket_2x20_P2.54mm_Vertical_PiFaceUp"
+		(property "LCSC" "C5249780"
+			(at 60.96 91.44 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "PiZeroDPI:PinSocket_2x20_P2.54mm_Vertical_THT_SMD_HATBottom"
 			(at 60.96 91.44 0)
 			(hide yes)
 			(effects

@@ -1,5 +1,4 @@
 Value,Designators,Footprint,LCSC Part #,When
-Pi Zero GPIO,J2,PinSocket_2x20_P2.54mm_Vertical_PiFaceUp,,"always: 2x20 female socket, 8.5 mm"
 100n,C14,C_0805_2012Metric,C49678,NeoPixel
 10µ,C15,C_0805_2012Metric,C15850,NeoPixel
 330,R14,R_0805_2012Metric,C17630,NeoPixel

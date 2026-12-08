@@ -5,8 +5,8 @@ sliding one piece every few seconds, beside a walnut chess-clock case showing
 the hour and minutes on two clock faces, with the pieces each side has lost
 in a tray below. On the hour, a pawn marches up and promotes into the new
 hour; each minute the case's plunger dips and the minute face flips over.
-Pressing and holding the (resistive) touchscreen for two seconds - the
-plunger sinks meanwhile - opens Settings: the time, daytime and night-time
+Pressing and holding the touchscreen for two seconds - the plunger sinks
+and a bar under the tray fills meanwhile - opens Settings: the time, daytime and night-time
 brightness, and turning the display upside down. A quick tap shows the
 game's name again.
 
@@ -584,6 +584,8 @@ class ClockPanel:
         self.faces = {"hour": (m, top, w - m, top + face_h),
                       "minute": (m, top + face_h + gap, w - m, top + 2 * face_h + gap)}
         self.tray = (m, top + 2 * face_h + gap + int(h * 0.03), w - m, h - int(h * 0.03))
+        bar = max(4, h // 80)                                 # press and hold: a bar under the tray fills
+        self.hold_rect = (m, h - (int(h * 0.03) + bar) // 2 - 1, w - m, h - (int(h * 0.03) - bar) // 2 - 1)
         self.border = max(4, w // 55)
         fw = w - 2 * m - 2 * self.border
         ref = font(REF_SIZE, True)
@@ -630,6 +632,16 @@ class ClockPanel:
         self._draw_plunger(ImageDraw.Draw(img), int(self.press_depth * pressed),
                            *self.plunger_rect[:2])
         return img, self.x0 + self.plunger_rect[0], self.y0 + self.plunger_rect[1]
+
+    def hold_bar(self, k):
+        """(image, x, y) of the hold bar k of the way full (0: just the case, as it was)."""
+        img = self.case.crop(self.hold_rect)
+        if k > 0:
+            img = img.point(lambda v: v * 140 >> 8)
+            fill = int(round(img.width * k))
+            if fill:
+                ImageDraw.Draw(img).rectangle((0, 0, fill - 1, img.height - 1), fill=FACE)
+        return img, self.x0 + self.hold_rect[0], self.y0 + self.hold_rect[1]
 
     def _box(self, rect):
         """The case behind rect, with an empty cream face drawn on it."""
@@ -825,6 +837,57 @@ class WithRemote:
     def __getattr__(self, name):                                   # (samples, cfg, ...: the chip's)
         if self.real is None: raise AttributeError(name)
         return getattr(self.real, name)
+
+
+class EvdevTouch:
+    """Without the chip (the Pi Zero W's USB touch screen, say): the system package's driver for a Linux
+    input device (vacation_touch.EvdevTouch, as every other app uses), with this app's ways: presses as
+    (kind, x, y, raw_x, raw_y), turned with the screen, and samples non-empty while a press is on."""
+
+    rotated = False
+
+    def __init__(self, real):
+        self.real = real
+
+    @classmethod
+    def open(cls, width, height):
+        system = os.environ.get("APP_SYSTEM") or "/apps/system"
+        if not os.path.isdir("/sys/class/input") or not os.path.isdir(system):
+            return None
+        if system not in sys.path:
+            sys.path.insert(1, system)
+        try:
+            import vacation_touch
+        except ImportError as e:
+            print("fbclock: no touch driver in %s: %s" % (system, e), flush=True)
+            return None
+        conf = {}
+        for path in (CONFIG_FILE, DEVICE_FILE):    # (the device's calibration, if it has one, wins)
+            try:
+                with open(path) as f:
+                    for line in f:
+                        k, _, v = line.partition("=")
+                        if k.strip().startswith("TOUCH_"):
+                            conf[k.strip()] = v.strip()
+            except OSError:
+                pass
+        return cls(vacation_touch.EvdevTouch(conf, width, height))
+
+    @property
+    def samples(self):
+        return [self.real.pos] if self.real.down else []
+
+    @property
+    def cfg(self):
+        return self.real.cfg
+
+    def poll(self):
+        out = []
+        for kind, x, y in self.real.poll():
+            if self.rotated:
+                x, y = self.real.width - 1 - x, self.real.height - 1 - y
+            out.append((kind, x, y) + tuple(self.real.raw))
+        return out
 
 
 # ------------------------------------------------------------- time setter
@@ -1200,7 +1263,7 @@ class Touch:
             real = cls(bus, width, height)
         except OSError as e:
             print("fbclock: no touch chip on %s: %s" % (bus, e), flush=True)
-            real = None
+            real = EvdevTouch.open(width, height)
         return WithRemote(real, RemoteTouch()) if remote else real
 
     def _measure(self, cmd):
@@ -1443,7 +1506,7 @@ class App:
         self.fade = None                       # (from %, to %, start) while easing day <-> night
         self.fallen = None                     # square of a king toppled by checkmate
         self.hold_start = None                 # when the current press on the clock began
-        self.hold_shown = 0.0                  # how far down the plunger is drawn for it
+        self.hold_shown = None                 # how full the hold bar is drawn for it (None: not shown)
         self.load_brightness_settings()
 
     def poll_touch(self):
@@ -2028,22 +2091,25 @@ class App:
         bottom, open Settings."""
         k = (time.monotonic() - self.hold_start) / HOLD_SECS
         if k >= 1.0:
-            self.hold_start, self.hold_shown = None, 0.0
+            self.hold_start, self.hold_shown = None, None
             self.setter = TimeSetter(self.layout, time.localtime(), self.day, self.night)
             self.held = None
             self.draw_setter()
             return
         if k < TAP_SECS / HOLD_SECS:           # nothing to show for a quick tap
             return
-        level = round(k * 12) / 12
+        bar = (k * HOLD_SECS - TAP_SECS) / (HOLD_SECS - TAP_SECS)
+        level = round(bar * 24) / 24
         if level != self.hold_shown:
-            self.fb.blit(*self.panel.plunger(level))
+            self.fb.blit(*self.panel.plunger(k))
+            self.fb.blit(*self.panel.hold_bar(level))
             self.hold_shown = level
 
     def lift_plunger(self):
-        if self.hold_shown:
+        if self.hold_shown is not None:
             self.fb.blit(*self.panel.plunger(0.0))
-            self.hold_shown = 0.0
+            self.fb.blit(*self.panel.hold_bar(0.0))
+            self.hold_shown = None
 
     def close_setter(self):
         self.setter = None

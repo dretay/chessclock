@@ -9,13 +9,13 @@ behind the panel, with M3 corner holes.
 ## On top of the Pi or below it
 
 The J2 pad pattern matches the Pi's header **seen from above** (pin 1 square, at the SD-card end, inner
-row). Every part is on the top side, so the same board stacks either way. Choose by the side you solder the
-2x20 female socket on:
+row). By default the board sits **on top of** the Pi, like a HAT, with an SMT socket on its bottom: JLCPCB
+fits it, and it is the only part on that side. A through-hole socket also fits the same pads, on either side:
 
 | Stack | Socket on | Pi |
 |---|---|---|
-| **HAT on top** | the HAT's **bottom** (silkscreen there says so) | header pins pointing up, as a Pi Zero WH |
-| **HAT below** | the HAT's **top** | component side up, its header soldered on its underside (the rev A setup) |
+| **HAT on top** (default) | the HAT's **bottom**: the SMT socket JLCPCB fits, or a through-hole one | header pins pointing up, as a Pi Zero WH |
+| **HAT below** | the HAT's **top**: through-hole only (leave J2 out of the JLCPCB order) | component side up, its header soldered on its underside (the rev A setup) |
 
 Never plug a Pi in face-down: every pin would be swapped. With the HAT below, its parts face the Pi's
 underside: about 11 mm clearance with a standard 8.5 mm socket, and the tallest part (the JST speaker
@@ -29,7 +29,7 @@ board**. Mount the stack so the panel's 65 mm tail reaches it (with slack or an 
 | Block | Parts | Notes |
 |---|---|---|
 | Panel | J1 AFC07-S40ECA-00 (0.5 mm, 40P, **upper contact**) | FFC goes in **contacts facing up**. Pinout identical to the protoboard's J1. R0-1/G0-1/B0-1 grounded |
-| Pi | J2 2x20 female socket | **Pi component side up** (its header soldered on its underside). The footprint is a mirrored copy of KiCad's socket (`PinSocket_2x20_P2.54mm_Vertical_PiFaceUp`). A Pi plugged in face-down would get every pin swapped |
+| Pi | J2 2x20 female socket on the **bottom**, **SMT by default** (C5249780), through-hole also fits | HAT on top of a Pi with its header pins up. Hybrid footprint `PinSocket_2x20_P2.54mm_Vertical_THT_SMD_HATBottom`, see below. A Pi plugged in face-down would get every pin swapped |
 | Display | DPI RGB666 "padhi" | The GPIO map is `docs/pi-zero-w.md`'s (`board/pi0w/display-lcd.txt`); R1 (33 Ω) in series with PCLK |
 | Backlight | U2 TPS61169, L1 4.7 µH, D1 SS16, R2 1.5 Ω 1%, C4 2.2 µF/50 V | 136 mA (0.204 V / R2), just under the panel's 140 mA rating (7 strings of 3 LEDs, ~9.9 V). CTRL pulled up (R4), so it is on unless a GPIO drives it low |
 | Touch | U3 NS2009 (I2C 0x48) | SDA GPIO26, SCL GPIO27, 4.7k pull-ups on board (i2c-gpio, `config.txt`) |
@@ -54,6 +54,29 @@ Passives are 0805, as on the protoboard (the bulk capacitors are 1206/1210).
 same 5 V rail as header pins 2/4, so it powers the Pi through its GPIO header and skips the Pi's input
 protection. There is no reverse-polarity protection, so check the polarity before connecting. The 3.3 V
 rail always comes from the Pi's regulator.
+
+## J2: SMT socket on the bottom by default, through-hole also fits
+
+J2 is by default a surface-mount 2x20 female socket on the board's bottom, like the Adafruit DPI
+Kippah's (8.5 mm, LCSC C5249780, PM254VS-12-40-H85: 7.2 mm across the feet, no locating pegs). Each pad is the
+through-hole pad stretched outward along the SMT foot. The plated hole sits 1.27 mm from the row centreline as
+usual and the copper runs from 0.42 to 3.0 mm out. Solder paste is only on the outer 2.0-3.0 mm, clear of the
+hole, so reflow doesn't wick into it. The pin pattern is the same as before (the Pi seen from above). The
+footprint is drawn mirrored and flipped onto B.Cu, so its pads are exactly where the top-side version's were; the
+copper is on both layers either way.
+
+- **SMT socket: bottom side**, which means the HAT goes on top of a Pi with its pins up. Its paste is on B.Paste.
+- **Through-hole socket:** either side, as before. For the HAT-below stack, solder one on the top side.
+- A top-side SMT version of the footprint stays in the library (`PinSocket_2x20_P2.54mm_Vertical_PiFaceUp_THT_SMD`)
+  if you ever want the HAT below the Pi with an SMT socket: swap it in, the pads line up.
+- **Outer-row pads stop 0.6 mm short of the foot tips.** J2's centreline is 3.5 mm from the board edge (the Pi
+  Zero's geometry) and copper stays 0.5 mm off the edge. The Kippah's centreline is 4 mm in, so its pads cover the
+  whole foot. Here about 1.5 mm of each outer foot sits on copper, enough for a good joint (the paste covers the outer 1 mm).
+
+JLCPCB places J2 on the bottom (it is in the BOM, and in the CPL as `Bottom`), so the order needs **two-sided
+assembly**, for this one part. The socket is symmetric end to end, so only a 90° error matters: in JLCPCB's
+bottom-side placement preview the socket must run along the long edge, over the 40 pads. For a through-hole
+socket instead, delete the J2 rows from both files, assemble one side only, and solder it yourself.
 
 ## Audio and the backlight share GPIO18
 
@@ -104,18 +127,17 @@ few LEDs or limit the brightness in software, and size the supply for it.
 ## Checks
 
 ERC: 0 errors and 0 warnings. DRC: 0 violations, 0 unconnected, schematic parity OK. Routed with
-Freerouting: 2 layers, all parts on the top side, GND pours on both sides with stitching vias, 0.15 mm
+Freerouting: 2 layers, all parts on the top side except J2 (bottom), GND pours on both sides with stitching vias, 0.15 mm
 track and clearance (signals), 0.5 mm (power and speakers), tracks kept 0.6 mm off the board edge.
 Not yet built or tried on hardware.
 
 ## Ordering (JLCPCB)
 
 JLCPCB assembles only what the panel needs: the panel connector, backlight boost and touch controller
-(16 parts). The audio parts (U4, R7-R9, R11-R13, C6-C13, J3, J4) and the NeoPixel parts (U5, R14, C14,
+and the Pi socket J2 on the bottom (17 parts, two-sided assembly). The audio parts (U4, R7-R9, R11-R13, C6-C13, J3, J4) and the NeoPixel parts (U5, R14, C14,
 C15) are marked DNP (do not populate) in the schematic and board; source and solder them yourself if
 you want them. Every part keeps its LCSC number in the `LCSC` field, so the list of what to buy is
-`jlcpcb/hand-solder-parts.csv`. J2, J5 and J6 have no LCSC number: always solder them yourself, J2 on
-the side the stack needs (above).
+`jlcpcb/hand-solder-parts.csv`. J5 and J6 have no LCSC number: always solder them yourself.
 
 `jlcpcb/` holds what JLCPCB's order form takes, exported from this board: `PiZeroDPI-gerbers.zip`
 (Gerbers and drill), `PiZeroDPI-BOM-JLCPCB.csv` and `PiZeroDPI-CPL-JLCPCB.csv` (top-side assembly, DNP
