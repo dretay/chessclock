@@ -19,6 +19,14 @@
  * Theme files: see tools/themegen/scene_pack.py.
  */
 #include <errno.h>
+#ifdef VACFX_MCU
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "vacfx_mcu.h"        /* stm32/: the scene pack, the frame buffer, free() that ignores the pack's own data */
+#else
 #include <fcntl.h>
 #ifdef __linux__
 #include <linux/fb.h>
@@ -49,19 +57,53 @@ static int zlib_ready(void) {
 #include <zlib.h>
 static int zlib_ready(void) { return 1; }
 #endif
+#endif /* !VACFX_MCU */
 
 #define W 800
 #define H 480
+#ifdef VACFX_MCU
+#define PLATE_BPP 2                    /* RGB565, little-endian (stm32/tools/make_scene_pack.py) */
+#else
+#define PLATE_BPP 3
+#endif
 #define LUT 1024
 #define MAXP 1400                      /* particles */
+
+/* The working pixels (base, out): XRGB8888, or with VFX_PIX16 RGB565 - half the memory and half the memory
+   traffic, which is what limits a microcontroller (the STM32 build sets it). Colours passed around as ints
+   stay 0xRRGGBB either way; PR/PG/PB read a pixel's channels as 0..255, PX makes one (PXC: clamped). */
+#ifdef VFX_PIX16
+typedef uint16_t pix_t;
+static inline int PR(uint32_t p) { return (int)((p >> 11) << 3 | (p >> 13)); }
+static inline int PG(uint32_t p) { return (int)(((p >> 5) & 63) << 2 | ((p >> 9) & 3)); }
+static inline int PB(uint32_t p) { return (int)((p & 31) << 3 | ((p >> 2) & 7)); }
+static inline pix_t PX(int r, int g, int b) { return (pix_t)((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3)); }
+static inline pix_t px_lerp(uint32_t a, uint32_t b, uint32_t f) {     /* f 0..256 toward b */
+    const uint32_t xa = (a | a << 16) & 0x07E0F81F, xb = (b | b << 16) & 0x07E0F81F, f5 = f >> 3;
+    const uint32_t x = ((xa * (32 - f5) + xb * f5) >> 5) & 0x07E0F81F;
+    return (pix_t)(x | x >> 16);
+}
+#else
+typedef uint32_t pix_t;
+static inline int PR(uint32_t p) { return (int)((p >> 16) & 255); }
+static inline int PG(uint32_t p) { return (int)((p >> 8) & 255); }
+static inline int PB(uint32_t p) { return (int)(p & 255); }
+static inline pix_t PX(int r, int g, int b) { return (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)b; }
+static inline pix_t px_lerp(uint32_t a, uint32_t b, uint32_t f) {
+    const uint32_t g = 256 - f;
+    return ((((a & 0xff00ff) * g + (b & 0xff00ff) * f) >> 8) & 0xff00ff) | ((((a & 0x00ff00) * g + (b & 0x00ff00) * f) >> 8) & 0x00ff00);
+}
+#endif
+static inline pix_t PXC(int r, int g, int b) { return PX(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b); }
+static inline pix_t PXRGB(uint32_t rgb) { return PX((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
 
 /* ------------------------------------------------------------------ state */
 static uint8_t *plate[3];             /* day, dusk, night: RGB888; only the ones the time of day is using
                                          (one, or two while it changes): the others are loaded when needed */
 static char plate_dir[512];
 static const char *plate_names[3] = {"day.rgb.gz", "dusk.rgb.gz", "night.rgb.gz"};
-static uint32_t *base;                /* blended plates + window light, XRGB */
-static uint32_t *out;                 /* the frame being built, XRGB */
+static pix_t *base;                   /* blended plates + window light */
+static pix_t *out;                    /* the frame being built */
 static uint32_t *fb; static size_t fb_len; static int fb_stride = W; static int fb_fd = -1;
 static uint8_t *wc;                   /* water: 0 = not water, else how much it ripples (calm under the hull) */
 static uint8_t *wcustom;              /* a scene's own water (water.raw.gz: how much each pixel ripples), else NULL:
@@ -163,8 +205,17 @@ static double st_acc[6]; static int st_frames;     /* time per stage: base, sea+
 static uint8_t dlut[4][256]; static int dither_on = 1;
 static const uint8_t dpat[2][2] = {{0, 2}, {3, 1}};
 static int fade_lvl = 256; static uint8_t flut[256];   /* brightness of what goes to the screen (vfx_fade) */
+#ifdef VACFX_MCU
+/* the MCU: what changed is noted, and sent to the panel (RGB565, by the DMA2D) when the scan-out is past
+   it: vfx_mcu_present() in stm32/src/cruise/port.c */
+static void copy_out(int y, int a, int b) { vfx_mcu_span(y, a, b); }
+#else
 static void copy_out(int y, int a, int b) {
-    uint32_t *d = fb + y * fb_stride; const uint32_t *s = out + y * W;
+    uint32_t *d = fb + y * fb_stride; const pix_t *s = out + y * W;
+#ifdef VFX_PIX16
+    for (int x = a; x <= b; x++) { const pix_t p = s[x]; d[x] = (uint32_t)flut[PR(p)] << 16 | (uint32_t)flut[PG(p)] << 8 | flut[PB(p)]; }
+    return;
+#endif
     if (fade_lvl < 256) {
         const uint8_t *t0 = dither_on ? dlut[dpat[y & 1][0]] : NULL, *t1 = dither_on ? dlut[dpat[y & 1][1]] : NULL;
         for (int x = a; x <= b; x++) {
@@ -181,6 +232,7 @@ static void copy_out(int y, int a, int b) {
         d[x] = (uint32_t)t[(p >> 16) & 255] << 16 | (uint32_t)t[(p >> 8) & 255] << 8 | t[p & 255];
     }
 }
+#endif
 
 static int16_t sin_lut[LUT];
 static uint16_t xph1[W], xph2[W];
@@ -191,6 +243,20 @@ static inline int rr(int a, int b) { return a + (int)(rnd() % (uint32_t)(b - a +
 static inline int clampi(int v, int a, int b) { return v < a ? a : v > b ? b : v; }
 
 /* ------------------------------------------------------------------ loading */
+#ifdef VACFX_MCU
+/* the pack's own copy, in place (no copy: free() leaves it alone) */
+static void *gzload(const char *dir, const char *name, size_t *len) {
+    (void)dir; size_t n; void *p = vfx_mcu_find(name, &n);
+    if (!p) { fprintf(stderr, "vacfx: no %s in the scene pack\n", name); return NULL; }
+    if (len) *len = n;
+    return p;
+}
+static int gzload_into(const char *dir, const char *name, uint8_t *buf, size_t want) {
+    (void)dir; size_t n; const void *p = vfx_mcu_find(name, &n);
+    if (!p || n != want) return -1;
+    memcpy(buf, p, want); return 0;
+}
+#else
 static void *gzload(const char *dir, const char *name, size_t *len) {
     if (!zlib_ready()) return NULL;
     char path[512]; snprintf(path, sizeof path, "%s/%s", dir, name);
@@ -212,6 +278,7 @@ static int gzload_into(const char *dir, const char *name, uint8_t *buf, size_t w
     while (n < want && (k = gzread(g, buf + n, (unsigned)(want - n))) > 0) n += (size_t)k;
     gzclose(g); return n == want ? 0 : -1;
 }
+#endif
 
 static void spans_add(int16_t *lo, int16_t *hi, int y, int x0, int x1) {
     if (y < 0 || y >= H) return;
@@ -225,9 +292,28 @@ static void rect_add(int16_t *lo, int16_t *hi, int x0, int y0, int x1, int y1) {
 }
 
 /* ------------------------------------------------------------------ base: plates + window light */
-static inline uint32_t blend_px(int i) {
+static inline pix_t blend_px(int i) {
     const int w0 = wgt[0], w1 = wgt[1], w2 = wgt[2];
+#if defined(VACFX_MCU) && defined(VFX_PIX16)
+    if (w0 == 256) return ((const uint16_t *)plate[0])[i];          /* (the plates are RGB565 already) */
+    if (w2 == 256) return ((const uint16_t *)plate[2])[i];
+#endif
     uint32_t r, g, bl;
+#ifdef VACFX_MCU
+    /* RGB565 -> 8 bits a channel (the top bits repeated into the bottom: 31 -> 255) */
+#define P565(k) const uint32_t v = ((const uint16_t *)plate[k])[i]; \
+        const uint32_t pr = (v >> 11) << 3 | (v >> 13), pg = ((v >> 5) & 63) << 2 | ((v >> 9) & 3), pb = (v & 31) << 3 | ((v >> 2) & 7)
+    if (w0 == 256) { P565(0); r = pr; g = pg; bl = pb; }
+    else if (w2 == 256) { P565(2); r = pr; g = pg; bl = pb; }
+    else {
+        uint32_t sr = 0, sg = 0, sb = 0;
+        if (w0) { P565(0); sr += pr * w0; sg += pg * w0; sb += pb * w0; }
+        if (w1) { P565(1); sr += pr * w1; sg += pg * w1; sb += pb * w1; }
+        if (w2) { P565(2); sr += pr * w2; sg += pg * w2; sb += pb * w2; }
+        r = sr >> 8; g = sg >> 8; bl = sb >> 8;
+    }
+#undef P565
+#else
     if (w0 == 256) { const uint8_t *a = plate[0] + i * 3; r = a[0]; g = a[1]; bl = a[2]; }
     else if (w2 == 256) { const uint8_t *c = plate[2] + i * 3; r = c[0]; g = c[1]; bl = c[2]; }
     else {                                    /* (only the plates in use: the others may not be loaded) */
@@ -237,7 +323,8 @@ static inline uint32_t blend_px(int i) {
         if (w2) { const uint8_t *c = plate[2] + i * 3; sr += c[0] * w2; sg += c[1] * w2; sb += c[2] * w2; }
         r = sr >> 8; g = sg >> 8; bl = sb >> 8;
     }
-    return r << 16 | g << 8 | bl;
+#endif
+    return PX((int)r, (int)g, (int)bl);
 }
 /* the plates the weights use loaded, the others freed (most of the day that's one plate: 1.1 MB instead of
    3.4); a load takes a moment, at the start of each change of light. -1 if one couldn't be loaded */
@@ -245,22 +332,20 @@ static int plates_for_weights(void) {
     for (int k = 0; k < 3; k++) {
         if (wgt[k] && !plate[k]) {
             size_t n; plate[k] = gzload(plate_dir, plate_names[k], &n);
-            if (!plate[k] || n != W * H * 3) { fprintf(stderr, "vacfx: bad %s\n", plate_names[k]); free(plate[k]); plate[k] = NULL; return -1; }
+            if (!plate[k] || n != W * H * PLATE_BPP) { fprintf(stderr, "vacfx: bad %s\n", plate_names[k]); free(plate[k]); plate[k] = NULL; return -1; }
         } else if (!wgt[k] && plate[k]) { free(plate[k]); plate[k] = NULL; }
     }
     return 0;
 }
-static inline uint32_t lit_px(uint32_t p, int k) {    /* add window light k at its window's level */
+static inline pix_t lit_px(pix_t p, int k) {          /* add window light k at its window's level */
     const int lv = (cell_lvl[lcell[k]] * lights_lvl) >> 8;
     if (lv <= 0) return p;
-    int r = ((p >> 16) & 255) + ((lrgb[k * 3] * lv) >> 8), g = ((p >> 8) & 255) + ((lrgb[k * 3 + 1] * lv) >> 8),
-        b = (p & 255) + ((lrgb[k * 3 + 2] * lv) >> 8);
-    return (uint32_t)(r > 255 ? 255 : r) << 16 | (uint32_t)(g > 255 ? 255 : g) << 8 | (uint32_t)(b > 255 ? 255 : b);
+    return PXC(PR(p) + ((lrgb[k * 3] * lv) >> 8), PG(p) + ((lrgb[k * 3 + 1] * lv) >> 8), PB(p) + ((lrgb[k * 3 + 2] * lv) >> 8));
 }
 static void reblend_rows(int count) {
     while (count-- > 0 && reblend_row < H) {
         const int y = reblend_row++;
-        uint32_t *row = base + y * W;
+        pix_t *row = base + y * W;
         for (int x = 0; x < W; x++) row[x] = blend_px(y * W + x);
         for (int k = row_start[y]; k < row_start[y + 1]; k++) base[lidx[k]] = lit_px(base[lidx[k]], k);
         spans_add(rlo, rhi, y, 0, W - 1);
@@ -276,7 +361,7 @@ static void relight_cell(int c) {
 
 /* ------------------------------------------------------------------ the ripple */
 static int k1, k2, w1, w2;
-static inline uint32_t ripple_px(int x, int y, int amp_q8, int amy, int ph1, int ph2) {
+static inline pix_t ripple_px(int x, int y, int amp_q8, int amy, int ph1, int ph2) {
     const int i = y * W + x, c = wc[i];
     const int s1 = sin_lut[(ph1 + xph1[x]) & (LUT - 1)], s2 = sin_lut[(ph2 + xph2[x]) & (LUT - 1)];
     int fx = (x << 8) + ((((amp_q8 * c) >> 8) * s1) >> 14);
@@ -285,14 +370,13 @@ static inline uint32_t ripple_px(int x, int y, int amp_q8, int amy, int ph1, int
     int yy = y + dy; if (yy < water_top) yy = water_top; else if (yy > H - 1) yy = H - 1;
     const int j = yy * W + (fx >> 8);
     if (!(wc[j] && wc[j + 1])) return base[i];
-    const uint32_t a = base[j], b = base[j + 1], f = fx & 255, g = 256 - f;
-    return ((((a & 0xff00ff) * g + (b & 0xff00ff) * f) >> 8) & 0xff00ff) | ((((a & 0x00ff00) * g + (b & 0x00ff00) * f) >> 8) & 0x00ff00);
+    return px_lerp(base[j], base[j + 1], (uint32_t)(fx & 255));
 }
 static int shadow_row(int y, uint8_t *sh, int *ax, int *bx);
 static inline int lerp_i(int a, int b, int t) { return a + (((b - a) * t) >> 8); }
-static void mist_row(int y, int x0, int x1, int t_ms, uint32_t *dst);
-static void refresh_row_sea(int y, int x0, int x1, int t_ms, uint32_t *dst);
-static void refresh_row(int y, int x0, int x1, int t_ms, uint32_t *dst) {
+static void mist_row(int y, int x0, int x1, int t_ms, pix_t *dst);
+static void refresh_row_sea(int y, int x0, int x1, int t_ms, pix_t *dst);
+static void refresh_row(int y, int x0, int x1, int t_ms, pix_t *dst) {
     refresh_row_sea(y, x0, x1, t_ms, dst);
     if (mist_on && (fx_on & FX_MIST) && y >= mist_y0 && y <= mist_y1) mist_row(y, x0, x1, t_ms, dst);
 }
@@ -305,7 +389,7 @@ static void mist_light(void) {
     const int f = mist_mode ? 110 : clampi(36 + (120 * dusk_lvl >> 8) + (30 * night_lvl >> 8), 0, 256);   /* (subtle: a veil, not a wall) */
     mist_str = clampi(mist_amount_q8 * f >> 8, 0, 400);
 }
-static void mist_row(int y, int x0, int x1, int t_ms, uint32_t *dst) {
+static void mist_row(int y, int x0, int x1, int t_ms, pix_t *dst) {
     if (!mist_str) return;
     const int h = mist_y1 - mist_y0; if (h < 2) return;
     const int t = ((y - mist_y0) << 8) / h, ey = 4 * t * (256 - t) >> 8;           /* (0 at the box's top and bottom, 256 midway) */
@@ -317,14 +401,14 @@ static void mist_row(int y, int x0, int x1, int t_ms, uint32_t *dst) {
         int al = (sy * mist_ex[x] >> 8) * nrow[(x + drift) & (MIST_TW - 1)] >> 8;
         if (al <= 1) continue;
         if (al > 150) al = 150;
-        const uint32_t p = dst[x]; int R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
+        const pix_t p = dst[x]; int R = PR(p), G = PG(p), B = PB(p);
         R += (mist_col_r - R) * al >> 8; G += (mist_col_g - G) * al >> 8; B += (mist_col_b - B) * al >> 8;
-        dst[x] = (uint32_t)R << 16 | (uint32_t)G << 8 | (uint32_t)B;
+        dst[x] = PX(R, G, B);
     }
 }
-static void refresh_row_sea(int y, int x0, int x1, int t_ms, uint32_t *dst) {
-    const uint32_t *src = base + y * W;
-    if (wx0[y] < 0 || !(fx_on & FX_WATER)) { memcpy(dst + x0, src + x0, (size_t)(x1 - x0 + 1) * 4); return; }
+static void refresh_row_sea(int y, int x0, int x1, int t_ms, pix_t *dst) {
+    const pix_t *src = base + y * W;
+    if (wx0[y] < 0 || !(fx_on & FX_WATER)) { memcpy(dst + x0, src + x0, (size_t)(x1 - x0 + 1) * sizeof(pix_t)); return; }
     /* the sea grows toward the viewer; a scene's own water (a lake, a fountain) ripples evenly, as strong as it says */
     const int depth_q8 = wcustom ? 128 : ((y - horizon) << 8) / (H - horizon);
     const int amp_q8 = wcustom ? water_amp_q8 : 90 + ((614 * depth_q8) >> 8), amy = (amp_q8 * 115) >> 8;
@@ -338,9 +422,9 @@ static void refresh_row_sea(int y, int x0, int x1, int t_ms, uint32_t *dst) {
         a = a < x0 ? x0 : a; b = b > x1 ? x1 : b;
         for (int x = a; x <= b; x++) {
             const int s_ = sh[x] * 72 >> 8; if (!s_ || !wrow[x]) continue;      /* 0.28 at the centre */
-            const uint32_t p = dst[x];
-            const int R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
-            dst[x] = (uint32_t)(R - (R * s_ >> 8)) << 16 | (uint32_t)(G - (G * s_ * 218 >> 16)) << 8 | (uint32_t)(B - (B * s_ * 154 >> 16));
+            const pix_t p = dst[x];
+            const int R = PR(p), G = PG(p), B = PB(p);
+            dst[x] = PX(R - (R * s_ >> 8), G - (G * s_ * 218 >> 16), B - (B * s_ * 154 >> 16));
         }
     }
 }
@@ -353,13 +437,12 @@ static void sprite(const uint8_t *img, int w, int h, int x, int y, int level, in
         int a0 = x, a1 = x + w - 1;
         if (clip_spans) { if (rlo[yy] > rhi[yy]) continue; if (a0 < rlo[yy]) a0 = rlo[yy]; if (a1 > rhi[yy]) a1 = rhi[yy]; }
         a0 = clampi(a0, 0, W); a1 = clampi(a1, -1, W - 1);
-        const uint8_t *s = img + ((size_t)r * w + (a0 - x)) * 4; uint32_t *d = out + yy * W;
+        const uint8_t *s = img + ((size_t)r * w + (a0 - x)) * 4; pix_t *d = out + yy * W;
         for (int xx = a0; xx <= a1; xx++, s += 4) {
             const int a = (s[3] * level) >> 8; if (!a) continue;
-            const uint32_t p = d[xx]; const int ia = 255 - a;
-            const int R = ((s[0] * level) >> 8) + ((((p >> 16) & 255) * ia) >> 8), G = ((s[1] * level) >> 8) + ((((p >> 8) & 255) * ia) >> 8),
-                      B = ((s[2] * level) >> 8) + (((p & 255) * ia) >> 8);
-            d[xx] = (uint32_t)(R > 255 ? 255 : R) << 16 | (uint32_t)(G > 255 ? 255 : G) << 8 | (uint32_t)(B > 255 ? 255 : B);
+            const pix_t p = d[xx]; const int ia = 255 - a;
+            d[xx] = PXC(((s[0] * level) >> 8) + ((PR(p) * ia) >> 8), ((s[1] * level) >> 8) + ((PG(p) * ia) >> 8),
+                        ((s[2] * level) >> 8) + ((PB(p) * ia) >> 8));
         }
     }
 }
@@ -370,14 +453,13 @@ static void flap(const uint8_t *img, int x, int hinge_y, int hh, int from_bottom
     for (int r = 0; r < hh; r++) {
         const int yy = from_bottom ? hinge_y - hh + r : hinge_y + r; if (yy < 0 || yy >= H) continue;
         const int sr = clampi(r * half / hh, 0, half - 1);
-        const uint8_t *s = img + (size_t)sr * card_w * 4; uint32_t *d = out + yy * W;
+        const uint8_t *s = img + (size_t)sr * card_w * 4; pix_t *d = out + yy * W;
         for (int c = 0; c < card_w; c++, s += 4) {
             const int xx = x + c; if (xx < 0 || xx >= W) continue;
             const int a = s[3]; if (!a) continue;
-            const uint32_t p = d[xx]; const int ia = 255 - a;
-            const int R = ((s[0] * level) >> 8) + ((((p >> 16) & 255) * ia) >> 8), G = ((s[1] * level) >> 8) + ((((p >> 8) & 255) * ia) >> 8),
-                      B = ((s[2] * level) >> 8) + (((p & 255) * ia) >> 8);
-            d[xx] = (uint32_t)(R > 255 ? 255 : R) << 16 | (uint32_t)(G > 255 ? 255 : G) << 8 | (uint32_t)(B > 255 ? 255 : B);
+            const pix_t p = d[xx]; const int ia = 255 - a;
+            d[xx] = PXC(((s[0] * level) >> 8) + ((PR(p) * ia) >> 8), ((s[1] * level) >> 8) + ((PG(p) * ia) >> 8),
+                        ((s[2] * level) >> 8) + ((PB(p) * ia) >> 8));
         }
     }
 }
@@ -395,7 +477,7 @@ static void blob(int32_t x, int32_t y, int32_t rx, int32_t ry, uint32_t col, int
     for (int py = clampi(y0, 0, H - 1); py <= clampi(y1, 0, H - 1); py++) {
         const uint32_t dy = (uint32_t)abs(py - cy) * 16, ty = (dy * dy * iry) >> 18;
         if (ty >= 256) continue;
-        uint32_t *d = out + py * W; const uint8_t *wrow = wc + py * W, *srow = ship + py * W;
+        pix_t *d = out + py * W; const uint8_t *wrow = wc + py * W, *srow = ship + py * W;
         for (int px = clampi(x0, 0, W - 1); px <= clampi(x1, 0, W - 1); px++) {
             if (clip == 1 && !wrow[px]) continue;
             if (clip == 2 && (srow[px] || py >= horizon)) continue;
@@ -403,11 +485,11 @@ static void blob(int32_t x, int32_t y, int32_t rx, int32_t ry, uint32_t col, int
             const uint32_t dx = (uint32_t)abs(px - cx) * 16, q = ty + ((dx * dx * irx) >> 18);
             if (q >= 256) continue;
             const int a = (prof[q] * alpha) >> 8; if (!a) continue;
-            const uint32_t p = d[px];
-            int R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
+            const pix_t p = d[px];
+            int R = PR(p), G = PG(p), B = PB(p);
             if (mode) { R += (cr * a) >> 8; G += (cg * a) >> 8; B += (cb * a) >> 8; }
             else { R += ((cr - R) * a) >> 8; G += ((cg - G) * a) >> 8; B += ((cb - B) * a) >> 8; }
-            d[px] = (uint32_t)(R > 255 ? 255 : R) << 16 | (uint32_t)(G > 255 ? 255 : G) << 8 | (uint32_t)(B > 255 ? 255 : B);
+            d[px] = PXC(R, G, B);
         }
     }
     rect_add(nlo, nhi, x0, y0, x1, y1);
@@ -939,8 +1021,8 @@ static void draw_ambient(void) {
                 if (yb > bot) cov -= (yb - bot) >> 6;
                 if (cov <= 0) continue;
                 if (cov > 256) cov = 256;
-                const uint32_t p = out[yy * W + xx]; const int r0 = (p >> 16) & 255, g0 = (p >> 8) & 255, b0 = p & 255;
-                out[yy * W + xx] = (uint32_t)(r0 + ((R - r0) * cov >> 8)) << 16 | (uint32_t)(g0 + ((G - g0) * cov >> 8)) << 8 | (uint32_t)(b0 + ((B - b0) * cov >> 8));
+                const pix_t p = out[yy * W + xx]; const int r0 = PR(p), g0 = PG(p), b0 = PB(p);
+                out[yy * W + xx] = PX(r0 + ((R - r0) * cov >> 8), g0 + ((G - g0) * cov >> 8), b0 + ((B - b0) * cov >> 8));
             }
         }
         rect_add(nlo, nhi, mast_x - len - 2, mast_y - 3, mast_x + 1, mast_y + (wid >> 8) + 4);
@@ -1009,9 +1091,8 @@ static void draw_cards(int t_ms, int clip) {
     if (hold_lvl > 0) {
         const int bw = 120, by = cards_top + card_h + (label_gap >= 0 ? label_gap + label_h[lab] : 0) + 7, bx = cx - bw / 2, fill = bw * hold_lvl >> 8;
         for (int yy = by; yy < by + 3; yy++) for (int xx = bx; xx < bx + bw; xx++) {
-            const uint32_t p = out[yy * W + xx]; const int on = xx < bx + fill;
-            const int R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
-            out[yy * W + xx] = on ? 0xf4eede : (uint32_t)(R * 140 >> 8) << 16 | (uint32_t)(G * 140 >> 8) << 8 | (uint32_t)(B * 150 >> 8);
+            const pix_t p = out[yy * W + xx]; const int on = xx < bx + fill;
+            out[yy * W + xx] = on ? PXRGB(0xf4eede) : PX(PR(p) * 140 >> 8, PG(p) * 140 >> 8, PB(p) * 150 >> 8);
         }
         hold_drawn = 1;
     }
@@ -1039,7 +1120,7 @@ int vfx_open(const char *fbdev, const char *theme) {
     snprintf(plate_dir, sizeof plate_dir, "%s", theme);
     for (int k = 0; k < 3; k++) {                       /* (each must be there and whole: checked now, kept if in use) */
         size_t n; uint8_t *p = gzload(theme, plate_names[k], &n);
-        if (!p || n != W * H * 3) { fprintf(stderr, "vacfx: bad %s\n", plate_names[k]); free(p); return -1; }
+        if (!p || n != W * H * PLATE_BPP) { fprintf(stderr, "vacfx: bad %s\n", plate_names[k]); free(p); return -1; }
         if (wgt[k]) plate[k] = p; else free(p);
     }
     /* the scene's mask: 1 where it isn't sky (the ship, the castle, trees...): no water there, and fireworks
@@ -1082,6 +1163,12 @@ int vfx_open(const char *fbdev, const char *theme) {
     if (o + 4 <= n) { memcpy(u16, cb + o, 4); o += 4; colon_w = u16[0]; colon_h = u16[1]; colon_img = cb + o; o += (size_t)colon_w * colon_h * 4; }
     if (o > n) { banner_img = colon_img = NULL; }
     /* the screen */
+#ifdef VACFX_MCU
+    (void)fbdev;
+    fb = NULL; fb_len = 0;                  /* (the panel's buffer is the port's: see copy_out) */
+    base = malloc(W * H * sizeof(pix_t)); out = vfx_mcu_out(); wc = calloc(W * H, 1);
+    if (!out || !base || !wc) { fprintf(stderr, "vacfx: out of memory\n"); return -1; }
+#else
     fb_fd = open(fbdev, O_RDWR | O_CREAT, 0644); if (fb_fd < 0) { perror(fbdev); return -1; }
     struct stat st; fstat(fb_fd, &st);
 #ifdef __linux__
@@ -1094,8 +1181,9 @@ int vfx_open(const char *fbdev, const char *theme) {
 #endif
     { fb_len = W * H * 4; if (ftruncate(fb_fd, (off_t)fb_len)) { perror("ftruncate"); return -1; } }   /* a plain file: for testing on a desktop */
     fb = mmap(NULL, fb_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb_fd, 0); if (fb == MAP_FAILED) { perror("mmap"); return -1; }
-    base = malloc(W * H * 4); out = malloc(W * H * 4); wc = calloc(W * H, 1);
+    base = malloc(W * H * sizeof(pix_t)); out = malloc(W * H * sizeof(pix_t)); wc = calloc(W * H, 1);
     if (!base || !out || !wc) { fprintf(stderr, "vacfx: out of memory\n"); return -1; }
+#endif
     for (int y = 0; y < H; y++) { rlo[y] = nlo[y] = 1; rhi[y] = nhi[y] = 0; }
     memset(flip_start, 0xff, sizeof flip_start);
     return 0;
@@ -1131,7 +1219,7 @@ void vfx_scene(int hz, int s1x, int s1y, int s2x, int s2y, int smoke_scale_q8, i
         if (wx0[y] >= 0 && y < water_top) water_top = y;
     }
     reblend_row = 0; while (reblend_row < H) reblend_rows(H);
-    memcpy(out, base, W * H * 4);
+    memcpy(out, base, W * H * sizeof(pix_t));
     full_redraw = 1; cards_dirty = 1;
 }
 /* a scene's own water: how strongly it ripples (256: about a pixel) and how fast (256: the sea's pace) */
@@ -1437,7 +1525,7 @@ int vfx_frame(int t_ms) {
    panels and buttons are rounded rectangles drawn here. Everything goes into `out` (the countdown is
    paused meanwhile) and vfx_ui_flush() sends what changed to the screen. */
 typedef struct { char name[64]; int w, h, ox, oy, adv; const uint8_t *a; } uiimg_t;
-static uiimg_t *ui; static int nui; static uint8_t *ui_blob, *ui_bg;
+static uiimg_t *ui; static int nui; static uint8_t *ui_blob; static pix_t *ui_bg;
 static int16_t ulo[H], uhi[H];
 int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name);
 void vfx_ui_close(void);
@@ -1458,28 +1546,62 @@ static int ui_load(const char *ui_dir) {
     for (int y = 0; y < H; y++) { ulo[y] = 1; uhi[y] = 0; }
     return 0;
 }
-/* The background lives in the countdown's blended picture (base: W*H*4 bytes, more than the W*H*3
-   needed), which isn't used meanwhile and is blended again when the page closes: memory is tight. */
+/* The background lives in the countdown's blended picture (base), which isn't used meanwhile and is blended
+   again when the page closes: memory is tight. The picture is RGB888 (a scene's settings_bg.rgb.gz). */
 int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name) {
     if (ui_load(ui_dir)) return -1;
-    ui_bg = (uint8_t *)base;
-    if (gzload_into(bg_dir, bg_name, ui_bg, W * H * 3)) {
-        fprintf(stderr, "vacfx: bad %s\n", bg_name); vfx_ui_close(); return -1;
+    ui_bg = base;
+#ifdef VFX_PIX16
+    size_t n; uint8_t *rgb = gzload(bg_dir, bg_name, &n);
+    if (!rgb || n != W * H * 3) { free(rgb); fprintf(stderr, "vacfx: bad %s\n", bg_name); vfx_ui_close(); return -1; }
+    for (int i = 0; i < W * H; i++) ui_bg[i] = PX(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+    free(rgb);
+#else
+    /* read into base as it is, then spread to a pixel each from the end (no second copy: memory is tight) */
+    if (gzload_into(bg_dir, bg_name, (uint8_t *)base, W * H * 3)) { fprintf(stderr, "vacfx: bad %s\n", bg_name); vfx_ui_close(); return -1; }
+    const uint8_t *rgb = (const uint8_t *)base;
+    for (int i = W * H - 1; i >= 0; i--) { const pix_t p = PX(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]); ui_bg[i] = p; }
+#endif
+    return 0;
+}
+/* with the countdown's own picture behind, softened (a blur, a little darker): for a scene without a
+   settings_bg.rgb.gz (the STM32's packs leave it out) */
+int vfx_ui_open_scene(const char *ui_dir) {
+    if (ui_load(ui_dir)) return -1;
+    ui_bg = base;
+    static uint16_t acc_r[W], acc_g[W], acc_b[W];
+    enum { R = 6 };                                          /* a (2R+1) box, across then down, in place */
+    for (int y = 0; y < H; y++) {
+        pix_t *row = base + y * W; int sr = 0, sg = 0, sb = 0;
+        for (int x = 0; x < W; x++) { acc_r[x] = (uint16_t)PR(row[x]); acc_g[x] = (uint16_t)PG(row[x]); acc_b[x] = (uint16_t)PB(row[x]); }
+        for (int x = -R; x < W; x++) {
+            if (x + R < W) { sr += acc_r[x + R]; sg += acc_g[x + R]; sb += acc_b[x + R]; }
+            if (x - R - 1 >= 0) { sr -= acc_r[x - R - 1]; sg -= acc_g[x - R - 1]; sb -= acc_b[x - R - 1]; }
+            if (x >= 0) row[x] = PX(sr / (2 * R + 1), sg / (2 * R + 1), sb / (2 * R + 1));
+        }
+    }
+    for (int x = 0; x < W; x++) {
+        int sr = 0, sg = 0, sb = 0; static pix_t col[H];
+        for (int y = 0; y < H; y++) col[y] = base[y * W + x];
+        for (int y = -R; y < H; y++) {
+            if (y + R < H) { sr += PR(col[y + R]); sg += PG(col[y + R]); sb += PB(col[y + R]); }
+            if (y - R - 1 >= 0) { sr -= PR(col[y - R - 1]); sg -= PG(col[y - R - 1]); sb -= PB(col[y - R - 1]); }
+            if (y >= 0) base[y * W + x] = PX(sr * 200 / (256 * (2 * R + 1)), sg * 200 / (256 * (2 * R + 1)), sb * 200 / (256 * (2 * R + 1)));
+        }
     }
     return 0;
 }
 /* with a background put together from pieces (the fleet map's tiles): starts black */
 int vfx_ui_open_blank(const char *ui_dir) {
     if (ui_load(ui_dir)) return -1;
-    ui_bg = (uint8_t *)base; memset(ui_bg, 0, W * H * 3); return 0;
+    ui_bg = base; memset(ui_bg, 0, W * H * sizeof(pix_t)); return 0;
 }
 /* fill part of the background with one colour */
 void vfx_ui_bg_fill(int x0, int y0, int x1, int y1, int rgb) {
     if (!ui_bg) return;
     x0 = clampi(x0, 0, W); x1 = clampi(x1, 0, W); y0 = clampi(y0, 0, H); y1 = clampi(y1, 0, H);
-    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
-        uint8_t *p = ui_bg + (y * W + x) * 3; p[0] = (uint8_t)(rgb >> 16); p[1] = (uint8_t)(rgb >> 8); p[2] = (uint8_t)rgb;
-    }
+    const pix_t c = PXRGB((uint32_t)rgb);
+    for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) ui_bg[y * W + x] = c;
 }
 /* a gzipped tw x th RGB image (dir/name) into the background at (x, y), clipped; 0 when done */
 int vfx_ui_bg_tile(const char *dir, const char *name, int x, int y, int tw, int th) {
@@ -1489,7 +1611,7 @@ int vfx_ui_bg_tile(const char *dir, const char *name, int x, int y, int tw, int 
     for (int r = 0; r < th; r++) {
         const int yy = y + r; if (yy < 0 || yy >= H) continue;
         const int c0 = x < 0 ? -x : 0, c1 = x + tw > W ? W - x : tw; if (c1 <= c0) continue;
-        memcpy(ui_bg + (yy * W + x + c0) * 3, t + (r * tw + c0) * 3, (size_t)(c1 - c0) * 3);
+        for (int c = c0; c < c1; c++) { const uint8_t *q = t + (r * tw + c) * 3; ui_bg[yy * W + x + c] = PX(q[0], q[1], q[2]); }
     }
     free(t); return 0;
 }
@@ -1497,7 +1619,7 @@ int vfx_ui_bg_tile(const char *dir, const char *name, int x, int y, int tw, int 
    trail and route, under the ships) */
 void vfx_ui_bake(void) {
     if (!ui_bg) return;
-    for (int i = 0; i < W * H; i++) { const uint32_t p = out[i]; uint8_t *b = ui_bg + i * 3; b[0] = (uint8_t)(p >> 16); b[1] = (uint8_t)(p >> 8); b[2] = (uint8_t)p; }
+    memcpy(ui_bg, out, W * H * sizeof(pix_t));
 }
 /* darken (blend toward rgb) rows y0..y1 of the background, alpha a0 at y0 fading to a1 at y1 */
 void vfx_ui_bg_band(int y0, int y1, int rgb, int a0, int a1) {
@@ -1506,8 +1628,8 @@ void vfx_ui_bg_band(int y0, int y1, int rgb, int a0, int a1) {
     for (int y = clampi(y0, 0, H); y < clampi(y1, 0, H); y++) {
         const int a = a0 + (a1 - a0) * (y - y0) / (y1 - y0);
         for (int x = 0; x < W; x++) {
-            uint8_t *p = ui_bg + (y * W + x) * 3;
-            p[0] = (uint8_t)(p[0] + ((R - p[0]) * a >> 8)); p[1] = (uint8_t)(p[1] + ((G - p[1]) * a >> 8)); p[2] = (uint8_t)(p[2] + ((B - p[2]) * a >> 8));
+            pix_t *p = ui_bg + y * W + x; const int r = PR(*p), g = PG(*p), b = PB(*p);
+            *p = PX(r + ((R - r) * a >> 8), g + ((G - g) * a >> 8), b + ((B - b) * a >> 8));
         }
     }
 }
@@ -1521,8 +1643,8 @@ static void ui_dirty(int x0, int y0, int x1, int y1) { rect_add(ulo, uhi, x0, y0
 void vfx_ui_bg(int x0, int y0, int x1, int y1, int shade) {
     x0 = clampi(x0, 0, W); x1 = clampi(x1, 0, W); y0 = clampi(y0, 0, H); y1 = clampi(y1, 0, H);
     for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
-        const uint8_t *p = ui_bg + (y * W + x) * 3;
-        out[y * W + x] = (uint32_t)(p[0] * shade >> 8) << 16 | (uint32_t)(p[1] * shade >> 8) << 8 | (uint32_t)(p[2] * shade >> 8);
+        const pix_t p = ui_bg[y * W + x];
+        out[y * W + x] = shade == 256 ? p : PX(PR(p) * shade >> 8, PG(p) * shade >> 8, PB(p) * shade >> 8);
     }
     ui_dirty(x0, y0, x1, y1);
 }
@@ -1535,9 +1657,9 @@ static int rr_cover(int x, int y, int x0, int y0, int x1, int y1, int r) {
     const int dx = (x * 16 + 8) - cx * 16, dy = (y * 16 + 8) - cy * 16, d = isqrt(dx * dx + dy * dy);   /* 1/16 px */
     return clampi((r * 16 - d + 8) * 16, 0, 256);
 }
-static inline void ui_blend(uint32_t *d, int rgb, int a) {
-    const uint32_t p = *d; const int R = (p >> 16) & 255, G = (p >> 8) & 255, B = p & 255;
-    *d = (uint32_t)(R + ((((rgb >> 16) & 255) - R) * a >> 8)) << 16 | (uint32_t)(G + ((((rgb >> 8) & 255) - G) * a >> 8)) << 8 | (uint32_t)(B + (((rgb & 255) - B) * a >> 8));
+static inline void ui_blend(pix_t *d, int rgb, int a) {
+    const pix_t p = *d; const int R = PR(p), G = PG(p), B = PB(p);
+    *d = PX(R + ((((rgb >> 16) & 255) - R) * a >> 8), G + ((((rgb >> 8) & 255) - G) * a >> 8), B + (((rgb & 255) - B) * a >> 8));
 }
 /* a rounded rectangle: fill (alpha 0..255) and a 1-px outline (line_alpha 0 = none); x1, y1 exclusive */
 void vfx_ui_round(int x0, int y0, int x1, int y1, int r, int rgb, int alpha, int line_rgb, int line_alpha) {
@@ -1590,7 +1712,7 @@ void vfx_ui_flush(void) {
     for (int y = 0; y < H; y++) if (ulo[y] <= uhi[y]) { copy_out(y, ulo[y], uhi[y]); ulo[y] = 1; uhi[y] = 0; }
 }
 void vfx_ui_close(void) {
-    free(ui); free(ui_blob); ui = NULL; ui_blob = ui_bg = NULL; nui = 0;
+    free(ui); free(ui_blob); ui = NULL; ui_blob = NULL; ui_bg = NULL; nui = 0;
     reblend_row = 0; reblend_rows(H);                      /* the picture back where the page was */
     full_redraw = 1; cards_dirty = 1;
 }
@@ -1644,7 +1766,9 @@ int vfx_particles(void) { return np; }
 
 void vfx_close(void) {
     tw_free(); free(wcustom); wcustom = NULL;
+#ifndef VACFX_MCU
     if (fb && fb != MAP_FAILED) munmap(fb, fb_len);
     if (fb_fd >= 0) close(fb_fd);
+#endif
     fb = NULL; fb_fd = -1;
 }
