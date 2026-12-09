@@ -1,0 +1,10 @@
+# Adafruit's DPI Kippah with its 7" 800x480 panel (HAT-shaped, the panel's FFC on top). Its own wiring and
+# timings: the kernel's vc4-kms-dpi-panel overlay, kippah-7inch (18 bits on GPIO 0-21; not display-lcd.txt's
+# padhi layout, whose colours come out scrambled on it). Working on a Pi 3 B, 8 Dec 2026.
+# GPIO 14/15 are display lines: the mini UART (config.txt's enable_uart, for U-Boot) off in Linux, so the
+# console is SSH. The backlight is always on (its current set by a jumper): no brightness setting. Touch: its
+# AR1100 on USB, in any of the Pi 3's USB sockets. Sound: the headphone jack (no PWM backlight to share it with).
+dtparam=uart1=off
+dtoverlay=vc4-kms-v3d,nohdmi,noaudio
+dtoverlay=vc4-kms-dpi-panel,kippah-7inch
+dtparam=audio=on

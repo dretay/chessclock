@@ -13,4 +13,4 @@ config BR2_PACKAGE_MODINSTALL_BOARD
 	help
 	  A base system update names the board it's for (tools/apps/pack.py
 	  --base, from the build's images/board); modinstall --base takes only
-	  one for this board. licheepi-nano, or pi0w.
+	  one for this board. licheepi-nano, pi0w or rpi3.

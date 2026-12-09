@@ -21,7 +21,7 @@ MODINSTALL = os.environ.get("MODINSTALL", "modinstall")
 BOOTSLOT = os.environ.get("BOOTSLOT", "bootslot")
 BASE_VERSION = os.environ.get("BASE_VERSION_FILE", "/etc/base-version")
 def _board():
-    """This board (/etc/board: licheepi-nano, pi0w); a base system from before the file: the Nano."""
+    """This board (/etc/board: licheepi-nano, pi0w, rpi3); a base system from before the file: the Nano."""
     try: return open("/etc/board").read().strip() or "licheepi-nano"
     except OSError: return "licheepi-nano"
 
@@ -30,7 +30,7 @@ BOARD = _board()
 # the catalog's apps with compiled code in them (the system package's drawing library, Cube school's) are built
 # for the Nano (ARMv5, soft float); the Pi Zero W can't load them: its own are deployed (tools/board/deploy.py).
 # publish.py marks such an app with "board" since system 1.8.0, and publishes it once for each board (an entry
-# each: "board" licheepi-nano, pi0w); these are the ones published before that, unmarked.
+# each: "board" licheepi-nano, pi0w, rpi3); these are the ones published before that, unmarked.
 COMPILED = {"system", "cubes"}
 
 

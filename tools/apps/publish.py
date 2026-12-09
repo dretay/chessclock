@@ -14,9 +14,10 @@ runtime, size, url, sig), and catalog.json.sig, the catalog signed the way an ap
 it with modinstall too). REPO default: this repository's GitHub remote (origin).
 
 An app with compiled code in it (its package has an ELF file: the system package, Cube school) is built
-for each board (BUILDS: the Nano, and the Pi Zero W with its compiler from its build tree, which
-tools/build/build.sh --board pi0w makes once), and published once for each: releases ID-VERSION (the
-Nano's) and ID-pi0w-VERSION, and a catalog entry each, with "board"; each board takes only its own.
+for each board (BUILDS: the Nano, and the Pi Zero W and the Pi 3 with their compilers from their build
+trees, which tools/build/build.sh --board pi0w and --board rpi3 make once), and published once for each:
+releases ID-VERSION (the Nano's), ID-pi0w-VERSION and ID-rpi3-VERSION, and a catalog entry each, with
+"board"; each board takes only its own.
 
 --base: the base system too (tools/apps/pack.py --base, from DIR, default build/images-wifi): a release
 base-VERSION with its .img.gz and .sig (VERSION: board/licheepi_nano/VERSION when it was built; already
@@ -54,9 +55,9 @@ def github_repo():
 
 
 # the other boards an app with compiled code in it is built for too (tools/apps/layout.py's BOARD: each one's
-# compiler, from its build tree: tools/build/build.sh --board pi0w, once), and what they're called
-BUILDS = ("pi0w",)
-BOARD_NAMES = {"pi0w": "Pi Zero W", "licheepi-nano": "Nano"}
+# compiler, from its build tree: tools/build/build.sh --board pi0w / rpi3, once), and what they're called
+BUILDS = ("pi0w", "rpi3")
+BOARD_NAMES = {"pi0w": "Pi Zero W", "rpi3": "Pi 3", "licheepi-nano": "Nano"}
 
 
 def release_tag(name, version, board=None):

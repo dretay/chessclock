@@ -1,7 +1,7 @@
 # The Pi's boot firmware's settings (the boot partition's config.txt): it starts U-Boot, which runs
-# boot.scr (the root slot: boot.cmd). The display is display.txt's (below): display-lcd.txt or
-# display-hdmi.txt, picked when building (tools/build/build.sh --board pi0w --display lcd|hdmi); to
-# change it on a card, copy the other one over display.txt on the boot partition.
+# boot.scr (the root slot: boot.cmd). The display is display.txt's (below): display-lcd.txt,
+# display-hdmi.txt or display-kippah.txt, picked when building (tools/build/build.sh --board pi0w
+# --display lcd|hdmi|kippah); to change it on a card, copy another one over display.txt on the boot partition.
 # https://www.raspberrypi.com/documentation/computers/config_txt.html
 
 kernel=u-boot.bin

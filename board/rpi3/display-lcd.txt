@@ -1,0 +1,18 @@
+# The 7" 800x480 panel (40-pin RGB) on the GPIO header: DPI, 18 bits (RGB666 "padhi": GPIO 0-9, 12-17,
+# 20-25), the Nano's timings (Linux's lg,lb070wv8: 33.26 MHz; syncs active low, as the Nano's display
+# controller drives them). Wiring: docs/pi-zero-w.md (the Pi 3's 40-pin header is the same).
+# If the picture is shifted or sparkles: pixclk-invert. Red and blue swapped: bgr666-padhi.
+# GPIO 14/15 are display lines (G4, G5): the mini UART (config.txt's enable_uart, for U-Boot) off in Linux
+dtparam=uart1=off
+dtoverlay=vc4-kms-v3d,nohdmi,noaudio
+dtoverlay=vc4-kms-dpi-generic
+dtparam=rgb666-padhi
+dtparam=clock-frequency=33260000
+dtparam=hactive=800,hfp=88,hsync=80,hbp=88
+dtparam=vactive=480,vfp=10,vsync=25,vbp=10
+dtparam=hsync-invert,vsync-invert
+dtparam=width-mm=154,height-mm=86
+# the backlight: hardware PWM on GPIO 18 (PWM0, ALT5), /sys/class/backlight as on the Nano. The headphone jack
+# plays through the same PWM: no sound with the LCD
+dtparam=audio=off
+dtparam=backlight-pwm,backlight-pwm-chan=0,backlight-pwm-gpio=18,backlight-pwm-func=2

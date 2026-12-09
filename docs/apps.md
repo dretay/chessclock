@@ -173,8 +173,9 @@ apps ›** downloads the catalog, checks it with `modinstall` (signed by a trust
 lists each app with Install, Update or Installed; a tap downloads the app (its runtime first if it's
 missing or too old) and installs it with `modinstall`, which checks it again. `CATALOG_URL` in
 `/apps/data/device.conf` points elsewhere. An app with compiled code in it (the system package, Cube
-school) is built and published for each board, the Pi Zero W's with its compiler (its build tree:
-`tools/build/build.sh --board pi0w`, once): releases `ID-VERSION` (the Nano's) and `ID-pi0w-VERSION`,
+school) is built and published for each board, the Pi Zero W's and the Pi 3's with their compilers (their build
+trees: `tools/build/build.sh --board pi0w` and `--board rpi3`, once): releases `ID-VERSION` (the Nano's),
+`ID-pi0w-VERSION` and `ID-rpi3-VERSION`,
 a catalog entry each marked with its `board`, and each board installs only its own. Every night the
 boards install the catalog's updates by themselves ([system](system.md), "Updates"; Auto-update on Get
 apps turns it off). `tools/test/test_catalog.py` runs it all against a local

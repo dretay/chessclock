@@ -6,7 +6,7 @@
 #   (default)  the base system only: the boot partition (1) and both root slots (2 and 4), so the
 #              apps and their settings (partition 3) stay as they are; slot A starts
 #   --uboot    U-Boot too (needed when uboot.fragment or U-Boot itself changed). The Pi Zero W's
-#              (build/images-pi0w) is on its boot partition, written each time: no --uboot
+#              and Pi 3's (build/images-pi0w, -rpi3) is on its boot partition, written each time: no --uboot
 #   --relayout the whole sdcard.img, the apps and their settings kept: once, for a card laid out by an
 #              older build (before the two root slots, or a smaller apps partition). They're copied off
 #              the card first and back after; the board grows their filesystem to fill the partition.

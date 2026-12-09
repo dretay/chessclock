@@ -64,7 +64,7 @@ def board(command, secs=60):
 
 
 def board_id():
-    """Which board is plugged in (its /etc/board: licheepi-nano, pi0w; a base system from before the file:
+    """Which board is plugged in (its /etc/board: licheepi-nano, pi0w, rpi3; a base system from before the file:
     the Nano). Sets BOARD for tools/apps/layout.py, so what's compiled is compiled for it."""
     status, out = board("cat /etc/board 2>/dev/null || echo licheepi-nano", 30)
     b = (out or "").strip().split()[-1] if status == 0 and (out or "").strip() else "licheepi-nano"
@@ -96,7 +96,7 @@ def deploy_base(a):
     import pack
     here, built = board_id(), pack.board_of(images)
     if here != built: sys.exit("%s is a build for %s, and the board is %s: the build for it (tools/build/build.sh%s)" % (
-        os.path.relpath(images, REPO), built, here, " --board pi0w" if here == "pi0w" else " --wifi"))
+        os.path.relpath(images, REPO), built, here, " --board " + here if here != "licheepi-nano" else " --wifi"))
     if pass_stdin: pack._passphrases[key] = sys.stdin.readline().rstrip("\n")
     pkg, sig = pack.pack_base(images, key)
     size = os.path.getsize(pkg) + os.path.getsize(sig)

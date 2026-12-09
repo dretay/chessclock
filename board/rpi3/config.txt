@@ -1,0 +1,38 @@
+# The Pi 3's boot firmware's settings (the boot partition's config.txt): as the Pi Zero W's
+# (board/pi0w/config.txt), for the Pi 3 B, B+ and A+ (BCM2837, run as 32-bit ARMv7). It starts U-Boot, which
+# runs boot.scr (the root slot: board/pi0w/boot.cmd, the same). The display is display.txt's (below):
+# display-lcd.txt, display-hdmi.txt or display-kippah.txt, picked when building (tools/build/build.sh
+# --board rpi3 --display lcd|hdmi|kippah); to change it on a card, copy another one over display.txt on the
+# boot partition.
+# https://www.raspberrypi.com/documentation/computers/config_txt.html
+
+kernel=u-boot.bin
+arm_64bit=0
+start_file=start.elf
+fixup_file=fixup.dat
+
+# no rainbow square, no waiting
+disable_splash=1
+boot_delay=0
+
+# the GPU keeps only what KMS needs (the display's memory comes from CMA, Linux's)
+gpu_mem=64
+
+# the mini UART on GPIO 14 (TX, header pin 8) and 15 (RX, pin 10), set up by the firmware (its clock held
+# steady): U-Boot needs it, as on the Pi Zero W, and it's the console (ttyS0: a shell, board/pi0w/post-build.sh;
+# a USB-serial adapter on pins 8, 10 and a ground). The Pi 3 has no USB device port: its USB sockets are a
+# hub's (and the Ethernet's), always a host, so a USB touch controller just works and there's no USB console.
+# Bluetooth keeps the good UART (ttyAMA0). With the LCD, Linux gives GPIO 14/15 back to the display
+# (display-lcd.txt: uart1=off): then the console is SSH only.
+enable_uart=1
+
+# sound: the headphone jack's with HDMI (display-hdmi.txt); none with the LCD, whose backlight takes the PWM
+# the jack is played through (display-lcd.txt)
+
+# the touch chip (NS2009, I2C address 0x48): software I2C on GPIO 26 (SDA) and 27 (SCL), free with either
+# display, as on the Pi Zero W. board/pi0w/rootfs-overlay/etc/init.d/S11board makes it /dev/i2c-0. It needs
+# pull-ups: 4.7k from each line to 3.3 V.
+dtoverlay=i2c-gpio,i2c_gpio_sda=26,i2c_gpio_scl=27
+
+[all]
+include display.txt

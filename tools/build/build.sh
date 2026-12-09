@@ -5,11 +5,14 @@
 # builder's 100+.
 #
 #   tools/build/build.sh [--wifi] [--app castle|cruise|...] [--fresh]
-#   tools/build/build.sh --board pi0w [--display lcd|hdmi] [--usb-touch] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
+#   tools/build/build.sh --board pi0w [--display lcd|hdmi|kippah] [--usb-touch] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
+#   tools/build/build.sh --board rpi3 [--display lcd|hdmi|kippah] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
 #     --wifi    the WiFi build (ESP32 over SPI, TLS for Python); its own build tree
-#     --board   licheepi-nano (default), or pi0w: the Raspberry Pi Zero W (docs/pi-zero-w.md; WiFi always)
-#     --display the Pi's display: lcd (default: the 40-pin panel on the GPIO header) or hdmi
-#     --usb-touch the Pi's USB port a host, for a USB touch controller (the TFP401 HDMI board's); its
+#     --board   licheepi-nano (default), pi0w: the Raspberry Pi Zero W (docs/pi-zero-w.md; WiFi always), or
+#               rpi3: the Raspberry Pi 3 B, B+ or A+ (docs/pi-3.md; WiFi always, its USB always a host)
+#     --display the Pi's display: lcd (default: the 40-pin panel on the GPIO header), hdmi, or kippah
+#               (Adafruit's DPI Kippah and its 7" panel; on the Pi Zero W it sets --usb-touch, for its touch)
+#     --usb-touch the Pi Zero W's USB port a host, for a USB touch controller (the TFP401 HDMI board's); its
 #               console is then the header UART (a USB-serial adapter on pins 8 and 10)
 #     --ssh-key the Pi's SSH key, in the image (default: this Mac's ~/.ssh/id_ed25519.pub, else id_rsa.pub,
 #               if there's one): SSH takes it from the first boot, keys only, never the initial password
@@ -19,7 +22,7 @@
 #     --app     the app that starts at first boot (default castle; `app NAME` switches later)
 #     --fresh   start this kind of build over from the base image (e.g. after Buildroot misbehaves)
 #
-# -> build/images[-wifi]/, build/images-pi0w/ (sdcard.img, boot.vfat, rootfs.ext4, ...): flash with
+# -> build/images[-wifi]/, build/images-pi0w/, build/images-rpi3/ (sdcard.img, boot.vfat, rootfs.ext4, ...): flash with
 # tools/board/flash_sd.sh.
 #
 # Needs the base image, licheepi-nano-mybase:2025.02 (docs/building.md). The whole Buildroot tree (its
@@ -47,22 +50,24 @@ while [ $# -gt 0 ]; do
 		--usb-touch) USB_MODE=host ;;
 		--ssh-key) SSH_KEY=$2; shift ;;
 		--no-ssh-key) SSH_KEY= ;;
-		-h|--help) sed -n '2,28p' "$0"; exit 0 ;;
+		-h|--help) sed -n '2,32p' "$0"; exit 0 ;;
 		*) echo "unknown option $1 (see --help)"; exit 1 ;;
 	esac
 	shift
 done
 [ -x "apps/$APP/run" ] || { echo "--app must be an app in apps/ (castle, cruise, epcot, ...)"; exit 1; }
-case "$BOARD" in licheepi-nano|pi0w) ;; *) echo "--board: licheepi-nano or pi0w"; exit 1 ;; esac
-case "$DISPLAY_KIND" in lcd|hdmi) ;; *) echo "--display: lcd or hdmi"; exit 1 ;; esac
+case "$BOARD" in licheepi-nano|pi0w|rpi3) ;; *) echo "--board: licheepi-nano, pi0w or rpi3"; exit 1 ;; esac
+case "$DISPLAY_KIND" in lcd|hdmi|kippah) ;; *) echo "--display: lcd, hdmi or kippah"; exit 1 ;; esac
+# (the Kippah's touch is an AR1100 on USB: the Pi Zero W's port a host for it)
+[ "$DISPLAY_KIND" = kippah ] && USB_MODE=host
 BASE=${BASE_IMAGE:-licheepi-nano-mybase:2025.02}       # (its Buildroot's version, not latest: that tag can be ambiguous)
 # (the build trees are named for the Buildroot they hold: a new Buildroot starts a new tree, the old one
 # kept until it's removed: `container volume rm licheepi-out licheepi-out-wifi`, the 2023.02 ones)
 VOL=licheepi-out-2025; IMAGES=build/images
 [ "$WIFI" = 1 ] && VOL=licheepi-out-wifi-2025 && IMAGES=build/images-wifi
-# (the Pi: its own tree, seeded with the base image's Buildroot and downloads but not its build, which is
+# (a Pi: its own tree, seeded with the base image's Buildroot and downloads but not its build, which is
 # the Nano's: another CPU, another toolchain)
-[ "$BOARD" = pi0w ] && VOL=licheepi-out-pi0w-2025 && IMAGES=build/images-pi0w
+[ "$BOARD" != licheepi-nano ] && VOL=licheepi-out-$BOARD-2025 && IMAGES=build/images-$BOARD
 VOL=${BUILD_VOLUME:-$VOL}                         # (another build tree: e.g. beside the current one, a new Buildroot's)
 # the container tool: Apple's (macOS), else Docker
 RT=${CONTAINER:-$(command -v container >/dev/null && echo container || echo docker)}
@@ -77,18 +82,18 @@ have_vol "$VOL" || { $RT volume create $VOLSIZE "$VOL" >/dev/null && echo "creat
 # seed a new volume from the base image's own Buildroot tree (the volume would hide it where it is,
 # so it's mounted elsewhere for this)
 $RT run --rm -v "$VOL:/seed" -e BOARD="$BOARD" "$BASE" /bin/sh -c '
-	if [ "$BOARD" = pi0w ]; then
+	if [ "$BOARD" != licheepi-nano ]; then
 		[ -f /seed/Makefile ] || { echo "seeding the build tree from the base image: Buildroot and its downloads (once)"; rsync -a --exclude /output /root/buildroot/ /seed/; }
 	else
 		[ -d /seed/output/build ] || { echo "seeding the build tree from the base image (once, a minute or two)"; rsync -a /root/buildroot/ /seed/; }
 	fi'
 
 mkdir -p "$IMAGES"
-# the Pi's SSH key, for its image (board/pi0w/post-build.sh takes build/ssh/authorized_keys, if it's there:
-# the comment left off, it's often an email address). Only the Pi has an SSH server.
+# a Pi's SSH key, for its image (board/pi0w/post-build.sh takes build/ssh/authorized_keys, if it's there:
+# the comment left off, it's often an email address). Only the Pis have an SSH server.
 KEYS_FILE=build/ssh/authorized_keys
 rm -f "$KEYS_FILE"
-if [ "$BOARD" = pi0w ] && [ -n "$SSH_KEY" ]; then
+if [ "$BOARD" != licheepi-nano ] && [ -n "$SSH_KEY" ]; then
 	if [ "$SSH_KEY" = auto ]; then
 		SSH_KEY=
 		for k in ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [ -f "$k" ] && { SSH_KEY=$k; break; }; done

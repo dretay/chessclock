@@ -28,8 +28,9 @@ case-insensitive and the kernel's source has files whose names differ only in ca
 mounted where the base image built it (`/root/buildroot`), as Buildroot records its own path
 everywhere.
 
-**The Raspberry Pi Zero W**: `tools/build/build.sh --board pi0w [--display lcd|hdmi]`, into
-`build/images-pi0w/`, in its own tree (`licheepi-out-pi0w-2025`): [pi-zero-w](pi-zero-w.md).
+**The Raspberry Pi Zero W**: `tools/build/build.sh --board pi0w [--display lcd|hdmi|kippah]`, into
+`build/images-pi0w/`, in its own tree (`licheepi-out-pi0w-2025`): [pi-zero-w](pi-zero-w.md). **The
+Raspberry Pi 3** (B, B+, A+): `--board rpi3`, into `build/images-rpi3/` (`licheepi-out-rpi3-2025`): [pi-3](pi-3.md).
 
 `--app` picks the app that starts at first boot (`chess` by default, `castle` or `cruise`); on the board,
 `app NAME` (or Settings > Apps) switches later. Apps change without a new image at all: `tools/board/deploy.py`

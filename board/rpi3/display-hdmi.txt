@@ -1,0 +1,8 @@
+# An 800x480 HDMI display (a 7" HDMI panel, or the 40-pin panel on an HDMI driver board such as the TFP401),
+# at 800x480 whatever it says it can do (boot.cmd's video=HDMI-A-1:800x480M-32@60D). Its backlight is the
+# display's own: no brightness setting. Touch: the NS2009 on GPIO 26/27 (config.txt), or a USB one (the
+# TFP401's AR1100) in any of the Pi 3's USB sockets. Sound: the headphone jack's, not HDMI's (noaudio), so
+# it's the only sound card.
+dtoverlay=vc4-kms-v3d,noaudio
+hdmi_force_hotplug=1
+dtparam=audio=on

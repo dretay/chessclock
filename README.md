@@ -112,6 +112,7 @@ tools/build/build.sh --wifi                      # the base system (the first ti
 tools/board/flash_sd.sh --all build/images-wifi  # the SD card (macOS; asks first)
 tools/board/deploy.py --signed system countdown castle   # then apps go over USB: no reflashing
 tools/build/build.sh --board pi0w                # the Raspberry Pi Zero W's (images in build/images-pi0w)
+tools/build/build.sh --board rpi3                # the Raspberry Pi 3's (images in build/images-rpi3)
 ```
 
 The SD card holds a read-only base system and, on a partition of their own, the apps and their
@@ -149,7 +150,7 @@ rendering every scene and comparing it pixel for pixel with the last time.
 | `tools/build/` | incremental base-system builds in a container |
 | `tools/wifi/` | the ESP32's WiFi firmware, and its wiring-test firmware |
 | `tools/test/` | the checks |
-| `board/licheepi_nano/`, `board/pi0w/`, `configs/`, `package/` | the Buildroot `BR2_EXTERNAL` tree, for both boards: kernel config, patches and device trees, U-Boot, the SD card layout, the boot scripts (Buildroot itself is unmodified) |
+| `board/licheepi_nano/`, `board/pi0w/`, `board/rpi3/`, `configs/`, `package/` | the Buildroot `BR2_EXTERNAL` tree, for each board: kernel config, patches and device trees, U-Boot, the SD card layout, the boot scripts (Buildroot itself is unmodified) |
 | `hardware/` | the enclosure, the protoboard, and the Pi Zero DPI HAT (`protoboard/pi-zero-dpi`) |
 | `stm32/` | the microcontroller experiment (branch `stm32`): firmware, scene packs, J-Link tools |
 | `docs/` | the documentation above |

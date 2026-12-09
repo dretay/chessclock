@@ -24,7 +24,7 @@ rm -f "${BINARIES_DIR}/apps.ext4"
 "${HOST_DIR}/sbin/mkfs.ext4" -q -T default -L apps -d "${APPS_ROOT}" -E root_owner=0:0 "${BINARIES_DIR}/apps.ext4" "${APPS_SIZE}"
 
 # the base system's version and its board, beside the images: tools/apps/pack.py --base names and signs its
-# update with them (BOARD_ID: the Pi Zero W's post-image.sh, which runs this, says pi0w)
+# update with them (BOARD_ID: the Pis' post-image.sh, which runs this, says pi0w or rpi3)
 cp "${EXT}/board/licheepi_nano/VERSION" "${BINARIES_DIR}/base-version"
 echo "${BOARD_ID:-licheepi-nano}" > "${BINARIES_DIR}/board"
 

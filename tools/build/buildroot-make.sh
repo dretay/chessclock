@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs inside the build container for tools/build/build.sh (see there): the base system's build, done
 # incrementally in a Buildroot tree that persists (/root/buildroot, a volume). WIFI=0|1,
-# DEFAULT_APP, BOARD (licheepi-nano, or pi0w: the Pi Zero W, with PI_DISPLAY lcd|hdmi); the repository at
+# DEFAULT_APP, BOARD (licheepi-nano, pi0w: the Pi Zero W, or rpi3: the Pi 3, with PI_DISPLAY lcd|hdmi|kippah); the repository at
 # /root/licheepi-nano; the images go to /images.
 set -e
 BR=/root/buildroot; EXT=/root/licheepi-nano; OUT=$BR/output
@@ -10,10 +10,11 @@ cd "$BR"
 # (tools/build/build.sh seeds the volume from the base image before the first build)
 [ -f "$BR/Makefile" ] || { echo "the build tree is empty: run tools/build/build.sh, which seeds it"; exit 1; }
 
-if [ "${BOARD:-licheepi-nano}" = pi0w ]; then
-	# The Pi Zero W (configs/pi0w_defconfig): the first build is a whole one (its toolchain, kernel and
-	# U-Boot built: an hour or two); then, as the Nano's, what changed.
-	BR2_EXTERNAL=$EXT make pi0w_defconfig >/dev/null
+if [ "${BOARD:-licheepi-nano}" = pi0w ] || [ "$BOARD" = rpi3 ]; then
+	# A Pi (configs/pi0w_defconfig, configs/rpi3_defconfig: the Pi 3's is the Pi Zero W's with board/rpi3 on
+	# top): the first build is a whole one (its toolchain, kernel and U-Boot built: an hour or two); then, as the
+	# Nano's, what changed.
+	BR2_EXTERNAL=$EXT make "${BOARD}_defconfig" >/dev/null
 	STATE=$OUT/.input-hashes; touch "$STATE"
 	hash_of() { (cd "$EXT" && find "$@" -type f 2>/dev/null | sort | xargs cat 2>/dev/null) | sha256sum | cut -c1-16; }
 	redo() {
@@ -24,17 +25,17 @@ if [ "${BOARD:-licheepi-nano}" = pi0w ]; then
 			grep -v "^$name=" "$STATE" > "$STATE.tmp" || true; echo "$name=$h" >> "$STATE.tmp"; mv "$STATE.tmp" "$STATE"
 		fi
 	}
-	redo linux 'rm -rf "$OUT"/build/linux-[0-9a-f]* "$OUT"/build/linux-custom' board/pi0w/linux.fragment configs/pi0w_defconfig
+	redo linux 'rm -rf "$OUT"/build/linux-[0-9a-f]* "$OUT"/build/linux-custom' board/$BOARD/linux.fragment configs/${BOARD}_defconfig
 	redo busybox 'rm -rf "$OUT"/build/busybox-*' board/licheepi_nano/busybox.fragment
 	redo uboot 'rm -rf "$OUT"/build/uboot-*' board/pi0w/uboot.fragment
 	redo modinstall 'rm -rf "$OUT"/build/modinstall-*' package/modinstall
-	redo python3 'rm -rf "$OUT"/build/python3-3*' configs/pi0w_defconfig
-	redo tzdata-zones 'rm -rf "$OUT"/build/tzdata-* "$OUT"/build/host-tzdata-*' configs/pi0w_defconfig
+	redo python3 'rm -rf "$OUT"/build/python3-3*' configs/${BOARD}_defconfig
+	redo tzdata-zones 'rm -rf "$OUT"/build/tzdata-* "$OUT"/build/host-tzdata-*' configs/${BOARD}_defconfig
 	# (the firmware package puts config.txt in place: again each time, so its changes and the display's show)
 	rm -f "$OUT"/build/rpi-firmware-*/.stamp_images_installed
 	make
 	rm -rf /images/*; cp -rL "$OUT"/images/* /images/
-	echo "built (pi0w, display: ${PI_DISPLAY:-lcd}, USB: ${PI_USB:-device}): $(ls /images | tr '\n' ' ')"
+	echo "built ($BOARD, display: $(cat /images/display), USB: $(cat /images/usb)): $(ls /images | tr '\n' ' ')"
 	exit 0
 fi
 

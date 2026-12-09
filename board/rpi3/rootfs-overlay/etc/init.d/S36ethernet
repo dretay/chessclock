@@ -1,0 +1,35 @@
+#!/bin/sh
+#
+# Wired network, when there is one: the Pi 3 B's and B+'s Ethernet (eth0, on their USB hub). DHCP in the
+# background, as WiFi's (S35wifi); network time comes with the lease (udhcpc's ntp hook). The 3 A+ has none.
+# (The Ethernet chip is a USB device: it shows up a moment after the kernel starts, so it's waited for.)
+#
+
+start_eth() {
+	n=0
+	while [ ! -d /sys/class/net/eth0 ]; do
+		n=$((n + 1)); [ $n -gt 10 ] && return 0
+		sleep 1
+	done
+	ip link set eth0 up
+	udhcpc -b -S -i eth0 -p /var/run/udhcpc.eth0.pid -x hostname:"$(hostname)" >/dev/null 2>&1
+}
+
+case "$1" in
+	start)
+		printf "Starting ethernet: "
+		( start_eth ) &
+		echo "OK (in the background)"
+		;;
+	stop)
+		[ -f /var/run/udhcpc.eth0.pid ] && kill "$(cat /var/run/udhcpc.eth0.pid)" 2>/dev/null
+		ip link set eth0 down 2>/dev/null
+		exit 0
+		;;
+	restart)
+		"$0" stop; sleep 1; "$0" start
+		;;
+	*)
+		echo "Usage: $0 {start|stop|restart}"; exit 1
+		;;
+esac

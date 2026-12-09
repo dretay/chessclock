@@ -1,0 +1,179 @@
+#
+# Buildroot config for the Raspberry Pi 3 (B, B+ and A+: BCM2837, four Cortex-A53 cores, 1 GB, WiFi and
+# Bluetooth on the board; Ethernet on the B and B+), run 32-bit: the Pi Zero W's system (pi0w_defconfig,
+# board/pi0w: docs/pi-zero-w.md) with the Pi 3's kernel, U-Boot and boot files (board/rpi3), and its own
+# compiler (ARMv7: the Pi Zero W's apps' compiled code isn't this board's, as the Nano's isn't either).
+# The display is a choice made when building (tools/build/build.sh --board rpi3 --display lcd|hdmi).
+#
+# Keep it in step with pi0w_defconfig (and so with licheepi_nano_defconfig's apps' packages).
+#
+
+#
+# ARMv7 (the Cortex-A53 in 32-bit mode) with NEON, as Buildroot's raspberrypi3_defconfig
+#
+BR2_arm=y
+BR2_cortex_a53=y
+BR2_ARM_FPU_NEON_VFPV4=y
+
+#
+# Buildroot's own toolchain (glibc and C++, as the Nano's), built with the first build: the base image's
+# is ARMv5, and Bootlin's ready-made ones run only on an x86-64 host (the build container is arm64 on a
+# Mac). Its compiler is output/host/bin/arm-linux-gcc, as the Nano's is. The kernel headers: the kernel's.
+#
+BR2_TOOLCHAIN_BUILDROOT=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_6=y
+
+#
+# OS name and login settings (the consoles: board/licheepi_nano/post-build.sh and board/pi0w/post-build.sh)
+#
+BR2_TARGET_GENERIC_HOSTNAME="pi-3"
+BR2_TARGET_GENERIC_ISSUE="Welcome to the Pi 3"
+# root's password: SSH's first login only (S50dropbear: until a key is added, then keys only); the
+# consoles are shells without a login
+BR2_TARGET_ENABLE_ROOT_LOGIN=y
+BR2_TARGET_GENERIC_ROOT_PASSWD="root"
+# BR2_TARGET_GENERIC_REMOUNT_ROOTFS_RW is not set
+# (the consoles: the header UART and SSH, board/rpi3/post-build.sh; this getty line is taken out)
+BR2_TARGET_GENERIC_GETTY_PORT="ttyS0"
+BR2_TARGET_GENERIC_GETTY_BAUDRATE_115200=y
+# mdev: the WiFi, Bluetooth and sound drivers are modules (the Pi kernel's), loaded for the hardware found
+BR2_ROOTFS_DEVICE_CREATION_DYNAMIC_MDEV=y
+
+#
+# The Nano's system (its init scripts, bootslot, app, ...), the Pi Zero W's on top, then the Pi 3's
+#
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/licheepi_nano/rootfs-overlay $(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/pi0w/rootfs-overlay $(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/rpi3/rootfs-overlay"
+BR2_ROOTFS_POST_BUILD_SCRIPT="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/licheepi_nano/post-build.sh $(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/pi0w/post-build.sh $(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/rpi3/post-build.sh"
+BR2_ROOTFS_POST_IMAGE_SCRIPT="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/rpi3/post-image.sh"
+
+#
+# Linux: the Raspberry Pi kernel (the Pi Zero W's, 6.6), its Pi 2/3 config (bcm2709, as Buildroot's
+# raspberrypi3_defconfig); plus board/rpi3/linux.fragment
+#
+BR2_LINUX_KERNEL=y
+BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
+BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION="$(call github,raspberrypi,linux,576cc10e1ed50a9eacffc7a05c796051d7343ea4)/linux-576cc10e1ed50a9eacffc7a05c796051d7343ea4.tar.gz"
+BR2_LINUX_KERNEL_DEFCONFIG="bcm2709"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/rpi3/linux.fragment"
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+# (the firmware picks the board's; the 3 A+ uses the 3 B+'s)
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="broadcom/bcm2710-rpi-3-b broadcom/bcm2710-rpi-3-b-plus"
+BR2_LINUX_KERNEL_NEEDS_HOST_OPENSSL=y
+# the kernel in each root slot's /boot, as on the Nano (boot.cmd loads it from the slot it boots); the
+# device tree is the firmware's, on the boot partition, with the overlays config.txt names applied
+BR2_LINUX_KERNEL_INSTALL_TARGET=y
+# kmod's modprobe (the modules are xz-compressed; BusyBox's can't), shown with BusyBox's alternatives
+BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y
+BR2_PACKAGE_KMOD=y
+BR2_PACKAGE_KMOD_TOOLS=y
+BR2_PACKAGE_HOST_KMOD_XZ=y
+BR2_PACKAGE_XZ=y
+
+#
+# The Pi's boot firmware (bootcode.bin, start.elf: it reads config.txt and starts U-Boot) and the overlays;
+# config.txt is post-image.sh's (board/rpi3/config.txt and the display's)
+#
+BR2_PACKAGE_RPI_FIRMWARE=y
+BR2_PACKAGE_RPI_FIRMWARE_BOOTCODE_BIN=y
+BR2_PACKAGE_RPI_FIRMWARE_VARIANT_PI=y
+BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/rpi3/config.txt"
+# BR2_PACKAGE_RPI_FIRMWARE_INSTALL_DTBS is not set
+BR2_PACKAGE_RPI_FIRMWARE_INSTALL_DTB_OVERLAYS=y
+
+#
+# U-Boot between the firmware and Linux: it runs boot.scr, which picks the root slot (A or B) as on the
+# Nano, so bootslot and base updates work the same (board/pi0w/uboot.fragment: the same changes)
+#
+BR2_TARGET_UBOOT=y
+BR2_TARGET_UBOOT_BUILD_SYSTEM_KCONFIG=y
+BR2_TARGET_UBOOT_LATEST_VERSION=y
+BR2_TARGET_UBOOT_BOARD_DEFCONFIG="rpi_3_32b"
+BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/pi0w/uboot.fragment"
+BR2_TARGET_UBOOT_NEEDS_DTC=y
+BR2_TARGET_UBOOT_NEEDS_OPENSSL=y
+BR2_TARGET_UBOOT_NEEDS_GNUTLS=y
+BR2_TARGET_UBOOT_FORMAT_BIN=y
+BR2_PACKAGE_HOST_UBOOT_TOOLS=y
+# fw_printenv/fw_setenv: bootslot reads and sets U-Boot's environment (uboot.env on the boot partition)
+BR2_PACKAGE_UBOOT_TOOLS=y
+BR2_PACKAGE_UBOOT_TOOLS_FWPRINTENV=y
+
+#
+# The root filesystem: one of the card's two root slots (genimage.cfg). Bigger than the Nano's: the Pi
+# kernel's modules
+#
+BR2_TARGET_ROOTFS_EXT2=y
+BR2_TARGET_ROOTFS_EXT2_4=y
+BR2_TARGET_ROOTFS_EXT2_SIZE="256M"
+# BR2_TARGET_ROOTFS_TAR is not set
+
+#
+# What the apps need: the Nano's (licheepi_nano_defconfig)
+#
+BR2_PACKAGE_PYTHON3=y
+BR2_PACKAGE_PYTHON3_PYC_ONLY=y
+BR2_PACKAGE_PYTHON_PILLOW=y
+BR2_PACKAGE_FREETYPE=y
+BR2_PACKAGE_DEJAVU=y
+BR2_PACKAGE_ZLIB=y
+BR2_PACKAGE_MODINSTALL=y
+BR2_PACKAGE_MODINSTALL_BOARD="rpi3"
+BR2_PACKAGE_LIBFFI=y
+BR2_PACKAGE_ALSA_UTILS=y
+BR2_PACKAGE_ALSA_UTILS_AMIXER=y
+BR2_PACKAGE_ALSA_UTILS_APLAY=y
+BR2_PACKAGE_ALSA_UTILS_SPEAKER_TEST=y
+# BR2_PACKAGE_ALSA_UTILS_ALSAMIXER is not set
+BR2_PACKAGE_MPG123=y
+BR2_PACKAGE_JPEG=y
+BR2_PACKAGE_LIBJPEG=y
+BR2_PACKAGE_E2FSPROGS=y
+BR2_PACKAGE_E2FSPROGS_RESIZE2FS=y
+# BR2_PACKAGE_E2FSPROGS_FSCK is not set
+# BR2_PACKAGE_IFUPDOWN_SCRIPTS is not set
+# BR2_PACKAGE_DEJAVU_MONO is not set
+# BR2_PACKAGE_DEJAVU_SERIF is not set
+# BR2_PACKAGE_DEJAVU_SANS_CONDENSED is not set
+# BR2_PACKAGE_DEJAVU_SERIF_CONDENSED is not set
+
+#
+# WiFi and Bluetooth: the board's own chip (the 3 B's CYW43438, the B+'s and A+'s CYW43455: the brcmfmac and
+# hci_uart drivers, their firmware),
+# always (the Nano's WiFi build's extras: TLS for Python, the CA certificates, BlueZ for the MagicBand)
+#
+BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
+BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_BT=y
+BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
+BR2_PACKAGE_WPA_SUPPLICANT=y
+BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
+BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
+# iw: S35wifi turns the chip's power saving off (slow, lossy WiFi with it on)
+BR2_PACKAGE_IW=y
+BR2_PACKAGE_PYTHON3_SSL=y
+BR2_PACKAGE_CA_CERTIFICATES=y
+BR2_PACKAGE_BLUEZ5_UTILS=y
+BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y
+# BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_NETWORK is not set
+
+#
+# SSH for the developer (board/pi0w/rootfs-overlay/etc/init.d/S50dropbear; the only console with the LCD):
+# dropbear, only while the device is in developer mode; root's password until a key is added
+# (tools/board/ssh_setup.py), then keys only
+#
+BR2_PACKAGE_DROPBEAR=y
+# BR2_PACKAGE_DROPBEAR_CLIENT is not set
+
+#
+# Image tools
+#
+BR2_PACKAGE_HOST_DOSFSTOOLS=y
+BR2_PACKAGE_HOST_GENIMAGE=y
+BR2_PACKAGE_HOST_MTOOLS=y
+BR2_PACKAGE_HOST_DTC=y
+
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LICHEEPI_NANO_PATH)/board/licheepi_nano/busybox.fragment"
+BR2_TARGET_TZ_INFO=y
+BR2_TARGET_TZ_ZONELIST="northamerica europe asia australasia etcetera"
+BR2_TARGET_LOCALTIME="America/New_York"

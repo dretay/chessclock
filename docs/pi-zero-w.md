@@ -5,12 +5,14 @@ USB serial console the tools use), on a Raspberry Pi Zero W: 512 MB instead of 3
 on the board (no ESP32), a 1 GHz ARMv6 core with hardware floating point. Its board files are
 `board/pi0w/`, its Buildroot config `configs/pi0w_defconfig`; most of the system is the Nano's
 (`board/licheepi_nano/rootfs-overlay`, its post-build and post-image scripts), with the Pi's on top.
+The Raspberry Pi 3 runs this same system: [pi-3](pi-3.md).
 
 ## Building
 
 ```sh
 tools/build/build.sh --board pi0w                    # the 7" panel on the GPIO header (DPI)
 tools/build/build.sh --board pi0w --display hdmi     # an 800x480 HDMI display
+tools/build/build.sh --board pi0w --display kippah   # Adafruit's DPI Kippah (its touch on USB: --usb-touch implied)
 tools/board/flash_sd.sh --all build/images-pi0w      # the first time: the whole card
 ```
 
