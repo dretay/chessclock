@@ -29,7 +29,20 @@ static int nsling;
 int pfx_letters(void) { return letters; }
 int pfx_jackpot(void) { return jackpot; }
 
-enum { BOARDWALK, COPPERWORKS, METEOR, JADE };
+/* Each theme plays one of four goals (pinball.py's GOALS, in this order). */
+enum { LOCK, BANK, SHOWER, SPELL };
+/* The theme's colors for what's drawn here; pinball.py sets them with pfx_color. */
+enum { FLIP_BODY, FLIP_TOP, FLIP_SHINE, FLIP_PIVOT, BUMP_FLASH, BUMP_CORE, HIT_RING, PAD_FLASH,
+       SPIN_BODY, SPIN_BLADE, LIT_RING, AIM_ON, AIM_OFF, FX_HEAD, FX_TAIL, GATE, BANK_DOWN, NCOLOR };
+static uint32_t color[NCOLOR] = {
+    0x9b4656, 0xd97868, 0xffcf9e, 0x643746, 0xf4a075, 0xffdf95, 0xffdf80, 0xacf9db,
+    0x573f6e, 0xf1c6ff, 0xffda8b, 0xffe499, 0x947353, 0xffe2ab, 0xd19b85, 0xf2bc75, 0xcd965a,
+};
+void pfx_color(int slot, int rgb) { if (slot >= 0 && slot < NCOLOR) color[slot] = (uint32_t)rgb; }
+/* The celebration after a goal: meteor streaks, confetti, bubbles, embers or snow. */
+enum { STREAKS, CONFETTI, BUBBLES, EMBERS, SNOW };
+static int effect;
+void pfx_effect(int style) { effect = style; }
 static int capturing;
 static int theme, lock_stage, drops, strikes, bank_mask;
 static float parked_x, parked_y, gate_at, reset_at, shower_until;
@@ -38,9 +51,9 @@ static float bank_y[3];
 
 void pfx_theme(int value) { theme = value; }
 int pfx_goal(void) {
-    if (theme == BOARDWALK) return lock_stage;
-    if (theme == COPPERWORKS) return drops;
-    if (theme == METEOR) return strikes;
+    if (theme == LOCK) return lock_stage;
+    if (theme == BANK) return drops;
+    if (theme == SHOWER) return strikes;
     return letters;
 }
 
@@ -48,7 +61,7 @@ static void next_shot(float *x, float *y) {
     *x = aim_x;
     *y = aim_y;
     if (capturing) return;
-    if (theme == COPPERWORKS) {
+    if (theme == BANK) {
         for (int k = 0; k < 3; k++) {
             if (bank_pin[k] >= 0 && !(bank_mask & (1 << k))) {
                 *x = pin[bank_pin[k]].x; *y = bank_y[k]; break;
@@ -56,7 +69,7 @@ static void next_shot(float *x, float *y) {
         }
         return;
     }
-    if (theme == METEOR) return;
+    if (theme == SHOWER) return;
     for (int i = 0; i < npads; i++) {
         if (pads[i].letter && !(letters & pads[i].letter)) {
             *x = pads[i].x;
@@ -69,12 +82,14 @@ static void next_shot(float *x, float *y) {
 void pfx_aim(float x, float y) { aim_x = x; aim_y = y; }
 int pfx_flips(void) { return flips; }
 int pfx_shot_made(void) { return shot_at >= 0; }
+static void celebrate(void) { shower_until = now_t + 3; }
 
 static void shot_hit(float x, float y) {
     if (fabsf(x - aim_x) < 22 && fabsf(y - aim_y) < 14) {
         shot_at = now_t;
-        if (theme == JADE && letters == 15 && !jackpot) {
+        if (theme == SPELL && letters == 15 && !jackpot) {
             jackpot = 1;
+            celebrate();
             score += 5000;
         }
     }
@@ -159,13 +174,13 @@ static void check_ramps(void) {
             ramp_progress = 0;
             rides++;
             shot_hit(r->x0, r->y0);
-            if (theme == BOARDWALK && letters == 15) {
+            if (theme == LOCK && letters == 15) {
                 if (!lock_stage && fabsf(r->x0 - aim_x) < 1) {
                     lock_stage = 1;
                     parked_x = r->x1; parked_y = r->y1 - 10;
                     gate_at = now_t;
                 } else if (lock_stage == 2) {
-                    lock_stage = 3; jackpot = 1; gate_at = now_t;
+                    lock_stage = 3; jackpot = 1; gate_at = now_t; celebrate();
                     mfx_marbles(2);
                     mfx_marble(1, parked_x, parked_y, BALL_RADIUS, 0xecf7ff, 0);
                     mb[1].vy = 125;
@@ -312,15 +327,15 @@ void pfx_step(float dt) {
             if (pin[i].hit == now_t && now_t - last_score[i] >= 0.14f) {
                 last_score[i] = now_t;
                 shot_hit(pin[i].x, pin[i].y);
-                if (theme == COPPERWORKS) {
+                if (theme == BANK) {
                     for (int j = 0; j < 3; j++) if (bank_pin[j] == i && !(bank_mask & (1 << j))) {
                         bank_mask |= 1 << j; pin[i].y = -1000; drops++;
-                        if (drops == 3) { jackpot = 1; reset_at = now_t + 1.0f; }
+                        if (drops == 3) { jackpot = 1; reset_at = now_t + 1.0f; celebrate(); }
                     }
                 }
                 if (pin_points[i] == 100) {
-                    if (theme == METEOR && ++strikes % 5 == 0) {
-                        jackpot = 1; shower_until = now_t + 3;
+                    if (theme == SHOWER && ++strikes % 5 == 0) {
+                        jackpot = 1; celebrate();
                     }
                     for (int b = 0; b < nm; b++) {
                         float dx = mb[b].x - pin[i].x, dy = mb[b].y - pin[i].y;
@@ -359,28 +374,53 @@ static void chrome_ball(float x, float y, float lift) {
     kfx_ell(x - 2, y - 3, 2.6f, 1.4f, -0.4f, 0xffffff);
 }
 
+/* Three seconds of the theme's effect over the playfield, fading out at the end. */
+static void celebration(void) {
+    float left = shower_until - now_t;
+    if (left <= 0) return;
+    float elapsed = 3 - left;
+    int fade = (int)(256 * fminf(1, left / 0.6f));
+    for (int j = 0; j < 14; j++) {
+        float t = fmodf(elapsed * (effect == STREAKS ? 0.9f : 0.45f) + j * 0.29f, 1);
+        float x0 = 62 + (j * 73) % 400, sway = sinf(t * 9 + j * 1.7f);
+        uint32_t c = color[j % 2 ? FX_TAIL : FX_HEAD];
+        kfx_group();
+        kfx_alpha(fade);
+        if (effect == STREAKS) {
+            float x = x0 + 14 - 35 * t, y = 45 + 200 * t;
+            kfx_line(x + 8, y - 12, x, y, 2, color[FX_TAIL]);
+            kfx_ell(x, y, 2, 2, 0, color[FX_HEAD]);
+        } else if (effect == CONFETTI) {
+            uint32_t pick[3] = {color[FX_HEAD], color[FX_TAIL], color[HIT_RING]};
+            kfx_ell(x0 + 10 * sway, 30 + 280 * t, 4.5f, 2.2f, t * 14 + j, pick[j % 3]);
+        } else if (effect == BUBBLES) {
+            kfx_ring(x0 + 5 * sway, 330 - 290 * t, 2 + 3 * t, 1.2f, c);
+        } else if (effect == EMBERS) {
+            kfx_alpha((int)(fade * (1 - 0.7f * t)));
+            kfx_ell(x0 + 12 * sway, 330 - 260 * t, 2.8f, 2.8f, 0, c);
+        } else {
+            kfx_ell(x0 + 9 * sway, 30 + 280 * t, 2.3f, 2.3f, 0, c);
+        }
+        kfx_alpha(256);
+    }
+}
+
 void pfx_draw(int ready) {
     if (lock_stage && lock_stage <= 3) {
         float a = fminf(1, (now_t-gate_at)*4);
         float swing = lock_stage == 3 ? 1-a : a;
         kfx_group();
-        kfx_line(parked_x-10, parked_y+8, parked_x+9-12*swing, parked_y+8-12*swing, 3, 0xf2bc75);
+        kfx_line(parked_x-10, parked_y+8, parked_x+9-12*swing, parked_y+8-12*swing, 3, color[GATE]);
         if (lock_stage == 2) chrome_ball(parked_x, parked_y, 0);
     }
     if (nm == 2 && mb[1].state == 0) chrome_ball(mb[1].x, mb[1].y, 0);
-    if (theme == COPPERWORKS) for (int j=0; j<3; j++) if (bank_mask & (1<<j)) {
+    if (theme == BANK) for (int j=0; j<3; j++) if (bank_mask & (1<<j)) {
         float x=pin[bank_pin[j]].x, y=bank_y[j];
         kfx_group();
         kfx_line(x-2,y,x+2,y,18,0x28373a);
-        kfx_line(x-6,y+5,x+6,y+5,3,0xcd965a);
+        kfx_line(x-6,y+5,x+6,y+5,3,color[BANK_DOWN]);
     }
-    if (theme == METEOR && now_t < shower_until) for (int j=0; j<10; j++) {
-        float t = fmodf((3 + now_t-shower_until)*0.9f + j*0.29f,1);
-        float x = 76 + (j*73)%370 - 35*t, y = 45 + 200*t;
-        kfx_group();
-        kfx_line(x+8,y-12,x,y,2,0xd19b85);
-        kfx_ell(x,y,2,2,0,0xffe2ab);
-    }
+    celebration();
     if (mb[0].state == 0) {
         float target_x, target_y;
         next_shot(&target_x, &target_y);
@@ -391,7 +431,7 @@ void pfx_draw(int ready) {
             int lit = age < 0.85f ? (6 - i == (int)(age * 7)) : (i == 1 + (int)(now_t * 5) % 6);
             float x = start + t * (target_x - start), y = 385 + t * (target_y - 385);
             kfx_group();
-            kfx_ell(x, y, 3, 2, 0, lit ? 0xffe499 : 0x947353);
+            kfx_ell(x, y, 3, 2, 0, color[lit ? AIM_ON : AIM_OFF]);
         }
         kfx_group();
         kfx_ring(target_x, target_y, 21, 1.5f, age < 0.85f ? 0xffffff : 0xe4b663);
@@ -403,18 +443,18 @@ void pfx_draw(int ready) {
             float mx = (s->x + s->xx) / 2 + (i ? -5 : 5) * (1 - age / 0.18f);
             float my = (s->y + s->yy) / 2;
             kfx_group();
-            kfx_line(s->x, s->y, mx, my, 3, 0xffdb94);
-            kfx_line(mx, my, s->xx, s->yy, 3, 0xffdb94);
+            kfx_line(s->x, s->y, mx, my, 3, color[BUMP_CORE]);
+            kfx_line(mx, my, s->xx, s->yy, 3, color[BUMP_CORE]);
         }
     }
     for (int i = 0; i < 2; i++) {
         Seg *rail = &seg[flippers[i].rail];
         kfx_group();
         kfx_line(rail->x0, rail->y0 + 3, rail->x1, rail->y1 + 3, 16, 0x100f24);
-        kfx_line(rail->x0, rail->y0, rail->x1, rail->y1, 13, 0x9b4656);
-        kfx_line(rail->x0, rail->y0 - 2, rail->x1, rail->y1 - 2, 9, 0xd97868);
-        kfx_line(rail->x0, rail->y0 - 4, rail->x1, rail->y1 - 4, 2, 0xffcf9e);
-        kfx_ell(rail->x0, rail->y0, 5, 5, 0, 0x643746);
+        kfx_line(rail->x0, rail->y0, rail->x1, rail->y1, 13, color[FLIP_BODY]);
+        kfx_line(rail->x0, rail->y0 - 2, rail->x1, rail->y1 - 2, 9, color[FLIP_TOP]);
+        kfx_line(rail->x0, rail->y0 - 4, rail->x1, rail->y1 - 4, 2, color[FLIP_SHINE]);
+        kfx_ell(rail->x0, rail->y0, 5, 5, 0, color[FLIP_PIVOT]);
         kfx_ell(rail->x0, rail->y0 - 1, 3.3f, 3.3f, 0, 0xeac08d);
         kfx_line(rail->x0 - 2, rail->y0, rail->x0 + 2, rail->y0 - 2, 1, 0x80514e);
     }
@@ -425,10 +465,10 @@ void pfx_draw(int ready) {
             kfx_alpha((int)(220 * (1 - age / 0.25f)));
             if (pin_points[i] == 100) {
                 float dip = 3 * (1 - age / 0.25f);
-                kfx_ell(pin[i].x, pin[i].y + dip, 13, 11, 0, 0xf4a075);
-                kfx_ell(pin[i].x, pin[i].y + dip, 7, 5, 0, 0xffdf95);
+                kfx_ell(pin[i].x, pin[i].y + dip, 13, 11, 0, color[BUMP_FLASH]);
+                kfx_ell(pin[i].x, pin[i].y + dip, 7, 5, 0, color[BUMP_CORE]);
             }
-            kfx_ring(pin[i].x, pin[i].y, pin[i].r + 3 + age * 24, 3, 0xffdf80);
+            kfx_ring(pin[i].x, pin[i].y, pin[i].r + 3 + age * 24, 3, color[HIT_RING]);
             kfx_alpha(256);
         }
     }
@@ -436,20 +476,20 @@ void pfx_draw(int ready) {
         float age = now_t - pads[i].lit_at;
         if (pads[i].letter & letters) {
             kfx_group();
-            kfx_ring(pads[i].x, pads[i].y, 17, 2, 0xffda8b);
+            kfx_ring(pads[i].x, pads[i].y, 17, 2, color[LIT_RING]);
         }
         if (age < 0.55f && pads[i].spinner) {
             float x = pads[i].x, y = pads[i].y;
             float dx = 12 * cosf(age * 34), dy = 12 * sinf(age * 34);
             kfx_group();
-            kfx_ell(x, y, 13, 13, 0, 0x573f6e);
-            kfx_line(x - dx, y - dy, x + dx, y + dy, 4, 0xf1c6ff);
+            kfx_ell(x, y, 13, 13, 0, color[SPIN_BODY]);
+            kfx_line(x - dx, y - dy, x + dx, y + dy, 4, color[SPIN_BLADE]);
             kfx_ell(x, y, 3, 3, 0, 0xfff5df);
         } else if (age < 0.55f) {
             kfx_group();
             kfx_alpha((int)(255 * (1 - age / 0.55f)));
-            kfx_ell(pads[i].x, pads[i].y, 15, 15, 0, 0xacf9db);
-            kfx_ring(pads[i].x, pads[i].y, 18 + 27 * age, 2.5f, 0xacf9db);
+            kfx_ell(pads[i].x, pads[i].y, 15, 15, 0, color[PAD_FLASH]);
+            kfx_ring(pads[i].x, pads[i].y, 18 + 27 * age, 2.5f, color[PAD_FLASH]);
             kfx_alpha(256);
         }
     }
@@ -498,7 +538,7 @@ void pfx_replay(int frame) {
     ReplayFrame *r = &replay[frame];
     for (int j=0; j<2; j++) {
         kfx_group();
-        kfx_line(flippers[j].x,flippers[j].y,r->tip_x[j],r->tip_y[j],13,0xd97868);
+        kfx_line(flippers[j].x,flippers[j].y,r->tip_x[j],r->tip_y[j],13,color[FLIP_TOP]);
     }
     chrome_ball(r->x,r->y-r->lift,r->lift);
     if (r->second) chrome_ball(r->second_x,r->second_y,0);

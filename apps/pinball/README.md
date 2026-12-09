@@ -7,8 +7,8 @@ Each table combines a pair of raised rear ramps, midfield targets and inserts, a
 bank. The generator varies each group's arrangement and position while leaving space for shots from
 the flippers. The shooter lane and paired slingshots stay in place. Before building the table, the app simulates three launches per candidate and favors layouts where
 all three balls drain, a ramp is reached, and a flipper makes a save. In play, the flippers aim for
-the lit signature shot: Boardwalk’s ramp, Copperworks’ target bank, Meteor Field’s bumper cluster,
-or Jade Arcade’s spinner. Bumper caps and slingshot rubbers move when they kick the ball.
+the theme's featured shot, marked by lit arrows on the playfield. Bumper caps and slingshot rubbers move
+when they kick the ball.
 
 The rear shots draw on [Godzilla’s upper playfield](https://www.kineticist.com/news/godzilla-pinball-tutorial).
 The lower layout uses the paired slingshots and right shooter lane shown in the
@@ -16,15 +16,32 @@ The lower layout uses the paired slingshots and right shooter lane shown in the
 After assembly, a short recorded shot replay shows the layout in motion before live play begins.
 The cabinet keeps local time and shows the current goal.
 
-* Boardwalk lights **PIER** to open the ramp lock. The gate parks a ball and the plunger serves
-  a replacement. The next ramp ride releases the parked ball for two-ball multiball.
-* Copperworks has a three-target drop bank. A hit lowers the target until the entire bank is down,
-  then all three reset together.
-* Meteor Field starts a meteor shower every five bumper hits.
-* Jade Arcade lights **JADE** to qualify the spinner jackpot.
+## Themes
+
+Each theme has its own printed art, part colors, featured shot, goal, and celebration when the goal
+is made. A theme is one `Theme` record in `pinball.py` (`THEMES`); the goals are the four below.
+
+| Theme | Goal | Featured shot | Celebration |
+|---|---|---|---|
+| Boardwalk | lock: light **PIER**, lock a ball on the ramp, ride it again for multiball | ramp | confetti |
+| Gold Rush | lock: light **GOLD**, same as Boardwalk, over a train trestle | ramp | confetti |
+| Copperworks | bank: drop all three targets; they reset together | target bank | embers |
+| Alpine Lodge | bank: clear all three slalom gates | target bank | snow |
+| Meteor Field | shower: every five bumper hits | bumper cluster | meteor streaks |
+| Volcano Isle | shower: an eruption every five bumper hits | bumper cluster | embers |
+| Jade Arcade | spell **JADE**, then hit the spinner for the jackpot | spinner | confetti |
+| Deep Reef | spell **DIVE**, then the spinner (the submarine's propeller) | spinner | bubbles |
+| Night Circus | spell **RING**, then the bumper cluster | bumper cluster | confetti |
+| Snowy Village | spell **SNOW**, then the ramp; **December only** | ramp | snow |
+| Haunted Manor | bank: topple all three graves; **October only** | target bank | embers |
+
+A new table never repeats the last theme. In October and December the seasonal theme comes up about
+a quarter of the time.
 
 Hold the screen for two seconds to open Settings, with access to Device settings and Apps.
 
 Preview with `tools/preview/preview.py pinball` or install with `tools/board/deploy.py pinball`.
-Set `APP_SEED` when previewing to reproduce a sequence of tables. The package includes the marble
+Set `APP_SEED` when previewing to reproduce a sequence of tables, `APP_THEME` (a theme's name) to
+play only that theme, and `APP_NOW` (a Unix time) to pretend it's another date. `tools/snap.py OUT 12 30`
+saves pictures of the screen at those seconds, without the board. The package includes the marble
 run's C collision solver and its own copy of `appkit.py`.
