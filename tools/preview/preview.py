@@ -4,7 +4,7 @@ screen, and a window (App Preview, tools/preview/viewer.swift) shows that screen
 into the touchscreen.
 
     tools/preview/preview.py [APP] [--browser] [--port 8800]
-    (APP: castle, cruise, chess, cubes, or a kids' app (sky, antfarm, origami, aquarium, butterfly, tree, build, marbles, earth, wacky, voxel); default castle)
+    (APP: castle, cruise, chess, cubes, pinball, or another app; default castle)
 
 The window: menus App (the apps, ⌘1..; Restart ⌘R), Time (time of day; Pretend It's… ⌘D), Data (the
 app's live data ⌘L), View (actual or double size, Keep on Top ⌘T, the log ⌘J, a screenshot to the
@@ -47,7 +47,9 @@ KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "ant
              "aquarium": ("aquarium.py", "aquafx.c", "AQUA"), "butterfly": ("butterfly.py", "kidfx.c", "BUTTERFLY"),
              "tree": ("tree.py", "kidfx.c", "TREE"), "build": ("build.py", "kidfx.c", "BUILD"),
              "marbles": ("marbles.py", "marblefx.c", "MARBLE"), "earth": ("earth.py", "earthfx.c", "EARTH"),
-             "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL")}
+             "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL"),
+             "pinball": ("pinball.py", "pinballfx.c", "PINBALL")}
+SHARED_SOURCES = {"pinball": ("marbles",)}
 
 
 def manifest(app):
@@ -167,6 +169,10 @@ class Preview:
         self.say("the chess clock needs the DejaVu fonts: run tools/build/build.sh once, or set FBCLOCK_FONTS"); return False
 
     # ---------------------------------------------------------------- running
+    def source_stamp(self):
+        sources = (os.path.join(APPS, name) for name in (self.app, *SHARED_SOURCES.get(self.app, ())))
+        return newest(*sources, RUNTIME, SYSTEM, os.path.join(TRIALS, self.app))
+
     def env(self, app):
         e = dict(os.environ, APP_DATA=os.path.join(STATE, "data", app), APP_PICKER=os.path.join(HERE, "pick"),
                  APP_DEVICE=os.path.join(HERE, "device"), APP_SWITCH=os.path.join(HERE, "switch"),
@@ -203,8 +209,10 @@ class Preview:
             prog, c_src, prefix = KIDS_APPS[app]
             fxdir = os.path.join(APPS, app, "fx")
             src, lib = os.path.join(fxdir, c_src), os.path.join(STATE, "%s-%s" % (app, c_src.replace(".c", ".dylib")))
-            newest = max(os.path.getmtime(os.path.join(fxdir, f)) for f in os.listdir(fxdir) if f.endswith(".c"))   # (kidfx.c is included)
-            if not os.path.exists(lib) or os.path.getmtime(lib) < newest:
+            fxdirs = [fxdir] + [os.path.join(APPS, name, "fx") for name in SHARED_SOURCES.get(app, ())]
+            c_stamp = max(os.path.getmtime(os.path.join(d, f)) for d in fxdirs
+                          for f in os.listdir(d) if f.endswith((".c", ".h")))
+            if not os.path.exists(lib) or os.path.getmtime(lib) < c_stamp:
                 r = subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-o", lib, src], capture_output=True, text=True)
                 if r.returncode: self.say("compiling %s failed:\n" % c_src + r.stderr[-1500:]); return None
             e.update({prefix + "_FB": FB, prefix + "_LIB": lib, "APP_FONTS": FONTS, "VACATION_TOUCH_PIPE": PIPE, "APP_SYSTEM": SYSTEM})
@@ -252,7 +260,7 @@ class Preview:
             if self.service_on and os.path.exists(svc):
                 self.svc = self.spawn(["sh", svc], dict(env, APP_NETWORK="1"), os.path.join(APPS, self.app), "service: ")
                 self.say("started its service (with the Mac's network)")
-            self.stamp = newest(os.path.join(APPS, self.app), RUNTIME, SYSTEM, os.path.join(TRIALS, self.app))
+            self.stamp = self.source_stamp()
 
     # ---------------------------------------------------------------- Remote: the device's screen in the window
     def set_target(self, target):
@@ -348,7 +356,7 @@ class Preview:
             if self.picking: continue
             with self.lock:
                 if self.proc is None: continue
-                if newest(os.path.join(APPS, self.app), RUNTIME, SYSTEM, os.path.join(TRIALS, self.app)) > self.stamp:
+                if self.source_stamp() > self.stamp:
                     self.say("files changed: restarting"); self.start(); continue
                 if self.proc.poll() is not None:
                     self.say("%s exited (status %s): starting it again" % (self.app, self.proc.returncode))

@@ -28,6 +28,7 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `tree` | [apps/tree](../apps/tree/README.md) | Seed to tree: one tree growing from a seed, roots and all, over two weeks |
 | `build` | [apps/build](../apps/build/README.md) | Construction site: diggers, a mixer and a tower crane put up a new building every hour or so |
 | `marbles` | [apps/marbles](../apps/marbles/README.md) | Marble run: marbles round a machine that rebuilds itself every few minutes |
+| `pinball` | [apps/pinball](../apps/pinball/README.md) | Pinball Workshop: a self-playing pinball machine that builds a new table every round |
 | `earth` | [apps/earth](../apps/earth/README.md) | Earth from space: the turning globe, day and night as they are now, the Space Station |
 | `wacky` | [apps/wacky](../apps/wacky/README.md) | Wacky machine: a chain-reaction machine that builds itself and does a simple job the long way round |
 | `voxel` | [apps/voxel](../apps/voxel/README.md) | Voxel Workshop: crafting demonstrations and isometric builds, one block at a time |
