@@ -210,26 +210,32 @@ static int fade_lvl = 256; static uint8_t flut[256];   /* brightness of what goe
    it: vfx_mcu_present() in stm32/src/cruise/port.c */
 static void copy_out(int y, int a, int b) { vfx_mcu_span(y, a, b); }
 #else
+static int rot;                        /* the screen upside down (vfx_rotate): rows and pixels go out in reverse */
+static int shown;                      /* anything sent to the screen yet (before, `out` is nothing to send) */
 static void copy_out(int y, int a, int b) {
-    uint32_t *d = fb + y * fb_stride; const pix_t *s = out + y * W;
+    shown = 1;
+    /* o walks the screen's row from where pixel a goes, a step at a time (backwards when turned round) */
+    const int step = rot ? -1 : 1;
+    uint32_t *o = rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - a) : fb + y * fb_stride + a; const pix_t *s = out + y * W;
 #ifdef VFX_PIX16
-    for (int x = a; x <= b; x++) { const pix_t p = s[x]; d[x] = (uint32_t)flut[PR(p)] << 16 | (uint32_t)flut[PG(p)] << 8 | flut[PB(p)]; }
+    for (int x = a; x <= b; x++, o += step) { const pix_t p = s[x]; *o = (uint32_t)flut[PR(p)] << 16 | (uint32_t)flut[PG(p)] << 8 | flut[PB(p)]; }
     return;
 #endif
     if (fade_lvl < 256) {
         const uint8_t *t0 = dither_on ? dlut[dpat[y & 1][0]] : NULL, *t1 = dither_on ? dlut[dpat[y & 1][1]] : NULL;
-        for (int x = a; x <= b; x++) {
+        for (int x = a; x <= b; x++, o += step) {
             const uint32_t p = s[x]; int r = flut[(p >> 16) & 255], g = flut[(p >> 8) & 255], bl = flut[p & 255];
             if (t0) { const uint8_t *t = (x & 1) ? t1 : t0; r = t[r]; g = t[g]; bl = t[bl]; }
-            d[x] = (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)bl;
+            *o = (uint32_t)r << 16 | (uint32_t)g << 8 | (uint32_t)bl;
         }
         return;
     }
-    if (!dither_on) { memcpy(d + a, s + a, (size_t)(b - a + 1) * 4); return; }
+    if (!dither_on && !rot) { memcpy(o, s + a, (size_t)(b - a + 1) * 4); return; }
+    if (!dither_on) { for (int x = a; x <= b; x++) *o-- = s[x]; return; }
     const uint8_t *t0 = dlut[dpat[y & 1][0]], *t1 = dlut[dpat[y & 1][1]];
-    for (int x = a; x <= b; x++) {
+    for (int x = a; x <= b; x++, o += step) {
         const uint8_t *t = (x & 1) ? t1 : t0; const uint32_t p = s[x];
-        d[x] = (uint32_t)t[(p >> 16) & 255] << 16 | (uint32_t)t[(p >> 8) & 255] << 8 | t[p & 255];
+        *o = (uint32_t)t[(p >> 16) & 255] << 16 | (uint32_t)t[(p >> 8) & 255] << 8 | t[p & 255];
     }
 }
 #endif
@@ -1717,6 +1723,17 @@ void vfx_ui_close(void) {
     full_redraw = 1; cards_dirty = 1;
 }
 void vfx_dither(int on) { dither_on = on; full_redraw = 1; }
+/* the screen upside down (device.conf ROTATE=1: a display mounted the other way up), or not: everything on
+   it now is sent again the new way round. (Touch is turned round by the app: vacation_touch.turned.) */
+void vfx_rotate(int on) {
+#ifndef VACFX_MCU
+    on = !!on; if (on == rot) return;
+    rot = on;
+    if (shown) for (int y = 0; y < H; y++) copy_out(y, 0, W - 1);
+#else
+    (void)on;
+#endif
+}
 /* fade the whole screen: 0 black .. 256 as it is; resends everything at that brightness (anything
    drawn meanwhile goes out at it too, so a page can be drawn in the dark and faded in) */
 void vfx_fade(int level) {
@@ -1769,6 +1786,7 @@ void vfx_close(void) {
 #ifndef VACFX_MCU
     if (fb && fb != MAP_FAILED) munmap(fb, fb_len);
     if (fb_fd >= 0) close(fb_fd);
+    rot = shown = 0;
 #endif
     fb = NULL; fb_fd = -1;
 }

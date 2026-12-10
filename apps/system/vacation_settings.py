@@ -9,7 +9,9 @@
   Page 4  WiFi: the networks in range, and which one the board is on (vacation_wifi.py); tapping one
           opens page 5, a keyboard for its password. Joining saves it on the board straight away.
   and a touch calibration screen. Device settings (kind "device") have their own page 1 (today's date and
-  time, the time zone and how the network time is doing), page 6 (the display) and page 8 (time zones).
+  time, the time zone and how the network time is doing), page 6 (the display: brightness, touch calibration,
+  and Rotate screen: the picture and touch upside down, for a screen mounted the other way up; ROTATE in
+  device.conf, seen at once, kept on Save) and page 8 (time zones).
 
 It runs inside the countdown program, drawing with the C library (vacfx.c's vfx_ui_*) from text
 pre-drawn on a desktop (tools/themegen/build_ui.py; layout in vacation_layout.py): no Pillow, so
@@ -139,6 +141,7 @@ class Settings:
         self.clock_changed = False
         self.demo = False                  # a fireworks show as soon as Settings closes (Fireworks page)
         self.bright = [app.day_bright, app.night_bright]   # Display page: day and night brightness (percent)
+        self.rot = self.rot_was = bool(getattr(app, "rotated", False))   # Display page: the screen upside down
         self.page = 1; self.pressed = None
         # WiFi (pages 4 and 5)
         self.wpa = None; self.nets = []; self.job = None; self.scanning = False
@@ -333,6 +336,10 @@ class Settings:
             self.text("button", "‹ Back" if name == "back" else "Cancel", cx, y0 + 38, L.IVORY, "m")
         elif name == "forget" and self.wifi_state[0] == "off" and (wifi.present() or self.check is None):
             pass                                            # (nothing to forget; Try again only after a check)
+        elif name == "rotate":                              # the screen upside down: gold when it is
+            if self.rot: self.round(box, 12, (238, 206, 138) if hot else L.GOLD, 255)
+            else: self.round(box, 12, (255, 255, 255), 40 if hot else 0, (255, 255, 255), 70)
+            self.txt.draw("small", "Rotate screen", cx, y0 + 25, L.DARK if self.rot else L.DIM, "m")
         elif name == "dev":                                 # developer mode: gold when on (unsigned apps run)
             if self.dev_on: self.round(box, 12, (238, 206, 138) if hot else L.GOLD, 255)
             else: self.round(box, 12, (255, 255, 255), 40 if hot else 0, (255, 255, 255), 70)
@@ -519,6 +526,8 @@ class Settings:
             return None
         if self.page == 6:
             if y >= 382: return "back" if x < 268 else "touch" if x < 532 else "save"
+            rx0, ry0, rx1, ry1 = L.PAGE6_BUTTONS["rotate"]
+            if ry0 - 14 <= y < ry1 + 14 and rx0 - 20 <= x < rx1 + 20: return "rotate"
             x0, y0, x1, y1 = L.PAGE6_PANEL
             if y0 <= y < y1 and x >= L.CHIP_X0 - 20:
                 row = 0 if y < (L.PAGE6_ROWS[0][1] + L.CHIP_H + L.PAGE6_ROWS[1][1]) // 2 else 1
@@ -637,6 +646,7 @@ class Settings:
         if target in ("save", "cancel"): return target
         if target == "demo": self.demo = not self.demo; self.draw_button("demo"); return None
         if target == "dev": self.dev_on = not self.dev_on; self.draw_button("dev"); return None
+        if target == "rotate": self.turn(not self.rot); self.draw_page(); return None
         if target in ("apps", "device"): return target
         if target == "fireworks": self.page = 2; self.draw_page()
         elif target == "band": self.page = 7; self.draw_page()
@@ -664,13 +674,17 @@ class Settings:
             print("settings: couldn't load the Settings images", flush=True); return False
         self.draw_page()
         tp = app.touch
-        opened = last_touch = app.now(); repeat_at = None; result = None; ignoring = False
+        opened = last_touch = app.now(); repeat_at = None; result = None
+        # the finger that opened Settings (held on the countdown, or a tap in the picker) is never a press here:
+        # ignore it while it's down (it can still be, with no "down" of ours to see), any press in the first
+        # second, and a press just after it lifts (a resistive screen can report a second one as it does)
+        ignoring = bool(tp and getattr(tp, "down", False)); settled = opened + 1.0
         while result is None and app.running:
             now = app.now()
             for ev, x, y in (tp.poll(now) if tp else []):
-                if ev == "down" and now - opened < 1.0: ignoring = True      # the finger that opened Settings
+                if ev == "down" and now < settled: ignoring = True
                 if ignoring:
-                    if ev == "up": ignoring = False
+                    if ev == "up": ignoring = False; settled = max(settled, now + 0.3)
                     continue
                 last_touch = now
                 if ev == "down":
@@ -694,6 +708,7 @@ class Settings:
             app.tick()
         if self.wpa: self.wpa.close()
         if self.page == 7 and result != "save": self.app.preview_magicband()
+        if result != "save" and self.rot != self.rot_was: self.turn(self.rot_was)    # (Cancel: the way it was)
         app.bright_preview = None                                         # (back to the day or night level)
         if result == "device":                                            # device settings, in this process (at once)
             self.opening("Opening device settings...")
@@ -710,6 +725,14 @@ class Settings:
         fx.vfx_ui_close()
         return result == "save"
 
+
+    def turn(self, on):
+        """The screen upside down, or not, at once: the picture (vfx_rotate) and presses (vacation_touch.Turned)."""
+        self.rot = on
+        if hasattr(self.fx, "vfx_rotate"): self.fx.vfx_rotate(int(on))
+        if hasattr(self.app.touch, "on"): self.app.touch.on = on
+        self.app.rotated = on
+        print("settings: screen %s" % ("upside down" if on else "the right way up"), flush=True)
 
     def opening(self, what):
         """Say what's opening, at once: the next page takes a few seconds to load on this CPU."""
@@ -997,6 +1020,7 @@ class Settings:
             if now - start > 60: return                                    # given up on: leave it as it was
             app.tick()
         if k < 4: return
+        if self.rot: raws = raws[2:] + raws[:2]     # (turned: the first cross was at the panel's bottom right, and so on)
         (ax, ay), (bx, by), (cx, cy), (dx, dy) = raws
         swap = abs((by + cy) - (ay + dy)) > abs((bx + cx) - (ax + dx))      # moving right changed the chip's y
         if swap: (ax, ay), (bx, by), (cx, cy), (dx, dy) = (ay, ax), (by, bx), (cy, cx), (dy, dx)
@@ -1046,6 +1070,7 @@ class Settings:
         if self.bright != [self.app.day_bright, self.app.night_bright]:
             dev = self.app.device_path or self.app.conf_path
             write_conf_value(dev, "DAY_BRIGHTNESS", self.bright[0]); write_conf_value(dev, "NIGHT_BRIGHTNESS", self.bright[1])
+        if self.rot != self.rot_was: write_conf_value(self.app.device_path or self.app.conf_path, "ROTATE", int(self.rot))
         if self.zone != self.zone_was:
             if self.app.sim: print("settings: (preview) would set the time zone to", self.zone, flush=True)
             else: set_zone(self.zone)

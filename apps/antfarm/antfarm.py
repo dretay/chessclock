@@ -77,6 +77,7 @@ class Fx:
         fx.afx_carve.argtypes = [F, F, F, I]
         fx.afx_ant.argtypes = [F, F, F, F, F, I, U, I]
         if fx.afx_open(os.environ.get("ANT_FB", "/dev/fb0").encode()) != 0: sys.exit("antfarm: couldn't open the screen")
+        fx.afx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
         fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(TUNNEL), rgb32(RIM))
 
     def blit(self, img, x, y, to_screen=True):

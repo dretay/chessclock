@@ -28,6 +28,16 @@
 #define MAXA 192
 
 static uint32_t *fb, *bg, *out; static size_t fb_len; static int fb_stride = W;
+/* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
+   drawn goes out turned round, so the app draws as always. afx_rotate(1) before drawing anything. */
+static int rot;
+static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
+static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
+    if (n <= 0) return;
+    if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
+    uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
+}
+void afx_rotate(int on) { rot = !!on; }
 
 int afx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -56,7 +66,7 @@ void afx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) fb[yy * fb_stride + xx] = p;
+            if (to_screen) *fbp(xx, yy) = p;
         }
     }
 }
@@ -75,7 +85,7 @@ void afx_show(int x, int y, int w, int h) {
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
     if (x + w > W) w = W - x;
-    for (int j = y; j < y + h && j < H; j++) if (w > 0) memcpy(fb + j * fb_stride + x, bg + j * W + x, (size_t)w * 4);
+    for (int j = y; j < y + h && j < H; j++) if (w > 0) fb_row(j, x, bg + j * W + x, w);
 }
 
 static inline uint32_t mix(uint32_t d, uint32_t s, int a) {      /* a 0..256 */
@@ -117,7 +127,7 @@ void afx_carve(float x, float y, float r, int to_screen) {
             int lum = (int)((*p >> 16) & 255) + (int)((*p >> 8) & 255), lc = (int)((c >> 16) & 255) + (int)((c >> 8) & 255);
             if (lc < lum) *p = c;
         }
-        if (to_screen) fb[yy * fb_stride + xx] = *p;
+        if (to_screen) *fbp(xx, yy) = *p;
     }
 }
 
@@ -250,9 +260,9 @@ void afx_frame(void) {
         draw_ant(&ants[i], clip);
     }
     for (int i = 0; i < nbox; i++) for (int y = box[i][1]; y < box[i][3]; y++)
-        memcpy(fb + y * fb_stride + box[i][0], out + y * W + box[i][0], (size_t)(box[i][2] - box[i][0]) * 4);
+        fb_row(y, box[i][0], out + y * W + box[i][0], (box[i][2] - box[i][0]));
     for (int i = 0; i < na; i++) for (int y = nb[i][1]; y < nb[i][3]; y++)
-        memcpy(fb + y * fb_stride + nb[i][0], out + y * W + nb[i][0], (size_t)(nb[i][2] - nb[i][0]) * 4);
+        fb_row(y, nb[i][0], out + y * W + nb[i][0], (nb[i][2] - nb[i][0]));
     memcpy(box, nb, sizeof(int) * 4 * (size_t)na); nbox = na;
 }
 

@@ -23,7 +23,7 @@ COMMANDS = {
     "vfx_twinkle_pin": "i", "vfx_light": "iiiiii", "vfx_fireworks": "i",
     "vfx_fireworks_palette": "iiiui", "vfx_fireworks_gap": "iii",
     "vfx_days": "iii", "vfx_clock": "iiii", "vfx_banner": "i", "vfx_hold": "i",
-    "vfx_frame": "i", "vfx_redraw": "",
+    "vfx_frame": "i", "vfx_redraw": "", "vfx_rotate": "i",
     "vfx_ui_open": "pp", "vfx_ui_open_blank": "p", "vfx_ui_open_bg": "pps",
     "vfx_ui_bg_fill": "iiiii", "vfx_ui_bg_tile": "psiiii", "vfx_ui_bg_band": "iiiii",
     "vfx_ui_bake": "", "vfx_ui_bg": "iiiii", "vfx_ui_round": "iiiiiiiii",

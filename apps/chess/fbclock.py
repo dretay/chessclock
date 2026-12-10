@@ -19,7 +19,7 @@ See apps/chess/README.md in the repository for the settings file, logs, command
 line options and how to try it on a desktop. In short:
 
 Settings (fbclock.conf in APP_DATA, /apps/data/chess on the board; KEY=VALUE): TOUCH_X_MIN, TOUCH_X_MAX,
-TOUCH_Y_MIN, TOUCH_Y_MAX, TOUCH_SWAP_XY (touch calibration); ROTATE;
+TOUCH_Y_MIN, TOUCH_Y_MAX, TOUCH_SWAP_XY (touch calibration); ROTATE (every app's: kept in device.conf);
 DAY_BRIGHTNESS, NIGHT_BRIGHTNESS (percent); NIGHT_START, NIGHT_END (HH:MM).
 
 Environment overrides:
@@ -68,7 +68,7 @@ CONFIG_FILE = os.environ.get("FBCLOCK_CONF", os.path.join(DATA, "fbclock.conf"))
 # read from there first, and saved there
 DEVICE_FILE = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
 DEVICE_KEYS = ("TOUCH_X_MIN", "TOUCH_X_MAX", "TOUCH_Y_MIN", "TOUCH_Y_MAX", "TOUCH_SWAP_XY", "DAY_BRIGHTNESS",
-               "NIGHT_BRIGHTNESS", "NIGHT_START", "NIGHT_END", "CPU_MHZ", "CATALOG_URL")
+               "NIGHT_BRIGHTNESS", "NIGHT_START", "NIGHT_END", "CPU_MHZ", "CATALOG_URL", "ROTATE")
 # drawings kept on the SD card so later starts are quicker (pieces, the
 # settings screen); not used for desktop previews
 CACHE_DIR = os.environ.get("FBCLOCK_CACHE", "" if os.environ.get("FBCLOCK_PREVIEW")
@@ -2265,6 +2265,8 @@ def main():
     fb = Framebuffer(os.environ.get("FBCLOCK_DEVICE", "/dev/fb0"))
     touch = Touch.open(fb.width, fb.height)
     fb.rotated = read_setting("ROTATE", "0") == "1"
+    if fb.rotated and _read_setting(DEVICE_FILE, "ROTATE") is None:
+        save_setting("ROTATE", 1)              # (turned before it was a device setting: every app's now)
     if touch:
         touch.rotated = fb.rotated
     print("fbclock: %dx%d %dbpp, touch: %s" % (fb.width, fb.height, fb.bpp, "yes" if touch else "no"),

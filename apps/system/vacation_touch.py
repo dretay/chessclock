@@ -15,6 +15,10 @@ ScriptTouch: for previews on a desktop. Reads presses from a file, one per line:
 open Settings, tap through it and come back to the countdown.
 
 poll() returns a list of events: ("down", x, y), ("move", x, y), ("up", x, y).
+
+Turned: a display mounted upside down (device.conf ROTATE=1: Settings > Device › > Display › > Rotate screen).
+The apps that draw with vacfx (vfx_rotate) wrap their touch in it (turned()), so presses land where the
+turned picture is. Presses are turned whatever they came from: the Remote shows the screen as it is.
 """
 import fcntl, os, struct, sys, time
 
@@ -283,3 +287,29 @@ class PipeTouch:
                 self.raw = (x * 4096 // 800, y * 4096 // 480)
                 out.append((p[0].decode(), x, y))
         return out
+
+
+def rotation(conf):
+    """The device's ROTATE setting (device.conf, in every app's settings): True, the screen is upside down."""
+    return str((conf or {}).get("ROTATE", "0")).strip() == "1"
+
+
+def turned(tp, on):
+    """tp, its presses turned round while .on (for an app that draws with vfx_rotate); None stays None."""
+    return Turned(tp, on) if tp is not None else None
+
+
+class Turned:
+    """A touch screen's presses, turned round (the screen upside down) while .on. Everything else (raw, cfg,
+    down: for calibrating) is the screen's own."""
+
+    def __init__(self, tp, on, width=800, height=480):
+        self.tp, self.on, self.width, self.height = tp, bool(on), width, height
+
+    def poll(self, now=None):
+        evs = self.tp.poll(now)
+        if not self.on or not evs: return evs
+        return [(ev, self.width - 1 - x, self.height - 1 - y) for ev, x, y in evs]
+
+    def __getattr__(self, name):
+        return getattr(self.tp, name)

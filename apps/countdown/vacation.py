@@ -210,6 +210,7 @@ class App:
         self.clock = float(os.environ.get("VACATION_SIM_CLOCK", "0"))
         self.record = open(os.environ["VACATION_RECORD"], "ab") if os.environ.get("VACATION_RECORD") else None
         self.touch = touch.Touch.open(self.conf)
+        if hasattr(touch, "turned"): self.touch = touch.turned(self.touch, self.rotated)   # (presses turned with the screen)
         self.night = 0.0
         self.fade_lvl = 256
         self.wall_base = datetime.datetime.fromisoformat(os.environ["VACATION_NOW"]) if os.environ.get("VACATION_NOW") else None
@@ -234,6 +235,10 @@ class App:
         self.departure = datetime.datetime.combine(self.sail, self.sail_time)
         self.fx.vfx_lights_rate(int(c.get("LIGHTS_PER_MIN", "90")))
         self.fx.vfx_dither(int(c.get("DITHER", "1") or 1))
+        # the screen upside down (the device's ROTATE: Device settings > Display); an older system package can't
+        self.rotated = c.get("ROTATE", "0").strip() == "1" and hasattr(self.fx, "vfx_rotate") and hasattr(touch, "turned")
+        if hasattr(self.fx, "vfx_rotate"): self.fx.vfx_rotate(int(self.rotated))
+        if getattr(self, "touch", None) is not None and hasattr(self.touch, "on"): self.touch.on = self.rotated
         self.fw_mode = c.get("FIREWORKS_MODE", "random")
         try: self.fw_every = float(c.get("FIREWORKS_EVERY_MIN", "15")) * 60     # at night, on average
         except ValueError: self.fw_every = 900

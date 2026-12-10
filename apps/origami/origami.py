@@ -65,6 +65,7 @@ class Fx:
         fx.ofx_view.argtypes = [F, F, F, I, I, F]
         fx.ofx_poly.argtypes = [I, ctypes.POINTER(F), U, U, I]
         if fx.ofx_open(os.environ.get("ORIGAMI_FB", "/dev/fb0").encode()) != 0: sys.exit("origami: couldn't open the screen")
+        fx.ofx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
         fx.ofx_region(MAT[0] + 4, MAT[1] + 4, MAT[2] - 4, MAT[3] - 4)
         fx.ofx_view(-0.07, 0.12, SCALE, PAPER_CX, PAPER_CY, 14.0)
 

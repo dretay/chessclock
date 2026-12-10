@@ -1,20 +1,25 @@
 // Slim picture-frame enclosure for the LicheePi Nano trip countdown frame
 // (5" 800x480 resistive-touch panel + Lichee Pi Nano board).
 //
-// The rim is only as deep as the screen; the board lives in a small pod on
-// the back. Three printed parts:
-//   frame  - front bezel; print face down. The screen drops in from the back.
-//   back   - back cover with the board's pod; print with its inside face down
-//            (the pod's roof bridges). It sits flush in a recess in the
-//            frame's back and is held by 4 M3 self-tapping screws - unscrew
-//            them to reach the board and its SD card.
-//   cradle - desk stand the frame rests in, tilted back. Nothing attaches,
-//            so the frame lifts straight out.
+// The rim is only as deep as the screen; the electronics live in a box on
+// the back. Four printed parts:
+//   frame   - front bezel; print face down. The screen drops in from the back.
+//   back    - back plate; print outside face down (pads up). It sits flush in
+//             a recess in the frame's back and is held by M3 self-tapping
+//             screws. Pads on its inner face clamp the panel's rim against
+//             the front lip, and it has an opening under the carrier.
+//   carrier - box for a 90 x 70 protoboard, screwed onto the plate over the
+//             opening from the panel side; print roof down.
+//   cradle  - desk stand the frame rests in, tilted back. Nothing attaches,
+//             so the frame lifts straight out.
+// back_style = "pod" instead gives the older one-piece cover with a small pod
+// for the Lichee Pi Nano itself, and no carrier.
 //
 // Export one part at a time, e.g.:
-//   openscad -D 'part="frame"'  -o frame.stl  frame.scad
-//   openscad -D 'part="back"'   -o back.stl   frame.scad
-//   openscad -D 'part="cradle"' -o cradle.stl frame.scad
+//   openscad -D 'part="frame"'   -o frame.stl   frame.scad
+//   openscad -D 'part="back"'    -o back.stl    frame.scad
+//   openscad -D 'part="carrier"' -o carrier.stl frame.scad
+//   openscad -D 'part="cradle"'  -o cradle.stl  frame.scad
 // part="assembly" shows everything in place (for checking, not printing).
 //
 // The defaults are for the 5" panel. frame-7in.scad includes this file and
@@ -92,11 +97,12 @@ usb_w = 12;          // opening for the plug
 usb_h = 8;
 
 /* [Back cover style] */
-back_style = "pod";  // [pod, carrier] pod: the board sits in a small pod moulded into
-                     // the cover. carrier: the cover is a plate with an opening, and
-                     // a separate box (part="carrier") holding a protoboard screws
-                     // onto it over the opening.
-press_pads = false;  // pads on the cover's inner face that press on the panel's
+back_style = "carrier"; // [pod, carrier, pi] pod: the board sits in a small pod moulded
+                     // into the cover. carrier: the cover is a plate with an opening,
+                     // and a separate box (part="carrier") holding a protoboard screws
+                     // onto it over the opening. pi: the same, but the box holds a
+                     // Raspberry Pi 3 B with an Adafruit DPI Kippah (frame-pi3.scad).
+press_pads = true;   // pads on the cover's inner face that press on the panel's
                      // metal rim, holding it against the front lip (instead of foam)
 pad_w = 3;           // pad width
 pad_len = 18;        // pad length along the edge
@@ -127,12 +133,37 @@ cable_w = 14;        // at the carrier's open edge (seen from the front)
 cable_h = 10;
 vents = true;        // slots in the carrier's roof
 
+/* [Raspberry Pi carrier] - used when back_style = "pi" */
+// A Pi 3 B with the Kippah on its GPIO header, screwed to the carrier's roof
+// upside down: the Kippah, USB and Ethernet face the panel. Positions on the
+// Pi (u, v) are in mm from its SD-card end and from its HDMI edge. The HDMI
+// edge faces down, so the Kippah's ribbon connector (on that edge) meets the
+// panel's ribbon coming up from the bottom; the USB/Ethernet end faces the
+// middle of the panel.
+pi_w = 85;
+pi_h = 56;
+pi_t = 1.4;
+pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]; // M2.5
+pi_tall = 16;        // USB stack above the Pi's top face (its tallest part)
+pi_port_out = 2.5;   // USB/Ethernet stick out past the Pi's edge
+pi_standoff_h = 3;   // Pi's underside (microSD card, solder tails) off the roof
+pi_pilot_d = 2.2;    // M2.5 self-tapping
+kippah_fpc_u = 29;   // centre of the Kippah's 40-pin connector (Adafruit's board file;
+                     // photo agrees), lined up with the panel's ribbon tail
+kippah_fpc_z = 13.6; // its contacts above the Pi's top face: header base 2.5 + socket
+                     // 8.5 + Kippah 1.6 + ~1
+kippah_usb_u = 52.7; // the Kippah's micro-USB (touch), also on the HDMI edge
+power_u = 10.6;      // the Pi's micro-USB power
+pi_y = -21;          // y of the Pi's HDMI edge: lower leaves the ribbon more slack
+pi_bay = 8;          // room below the HDMI edge for the ribbon's bend and the plugs
+pi_clear = 1;
+
 /* [Desk cradle] */
 tilt = 15;           // lean back from vertical
-cradle_w = 84;
+cradle_w = 140;      // arms either side of the board carrier (84 for the pod)
 cradle_depth = 45;   // how far the base reaches behind the frame
 arm_h = 42;          // height of the back supports (must end below the pod)
-arm_w = 16;          // the back supports are two arms either side of the pod
+arm_w = 12;          // the back supports are two arms either side of the pod or carrier
 
 $fn = 48;
 
@@ -169,8 +200,30 @@ carrier_height = cav_depth + carrier_roof;     // how far it stands off the back
 lug_off = lug_d / 2 - 1;                       // lug centre beyond the outer corner
 carrier_screws = [for (sx = [-1, 1]) for (sy = [-1, 1])
     [carrier_x + sx * (carrier_out[0] / 2 + lug_off), carrier_y + sy * (carrier_out[1] / 2 + lug_off)]];
+// the plate's opening under the carrier: the carrier's cavity, but kept inside
+// the press pads where the panel is too short for both (the 5" one)
+pad_xe = panel_w / 2 - pad_inset - pad_w;      // inner edges of the pads
+pad_ye = panel_h / 2 - pad_inset - pad_w;
+hole_x0 = press_pads ? max(carrier_x - cav[0] / 2, -pad_xe + 0.5) : carrier_x - cav[0] / 2;
+hole_x1 = press_pads ? min(carrier_x + cav[0] / 2,  pad_xe - 0.5) : carrier_x + cav[0] / 2;
+hole_y0 = press_pads ? max(carrier_y - cav[1] / 2, -pad_ye + 0.5) : carrier_y - cav[1] / 2;
+hole_y1 = press_pads ? min(carrier_y + cav[1] / 2,  pad_ye - 0.5) : carrier_y + cav[1] / 2;
 pcb_holes = [for (sx = [-1, 1]) for (sy = [-1, 1])
     [carrier_x + sx * (pcb_w / 2 - pcb_hole_inset), carrier_y + sy * (pcb_h / 2 - pcb_hole_inset)]];
+// Raspberry Pi carrier. Seen from the back you look at the Pi's underside with
+// its HDMI edge down, so its SD-card end is on the +x side.
+pi_x_sd = nano_x + kippah_fpc_u;               // x of the SD-card end
+function pi_at(u, v) = [pi_x_sd - u, pi_y + v];
+pi_cav = [pi_x_sd - pi_w - pi_port_out - pi_clear, pi_y - pi_bay,   // x0, y0, x1, y1
+          pi_x_sd + pi_clear, pi_y + pi_h + pi_clear];
+pi_out = pi_cav + [-carrier_wall, -carrier_wall, carrier_wall, carrier_wall];
+pi_face_z = rim_depth + carrier_air + pi_tall; // z of the Pi's top (component) face
+pi_height = pi_face_z + pi_t + pi_standoff_h + carrier_roof - rim_depth;
+pi_screws = [for (x = [pi_out[0] + 4, pi_out[2] - 4]) for (y = [pi_out[1] - lug_off, pi_out[3] + lug_off]) [x, y]];
+// ribbon: up the panel's back, through the plate, then into the connector
+// (whose mouth is about 1 mm in from the HDMI edge)
+pi_ribbon_need = (pi_y + 1 + panel_h / 2) + (pi_face_z - kippah_fpc_z - (panel_back + foam_gap / 2));
+pi_ribbon_slack = ribbon_free - fold_allowance - pi_ribbon_need;
 
 module rounded_rect(x0, y0, x1, y1, r) {
     translate([x0 + r, y0 + r]) offset(r = r) square([x1 - x0 - 2 * r, y1 - y0 - 2 * r]);
@@ -217,7 +270,11 @@ module back_cover() {
             if (back_style == "pod")
                 translate([nano_x - pod_out[0] / 2, nano_y - pod_out[1] / 2, cover_z])
                     linear_extrude(pod_top + pod_wall - cover_z) offset(r = 2) offset(delta = -2) square(pod_out);
-            if (press_pads) press_pads();
+            if (press_pads) difference() {
+                press_pads();
+                if (back_style == "pi")         // keep clear of the carrier's screw heads
+                    for (p = pi_screws) translate([p[0], p[1], 0]) cylinder(d = head_d + 1, h = 50);
+            }
         }
         if (back_style == "pod") {
             // inside of the pod, open towards the panel
@@ -225,10 +282,21 @@ module back_cover() {
                 linear_extrude(pod_top - cover_z + 1) offset(r = 1) offset(delta = -1) square(pod_in);
             // opening for the USB plug, at the board's level in the pod wall
             usb();
+        } else if (back_style == "pi") {
+            px0 = press_pads ? max(pi_cav[0], -pad_xe + 0.5) : pi_cav[0];
+            px1 = press_pads ? min(pi_cav[2],  pad_xe - 0.5) : pi_cav[2];
+            py0 = press_pads ? max(pi_cav[1], -pad_ye + 0.5) : pi_cav[1];
+            py1 = press_pads ? min(pi_cav[3],  pad_ye - 0.5) : pi_cav[3];
+            translate([px0, py0, cover_z - 1])
+                linear_extrude(back_t + 2) offset(r = 1) offset(delta = -1) square([px1 - px0, py1 - py0]);
+            for (p = pi_screws) translate([p[0], p[1], cover_z - 1]) {
+                cylinder(d = clear_d, h = back_t + 2);
+                translate([0, 0, 1 - 0.01]) cylinder(d1 = head_d, d2 = clear_d, h = head_depth);
+            }
         } else {
             // opening under the carrier, for the ribbon and the board's parts
-            translate([carrier_x - cav[0] / 2, carrier_y - cav[1] / 2, cover_z - 1])
-                linear_extrude(back_t + 2) offset(r = 1) offset(delta = -1) square(cav);
+            translate([hole_x0, hole_y0, cover_z - 1])
+                linear_extrude(back_t + 2) offset(r = 1) offset(delta = -1) square([hole_x1 - hole_x0, hole_y1 - hole_y0]);
             // the carrier's screws go in from the panel side: countersunk there
             for (p = carrier_screws) translate([p[0], p[1], cover_z - 1]) {
                 cylinder(d = clear_d, h = back_t + 2);
@@ -317,6 +385,49 @@ module carrier() {
     }
 }
 
+// Built in assembly position like carrier(): a box open towards the plate. The
+// Pi screws to standoffs on its roof (4 M2.5 self-tapping, before the Kippah
+// goes on), component side towards the panel. Openings: the -x end for the
+// USB and Ethernet ports, the bottom for the power and touch micro-USB plugs,
+// the +x end for the microSD card.
+module pi_carrier() {
+    z0 = rim_depth;
+    z1 = rim_depth + pi_height;
+    zr = z1 - carrier_roof;
+    zu = pi_face_z + pi_t;                              // the Pi's underside
+    difference() {
+        union() {
+            translate([pi_out[0], pi_out[1], z0]) linear_extrude(pi_height)
+                offset(r = 2) offset(delta = -2) square([pi_out[2] - pi_out[0], pi_out[3] - pi_out[1]]);
+            for (p = pi_screws) hull() {
+                translate([p[0], p[1], z0]) cylinder(d = lug_d, h = pi_height);
+                translate([p[0], p[1] > 0 ? pi_out[3] - lug_d / 2 : pi_out[1] + lug_d / 2, z0])
+                    cylinder(d = lug_d, h = pi_height);
+            }
+        }
+        difference() {
+            translate([pi_cav[0], pi_cav[1], z0 - 1]) linear_extrude(zr - z0 + 1)
+                offset(r = 1) offset(delta = -1) square([pi_cav[2] - pi_cav[0], pi_cav[3] - pi_cav[1]]);
+            for (h = pi_holes) let(p = pi_at(h[0], h[1]))
+                translate([p[0], p[1], zu]) cylinder(d = standoff_d, h = zr - zu + 1);
+        }
+        for (h = pi_holes) let(p = pi_at(h[0], h[1]))
+            translate([p[0], p[1], zu - 1]) cylinder(d = pi_pilot_d, h = pcb_pilot_depth + 1);
+        for (p = pi_screws) translate([p[0], p[1], z0 - 1]) cylinder(d = pilot_d, h = carrier_pilot_depth + 1);
+        // USB and Ethernet, at the -x end
+        box(pi_out[0] - 1, pi_y + 2, z0 - 1, pi_cav[0] + 1, pi_y + pi_h - 2, pi_face_z + 0.5);
+        // power and touch micro-USB plugs, through the bottom wall
+        for (u = [power_u, kippah_usb_u])
+            box(pi_x_sd - u - 7, pi_out[1] - 1, z0 - 1, pi_x_sd - u + 7, pi_cav[1] + 1, pi_face_z + 0.5);
+        // microSD card, under the Pi at the +x end
+        box(pi_cav[2] - 1, pi_y + pi_h / 2 - 8, pi_face_z - 1, pi_out[2] + 1, pi_y + pi_h / 2 + 8, zr);
+        // vent slots in the roof, clear of the standoffs
+        if (vents) for (x = [pi_cav[0] + 10 : 9 : pi_cav[2] - 8])
+            translate([x, pi_y + pi_h / 2, zr - 1]) linear_extrude(carrier_roof + 2)
+                offset(r = 1.5) square([0.01, pi_h - 22], center = true);
+    }
+}
+
 module usb() {
     z0 = pod_top - usb_h;                     // the board rests against the pod roof side
     hx = pod_out[0] / 2;
@@ -351,8 +462,32 @@ module cradle_support() {                     // the tall support behind the fra
     polygon([B + [-1, -B[1]], B + [24, -B[1]], B + arm_h * up + [6, 0], B + arm_h * up + [-1, 0]]);
 }
 
+// The frame leans back, so a carrier low on its back can reach down into the
+// base. Where it would come within 1 mm, the base gets a pocket under it,
+// swept up the frame's face so the frame still lifts straight out.
+carrier_reach = [carrier_out[0] / 2 + lug_off + lug_d / 2, carrier_out[1] / 2 + lug_off + lug_d / 2];
+// x0, y0, x1 of the box with its lugs, and how far it stands off the back
+box_span = back_style == "pi"
+    ? [pi_out[0], min(pi_out[1], min([for (p = pi_screws) p[1]]) - lug_d / 2), pi_out[2]]
+    : [carrier_x - carrier_reach[0], carrier_y - carrier_reach[1], carrier_x + carrier_reach[0]];
+box_height = back_style == "pi" ? pi_height : carrier_height;
+carrier_low = F[1] + (box_span[1] - outer_y0) * up[1] + (rim_depth + box_height) * across[1];
+carrier_pocket = back_style != "pod" && carrier_low < 5 + 1;
+
 module cradle() {
-    rotate([90, 0, 90]) difference() {
+    difference() {
+        rotate([90, 0, 90]) cradle_profiles();
+        // frame coordinates to the cradle's (frame +x is on the left seen from the front)
+        if (carrier_pocket)
+            multmatrix([[-1, 0, 0, 0], [0, up[0], across[0], F[0] - outer_y0 * up[0]],
+                        [0, up[1], across[1], F[1] - outer_y0 * up[1]], [0, 0, 0, 1]])
+                box(box_span[0] - 1, box_span[1] - 1, rim_depth,
+                    box_span[2] + 1, outer_y1 + 200, rim_depth + box_height + 1);
+    }
+}
+
+module cradle_profiles() {
+    difference() {
         union() {
             linear_extrude(cradle_w, center = true) cradle_base();
             for (s = [-1, 1]) translate([0, 0, s * (cradle_w - arm_w) / 2])
@@ -380,6 +515,8 @@ if (part == "frame") {
         rotate([180, 0, 0]) translate([0, 0, -rim_depth]) back_cover();
     else
         translate([0, 0, -cover_z]) back_cover();                  // inner face on the bed
+} else if (part == "carrier" && back_style == "pi") {
+    rotate([180, 0, 0]) translate([0, 0, -rim_depth - pi_height]) pi_carrier();    // roof on the bed
 } else if (part == "carrier") {
     rotate([180, 0, 0]) translate([0, 0, -rim_depth - carrier_height]) carrier();  // roof on the bed
 } else if (part == "cradle") {
@@ -388,6 +525,10 @@ if (part == "frame") {
     color("#c9a26b") frame();
     panel_dummy();
     color("#8b5a2b", 0.85) translate([0, 0, 20]) back_cover();     // pulled back to show inside
+    if (back_style == "pi") {
+        color("#6b4a2b", 0.85) translate([0, 0, 40]) pi_carrier();
+        translate([0, 0, 40]) pi_dummy();
+    }
     if (back_style == "carrier") {
         color("#6b4a2b", 0.85) translate([0, 0, 40]) carrier();
         color("#2a6") translate([carrier_x - pcb_w / 2, carrier_y - pcb_h / 2,
@@ -401,7 +542,24 @@ if (back_style == "carrier")
              carrier_x + pcb_w / 2 - nano_x - tail_w / 2, "-", carrier_x + pcb_w / 2 - nano_x + tail_w / 2,
              " mm from the board's right edge seen from the back; cradle arms start ",
              cradle_w / 2 - arm_w, " mm either side of centre, carrier reaches ",
-             max([for (p = carrier_screws) abs(p[0])]) + lug_d / 2));
+             max([for (p = carrier_screws) abs(p[0])]) + lug_d / 2,
+             carrier_pocket ? str("; pocket in the cradle's base, ", 5 - carrier_low + 1, " mm deep") : ""));
+
+// rough Pi 3 B + Kippah, for the assembly view
+module pi_dummy() {
+    color("#2a6") translate([pi_x_sd - pi_w, pi_y, pi_face_z]) cube([pi_w, pi_h, pi_t]);
+    color("#ccc") translate([pi_x_sd - pi_w - pi_port_out, pi_y + 2, pi_face_z - pi_tall]) cube([21, 52, pi_tall]);
+    color("#24a") translate([pi_x_sd - 65, pi_y, pi_face_z - 12.6]) cube([65, 56.5, 1.6]);
+    color("#222") translate([pi_x_sd - kippah_fpc_u - 12, pi_y + 0.5, pi_face_z - kippah_fpc_z - 1])
+        cube([24, 5, 2]);
+}
+
+if (back_style == "pi")
+    echo(str("Pi carrier stands ", pi_height, " mm off the back, x ", pi_out[0], " to ", pi_out[2],
+             ", y ", pi_out[1], " to ", pi_out[3], "; ribbon needs ", pi_ribbon_need, " of ",
+             ribbon_free - fold_allowance, " mm (slack ", pi_ribbon_slack, ")",
+             "; cradle arms start ", cradle_w / 2 - arm_w, " mm either side of centre",
+             carrier_pocket ? str("; pocket in the cradle's base, ", 5 - carrier_low + 1, " mm deep") : ""));
 
 if (back_style == "pod")
 echo(str("rim thickness ", rim_depth, " mm; pod stands ", pod_height, " mm off the back; ",

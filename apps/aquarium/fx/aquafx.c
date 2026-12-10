@@ -31,6 +31,16 @@
 #define MAXI 256
 
 static uint32_t *fb, *bg, *out; static size_t fb_len; static int fb_stride = W;
+/* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
+   drawn goes out turned round, so the app draws as always. aq_rotate(1) before drawing anything. */
+static int rot;
+static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
+static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
+    if (n <= 0) return;
+    if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
+    uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
+}
+void aq_rotate(int on) { rot = !!on; }
 
 int aq_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -58,14 +68,14 @@ void aq_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) fb[yy * fb_stride + xx] = p;
+            if (to_screen) *fbp(xx, yy) = p;
         }
     }
 }
 
 void aq_show(int x, int y, int w, int h) {
     if (w <= 0) { x = 0; y = 0; w = W; h = H; }
-    for (int j = y; j < y + h && j < H; j++) memcpy(fb + j * fb_stride + x, bg + j * W + x, (size_t)w * 4);
+    for (int j = y; j < y + h && j < H; j++) fb_row(j, x, bg + j * W + x, w);
 }
 
 /* ------------------------------------------------------------------ drawing into out */
@@ -420,7 +430,7 @@ void aq_frame(float t) {
         else ell(a->x, a->y, a->s, a->s * 0.7f, a->rgb, 256);
     }
     haze = 0;
-    for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) memcpy(fb + y * fb_stride + u[k][0], out + y * W + u[k][0], (size_t)(u[k][2] - u[k][0]) * 4);
+    for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) fb_row(y, u[k][0], out + y * W + u[k][0], (u[k][2] - u[k][0]));
     memcpy(box, nb, sizeof(int) * 4 * (size_t)ni); nbox = ni;
 }
 void aq_forget(void) { nbox = 0; }

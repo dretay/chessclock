@@ -35,6 +35,16 @@
 #define MAXSPR 160
 
 static uint32_t *fb, *bg, *out; static size_t fb_len; static int fb_stride = W;
+/* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
+   drawn goes out turned round, so the app draws as always. kfx_rotate(1) before drawing anything. */
+static int rot;
+static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
+static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
+    if (n <= 0) return;
+    if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
+    uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
+}
+void kfx_rotate(int on) { rot = !!on; }
 
 int kfx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -64,7 +74,7 @@ void kfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) fb[yy * fb_stride + xx] = p;
+            if (to_screen) *fbp(xx, yy) = p;
         }
     }
 }
@@ -72,7 +82,7 @@ void kfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
 /* The screen as it is (RGB, packed) into rgb: a page put back after Settings. */
 void kfx_read(int x, int y, int w, int h, uint8_t *rgb) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-        uint32_t p = fb[(y + j) * fb_stride + x + i]; uint8_t *d = rgb + ((size_t)j * w + i) * 3;
+        uint32_t p = *fbp(x + i, y + j); uint8_t *d = rgb + ((size_t)j * w + i) * 3;
         d[0] = p >> 16; d[1] = p >> 8; d[2] = p;
     }
 }
@@ -349,6 +359,6 @@ void kfx_frame(void) {
     for (int i = 0; i < nextra; i++) memcpy(u[nu++], extra[i], sizeof extra[0]);
     for (int k = 0; k < nu; k++) copy_box(out, W, bg, u[k]);
     for (int i = 0; i < nop; i++) draw(&ops[i]);
-    for (int k = 0; k < nu; k++) copy_box(fb, fb_stride, out, u[k]);
+    for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) fb_row(y, u[k][0], out + y * W + u[k][0], u[k][2] - u[k][0]);
     memcpy(last, gbox, sizeof(int) * 4 * (size_t)ng); nlast = ng; nextra = 0;
 }

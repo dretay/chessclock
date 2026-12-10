@@ -58,3 +58,4 @@ ribbon_free = 61.5;  // 65 long, the last 3.5 is contacts
 cradle_w = 160;      // arms either side of the board carrier
 cradle_depth = 58;
 arm_h = 54;
+arm_w = 16;

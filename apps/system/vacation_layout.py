@@ -53,7 +53,8 @@ BRIGHT_DAY = [(25, "25%"), (50, "50%"), (75, "75%"), (100, "100%")]
 BRIGHT_NIGHT = [(10, "10%"), (25, "25%"), (50, "50%"), (75, "75%")]
 PAGE6_PANEL = (20, 74, 780, 262)
 PAGE6_ROWS = [("Daytime", 92, BRIGHT_DAY), ("Night", 176, BRIGHT_NIGHT)]           # (label, chip top, choices)
-PAGE6_BUTTONS = {"back": (36, 404, 236, 458), "touch": (300, 412, 500, 450), "save": (564, 404, 764, 458)}
+PAGE6_BUTTONS = {"back": (36, 404, 236, 458), "touch": (300, 412, 500, 450), "save": (564, 404, 764, 458),
+                 "rotate": (300, 322, 500, 360)}                 # (the screen upside down: gold when it is)
 
 # ---- page 2: fireworks
 SCHEDULES = [("random", "Random"), ("show", "Nightly show"), ("both", "Both"), ("off", "Off")]
@@ -125,7 +126,7 @@ STRINGS = {
               "Time zone", *[t for _, t in ZONES]],
     "small": ["date & time", "bursts", "nightly show", "back to the countdown", "Calibrate touch", "Fireworks ›",
               "Demo show", "Demo show on exit", "fireworks!", "MagicBand+ ›",
-              "Theme ›", "Nothing to set for this theme", "Apps ›", "one moment", "Device ›", "back to the app", "Display ›", "brightness", "every app shares these", "Developer: on", "Developer: off", "Get apps ›", "Install", "Update", "Installed",
+              "Theme ›", "Nothing to set for this theme", "Apps ›", "one moment", "Device ›", "back to the app", "Display ›", "brightness", "every app shares these", "Developer: on", "Developer: off", "Rotate screen", "Get apps ›", "Install", "Update", "Installed",
               "WiFi ›", "Touch", "Rescan", "Forget network", "Scanning...", "Not connected", "Connecting to ",
               "Connected to ", "No WiFi hardware (is the ESP32 connected?)", "Check wiring", "Try again", "Wiring test", "Listening to the wires...", "Tap a network to join it",
               "open", "shift", "del", "123", "abc", "space", "Join", "Password for ", "Joining...",

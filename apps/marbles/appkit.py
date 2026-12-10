@@ -132,6 +132,21 @@ class NoTouch:
     def poll(self, now=None): return []
 
 
+def device_conf(here):
+    """The device's settings file (device.conf, every app's) for the app in folder here: beside its data folder."""
+    return os.path.join(os.path.dirname(os.path.abspath(os.environ.get("APP_DATA") or os.path.join(here, ".data"))), "device.conf")
+
+
+def rotated(device_conf_path):
+    """The screen upside down (the device's ROTATE: Device settings > Display > Rotate screen). Only with a system
+    package that can turn touch round too (vacation_touch.turned): never the picture turned and the presses not."""
+    try:
+        import vacation_touch
+    except ImportError:
+        return False
+    return hasattr(vacation_touch, "turned") and vacation_touch.rotation(read_conf(device_conf_path))
+
+
 def open_touch(device_conf_path, tag):
     """The touch screen (the system package's driver), or NoTouch (the app still plays without one)."""
     if SIM and not os.environ.get("VACATION_TOUCH_SCRIPT"): return NoTouch()
@@ -139,7 +154,10 @@ def open_touch(device_conf_path, tag):
         import vacation_touch
     except ImportError:
         print("%s: no touch (the system package isn't there)" % tag, flush=True); return NoTouch()
-    try: return vacation_touch.Touch.open(read_conf(device_conf_path)) or NoTouch()
+    try:
+        conf = read_conf(device_conf_path); t = vacation_touch.Touch.open(conf)
+        if t is None: return NoTouch()
+        return vacation_touch.turned(t, rotated(device_conf_path)) if hasattr(vacation_touch, "turned") else t
     except Exception as e:
         print("%s: no touch: %s" % (tag, e), flush=True); return NoTouch()
 
@@ -344,6 +362,7 @@ class KFx:
             getattr(f, fn).argtypes = args
         self._fa = ctypes.c_float * 64
         if f.kfx_open(os.environ.get(prefix + "_FB", "/dev/fb0").encode()) != 0: sys.exit("%s: couldn't open the screen" % name)
+        f.kfx_rotate(int(rotated(device_conf(here))))                     # (the screen upside down: open_touch turns presses)
         self.group, self.clear, self.frame, self.forget = f.kfx_group, f.kfx_clear, f.kfx_frame, f.kfx_forget
         self.shade, self.alpha, self.dirty = f.kfx_shade, f.kfx_alpha, f.kfx_dirty
 

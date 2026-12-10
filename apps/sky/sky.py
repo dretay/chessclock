@@ -97,6 +97,7 @@ class Fx:
         fx.sfx_star.argtypes = [F, F, F, U, F]
         fx.sfx_twinkle.argtypes = [F]
         if fx.sfx_open(os.environ.get("SKY_FB", "/dev/fb0").encode()) != 0: sys.exit("sky: couldn't open the screen")
+        fx.sfx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
 
     def blit(self, img, x, y, to_screen=True):
         img = img.convert("RGB"); self.fx.sfx_blit(x, y, img.width, img.height, img.tobytes(), 1 if to_screen else 0)

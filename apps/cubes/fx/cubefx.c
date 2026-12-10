@@ -42,6 +42,16 @@ typedef struct { float c[3]; int nf; Face f[MAXF]; float m[9]; uint8_t moving; }
 
 static Piece pc[MAXP]; static int np;
 static uint32_t *fb; static size_t fb_len; static int fb_stride = W; static int fb_fd = -1;
+/* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
+   drawn goes out turned round, so the app draws as always. cfx_rotate(1) before drawing anything. */
+static int rot;
+static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
+static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
+    if (n <= 0) return;
+    if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
+    uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
+}
+void cfx_rotate(int on) { rot = !!on; }
 static uint32_t *bg, *out;
 static float yaw = -0.62f, pitch = 0.5f, scale = 60, dist = 16; static int ox = 240, oy = 236;
 static float vm[9];                 /* the view: pitch x yaw */
@@ -113,7 +123,7 @@ void cfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) fb[yy * fb_stride + xx] = p;
+            if (to_screen) *fbp(xx, yy) = p;
         }
     }
 }
@@ -400,7 +410,7 @@ void cfx_draw(void) {
     }
     qsort(ord, (size_t)n, sizeof *ord, by_key);
     for (int k = 0; k < n; k++) draw_piece(ord[k].i, clip);
-    for (int y = y0; y < y1; y++) memcpy(fb + y * fb_stride + x0, out + y * W + x0, (size_t)(x1 - x0) * 4);
+    for (int y = y0; y < y1; y++) fb_row(y, x0, out + y * W + x0, (x1 - x0));
     px0 = bx0; py0 = by0; px1 = bx1; py1 = by1;
 }
 
@@ -408,12 +418,12 @@ void cfx_draw(void) {
 void cfx_hide(void) {
     if (px0 >= px1) return;
     int x0 = px0 < rx0 ? rx0 : px0, y0 = py0 < ry0 ? ry0 : py0, x1 = px1 > rx1 ? rx1 : px1, y1 = py1 > ry1 ? ry1 : py1;
-    for (int y = y0; y < y1; y++) memcpy(fb + y * fb_stride + x0, bg + y * W + x0, (size_t)(x1 - x0) * 4);
+    for (int y = y0; y < y1; y++) fb_row(y, x0, bg + y * W + x0, (x1 - x0));
     px0 = 1; px1 = 0;
 }
 
 /* Copy the background to the screen: a box of it (after cfx_blit(..., 0)), or all of it (w = 0). */
 void cfx_show(int x, int y, int w, int h) {
     if (w <= 0) { x = 0; y = 0; w = W; h = H; }
-    for (int j = y; j < y + h && j < H; j++) memcpy(fb + j * fb_stride + x, bg + j * W + x, (size_t)w * 4);
+    for (int j = y; j < y + h && j < H; j++) fb_row(j, x, bg + j * W + x, w);
 }

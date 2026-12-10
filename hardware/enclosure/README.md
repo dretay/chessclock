@@ -77,6 +77,49 @@ openscad -D 'part="cradle"'  -o cradle.stl  frame.scad
 
 `part="assembly"` shows everything in place, for checking.
 
+## Raspberry Pi 3 version (5" screen)
+
+[`frame-pi3.scad`](frame-pi3.scad) swaps the protoboard for a Raspberry Pi 3 B
+with an [Adafruit DPI Kippah](https://www.adafruit.com/product/2453) on it.
+Print `frame.stl` and `cradle.stl` as above, plus:
+
+| Part | Size | Print |
+|---|---|---|
+| `back-pi3.stl` | 137.5 x 96.6 x 4.5 mm (plate 1.6 mm + pads) | outside face down (pads up) |
+| `carrier-pi3.stl` | 93.5 x 83 x 23.9 mm (with lugs) | roof down |
+
+* The Pi hangs upside down from the carrier's roof: Kippah, USB and Ethernet
+  face the panel, the HDMI edge faces down and the USB/Ethernet end faces the
+  middle. The panel's ribbon comes up through the plate straight into the
+  Kippah's connector.
+* Screw the Pi to the roof's standoffs with 4 **M2.5 x 6** self-tapping screws
+  *before* putting the Kippah on (the Kippah covers the holes). Then fit the
+  Kippah, screw the carrier to the plate (4 **M3 x 8** from the panel side, as
+  for the protoboard carrier), plug the ribbon in through the plate's opening,
+  and screw the plate into the frame.
+* Openings: the whole USB/Ethernet end; two notches in the bottom wall for
+  the power micro-USB and the Kippah's touch micro-USB (a short cable from
+  there to one of the Pi's USB ports); a slot for the microSD card; vents in
+  the roof.
+* The plate's pads are notched around the carrier's screw heads.
+
+Check before printing:
+
+* `kippah_fpc_u` - the centre of the Kippah's 40-pin connector, 29 mm from the
+  Pi's SD-card end (from Adafruit's board file and their photo). The carrier
+  is placed so that it lines up with the panel's ribbon tail.
+* The ribbon: by the estimates it needs about 25 of its 37 usable mm, so
+  there's about 12 mm of slack to loop in the space below the Pi. If yours
+  comes up short, raise the Pi with `pi_y` (it's at -21; up to about -19
+  before the top screws run off the plate).
+* `pi_tall` (16 mm, the USB stack) and `kippah_fpc_z` (13.6 mm, the
+  connector's contacts above the Pi) set how deep the carrier is.
+
+```sh
+openscad -D 'part="back"'    -o back-pi3.stl    frame-pi3.scad
+openscad -D 'part="carrier"' -o carrier-pi3.stl frame-pi3.scad
+```
+
 ## 7" version (Adafruit 2354)
 
 [`frame-7in.scad`](frame-7in.scad) includes `frame.scad` and overrides it for

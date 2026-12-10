@@ -222,10 +222,21 @@ def wrap(d, text, fnt, width):
 
 # ---------------------------------------------------------------------- the screen
 
+def rotated(device):
+    """The screen upside down (the device's ROTATE: Device settings > Display > Rotate screen), when the system
+    package can turn presses round too."""
+    if SIM: return False
+    try:
+        import vacation_touch
+    except ImportError:
+        return False
+    return hasattr(vacation_touch, "turned") and vacation_touch.rotation(device)
+
+
 class Screen:
     """The drawing library (fx/cubefx.c) and the background it draws over."""
 
-    def __init__(self):
+    def __init__(self, rotated=False):
         lib = os.environ.get("CUBES_LIB") or os.path.join(HERE, "fx", "libcubefx.so")
         fx = self.fx = ctypes.CDLL(lib)
         F, I = ctypes.c_float, ctypes.c_int
@@ -242,6 +253,7 @@ class Screen:
         fx.cfx_show.argtypes = [I, I, I, I]
         if fx.cfx_open(os.environ.get("CUBES_FB", "/dev/fb0").encode()) != 0:
             sys.exit("cubes: couldn't open the screen")
+        fx.cfx_rotate(int(rotated))                              # (the screen upside down: presses turned too)
         fx.cfx_region(*CUBE_BOX)
 
     def blit(self, img, x, y, to_screen=True):
@@ -498,7 +510,8 @@ class App:
         self.rng = random.Random(int(os.environ["CUBES_SEED"])) if os.environ.get("CUBES_SEED") else random.Random()
         self.clock = 0.0
         stop_splash()
-        self.scr = Screen()
+        self.rotated = rotated(self.device)
+        self.scr = Screen(self.rotated)
         self.bg = background()
         self.scr.blit(self.bg, 0, 0)
         self.clock_face = Clock(self.scr, self.bg)
@@ -528,7 +541,9 @@ class App:
         except ImportError:
             print("cubes: no touch (the system package isn't there)", flush=True); return None
         conf = dict(self.device)
-        try: return vacation_touch.Touch.open(conf)
+        try:
+            t = vacation_touch.Touch.open(conf)
+            return vacation_touch.turned(t, self.rotated) if hasattr(vacation_touch, "turned") else t
         except Exception as e:                                   # (no touch: it still plays)
             print("cubes: no touch: %s" % e, flush=True); return None
 

@@ -74,7 +74,7 @@ a power cut mid-save can't corrupt it); the rest can be edited by hand.
 |---|---|---|
 | `TOUCH_X_MIN`, `TOUCH_X_MAX`, `TOUCH_Y_MIN`, `TOUCH_Y_MAX` | measured for this panel | raw touch readings (0-4095) at the screen edges; swap a pair to flip an axis |
 | `TOUCH_SWAP_XY` | `0` | `1` if moving left-right changes the raw y reading |
-| `ROTATE` | `0` | `1` turns the display (and touch) upside down |
+| `ROTATE` | `0` | `1` turns the display (and touch) upside down. A device setting: kept in `/apps/data/device.conf`, so the countdown apps and Settings turn too (Device settings > Display has it as well) |
 | `DAY_BRIGHTNESS`, `NIGHT_BRIGHTNESS` | `100`, `30` | percent (5-100) |
 | `NIGHT_START`, `NIGHT_END` | `21:00`, `07:00` | when night-time brightness applies (24-hour) |
 

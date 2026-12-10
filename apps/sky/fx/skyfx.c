@@ -29,6 +29,16 @@
 #define MAXS 2400
 
 static uint32_t *fb, *bg, *tw; static size_t fb_len; static int fb_stride = W;
+/* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
+   drawn goes out turned round, so the app draws as always. sfx_rotate(1) before drawing anything. */
+static int rot;
+static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
+static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
+    if (n <= 0) return;
+    if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
+    uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
+}
+void sfx_rotate(int on) { rot = !!on; }
 
 int sfx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -57,7 +67,7 @@ void sfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) fb[yy * fb_stride + xx] = p;
+            if (to_screen) *fbp(xx, yy) = p;
         }
     }
 }
@@ -83,7 +93,7 @@ void sfx_show(int x, int y, int w, int h) {
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
     if (x + w > W) w = W - x;
-    for (int j = y; j < y + h && j < H; j++) if (w > 0) memcpy(fb + j * fb_stride + x, bg + j * W + x, (size_t)w * 4);
+    for (int j = y; j < y + h && j < H; j++) if (w > 0) fb_row(j, x, bg + j * W + x, w);
 }
 
 /* Only inside a circle (the dome): lines and stars stop at the horizon. */
@@ -119,7 +129,7 @@ void sfx_line(float x0, float y0, float x1, float y1, float width, uint32_t rgb,
         if (cov > 1) cov = 1;
         int a = (int)(cov * alpha * 256);
         bg[y * W + x] = mix(bg[y * W + x], rgb, a);
-        if (to_screen) fb[y * fb_stride + x] = bg[y * W + x];
+        if (to_screen) *fbp(x, y) = bg[y * W + x];
     }
 }
 
@@ -186,7 +196,7 @@ void sfx_twinkle(float t) {
     stars_at(t);
     for (int i = 0; i < ns; i++) {
         Star *s = &st[i];
-        for (int y = s->by0; y < s->by1; y++) memcpy(fb + y * fb_stride + s->bx0, tw + y * W + s->bx0, (size_t)(s->bx1 - s->bx0) * 4);
+        for (int y = s->by0; y < s->by1; y++) fb_row(y, s->bx0, tw + y * W + s->bx0, (s->bx1 - s->bx0));
     }
 }
 
@@ -194,13 +204,13 @@ void sfx_twinkle(float t) {
 void sfx_show_sky(int x, int y, int w, int h, float t) {
     for (int j = y; j < y + h && j < H; j++) memcpy(tw + j * W + x, bg + j * W + x, (size_t)w * 4);
     stars_at(t);
-    for (int j = y; j < y + h && j < H; j++) memcpy(fb + j * fb_stride + x, tw + j * W + x, (size_t)w * 4);
+    for (int j = y; j < y + h && j < H; j++) fb_row(j, x, tw + j * W + x, w);
 }
 
 /* The stars off the screen (the background back where they were), before a full-screen page. */
 void sfx_hide_stars(void) {
     for (int i = 0; i < ns; i++) {
         Star *s = &st[i];
-        for (int y = s->by0; y < s->by1; y++) memcpy(fb + y * fb_stride + s->bx0, bg + y * W + s->bx0, (size_t)(s->bx1 - s->bx0) * 4);
+        for (int y = s->by0; y < s->by1; y++) fb_row(y, s->bx0, bg + y * W + s->bx0, (s->bx1 - s->bx0));
     }
 }

@@ -205,6 +205,8 @@ class Screen:
                 fx = ctypes.CDLL(os.environ.get("VACATION_LIB", os.path.join(HERE, "fx", "libvacfx.so")))
                 ui_dir = os.environ.get("VACATION_UI_DIR", os.path.join(HERE, "ui"))
                 if fx.vfx_open(fb.encode(), scene.encode()) == 0:
+                    rotated = sysapps.read_conf(os.path.join(root, "data", "device.conf")).get("ROTATE", "0").strip() == "1"
+                    fx.vfx_rotate(int(rotated))                    # (the screen upside down: Display > Rotate screen)
                     if fx.vfx_ui_open(ui_dir.encode(), scene.encode()) == 0: self.fx, self.t = fx, Text(fx)
                     else: fx.vfx_close()
             self.show("one moment")

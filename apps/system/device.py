@@ -51,6 +51,8 @@ class Host:
         self.device_path = self.conf_path = os.path.join(picker.DATA, "device.conf")
         self.conf = sysapps.read_conf(self.device_path)
         self.touch = touch.Touch.open(self.conf or picker.conf_of(picker.current()))
+        self.rotated = touch.rotation(self.conf)                       # (the screen upside down: Display > Rotate screen)
+        self.fx.vfx_rotate(int(self.rotated)); self.touch = touch.turned(self.touch, self.rotated)
         self.module, self.sim, self.running, self.t0 = None, False, True, time.monotonic()
         c = self.conf
         try: self.day_bright = max(5, min(100, int(c.get("DAY_BRIGHTNESS", "100"))))

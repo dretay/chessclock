@@ -67,6 +67,7 @@ class Fx:
         fx.aq_item.argtypes = [I, I, F, F, F, F, F, F, U, I]
         fx.aq_frame.argtypes = [F]
         if fx.aq_open(os.environ.get("AQUA_FB", "/dev/fb0").encode()) != 0: sys.exit("aquarium: couldn't open the screen")
+        fx.aq_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
 
     def blit(self, img, x, y, to_screen=True):
         img = img.convert("RGB"); self.fx.aq_blit(x, y, img.width, img.height, img.tobytes(), 1 if to_screen else 0)

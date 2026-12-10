@@ -375,6 +375,8 @@ def main():
     ui_dir = os.environ.get("VACATION_UI_DIR", os.path.join(HERE, "ui"))
     t = Text(fx)
     tp = touch.Touch.open(conf_of(cur))
+    rotated = touch.rotation(read_conf(os.path.join(DATA, "device.conf")))   # (the screen upside down)
+    fx.vfx_rotate(int(rotated)); tp = touch.turned(tp, rotated)
     picked = choose(fx, t, tp, scene, ui_dir, cur)
     by_id = {a[0]: a for a in installed_apps()}
     name = (by_id.get(picked) or by_id.get(cur) or ("", ""))[1]
