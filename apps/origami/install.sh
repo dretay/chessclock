@@ -9,7 +9,7 @@ DEST=$1
 rm -rf "$DEST"
 mkdir -p "$DEST/fx"
 ${CC:-arm-linux-gcc} -O2 -Wall -shared -fPIC -o "$DEST/fx/liborigamifx.so" "$SRC/fx/origamifx.c" -lm
-cp "$SRC/origami.py" "$SRC/appkit.py" "$SRC/paper.py" "$SRC/models.py" "$SRC/app.json" "$DEST/"
+cp "$SRC/origami.py" "$SRC/appkit.py" "$SRC/paper.py" "$SRC/models.py" "$SRC/catalog.py" "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"
 [ -f "$SRC/icon.rgb.gz" ] && cp "$SRC/icon.rgb.gz" "$DEST/"
 true

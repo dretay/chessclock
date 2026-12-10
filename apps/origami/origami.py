@@ -240,14 +240,14 @@ class App:
         if self.si < 0:
             kicker, title, text = "LET'S FOLD", m["name"], m["intro"]
         elif self.si >= n:
-            kicker, title, text = "DONE!", "A %s!" % m["name"].lower(), "You made it! The next one starts in a moment."
+            kicker, title, text = "DONE!", m["name"] + "!", "You made it! The next one starts in a moment."
         else:
             st = m["steps"][self.si]
             kicker, title, text = "STEP %d OF %d" % (self.si + 1, n), st["title"], st["text"]
             extra = {"valley": " (a valley fold: towards you)", "mountain": " (a mountain fold: away, behind)"}
             if st["kind"] == "fold" and st.get("mode") == "mountain": text += extra["mountain"]
         d.text((x, 62 - oy), kicker, font=font(15, True), fill=RED)
-        f = font(30, True) if d.textlength(title, font=font(30, True)) <= TW else font(24, True)
+        f = next((font(size, True) for size in (30, 26, 24, 20) if d.textlength(title, font=font(size, True)) <= TW), font(18, True))
         d.text((x, 86 - oy), title, font=f, fill=INK)
         y = 136 - oy
         for line in wrap(d, text, font(19), TW)[:7]:
@@ -279,12 +279,41 @@ class App:
 
     def settings(self):
         def show(img): self.fx.fx.ofx_hide(); self.fx.blit(img, 0, 0)
-        ids = ["all"] + [m["id"] for m in models.MODELS]
         def models_label():
             c = self.model_choice()
             return "Models: %s" % ("All, in turn" if c == "all" else [m["name"] for m in models.MODELS if m["id"] == c][0] + " only")
         def models_tap():
-            v = ids[(ids.index(self.model_choice()) + 1) % len(ids)]; self.conf["MODELS"] = v; appkit.write_conf_value(CONF, "MODELS", v)
+            groups = {}
+            for model in models.MODELS:
+                groups.setdefault(model.get("group", "Classics"), []).append(model)
+            group = None
+            while True:
+                if group is None:
+                    buttons = [("all", "All, in turn")] + [(g, g) for g in groups]
+                else:
+                    buttons = [(m["id"], m["name"]) for m in groups[group]]
+                buttons.append(("close", "Back"))
+                img, boxes = appkit.page_of_buttons(group or "Choose a collection", None, buttons, RED, RED_TEXT, cols=2)
+                show(img)
+                opened = self.clock.now()
+                choice = None
+                while choice is None:
+                    for event in self.touch.poll(self.clock.now()):
+                        if event[0] == "up":
+                            choice = appkit.hit(boxes, event[1], event[2], slop=0)
+                            if choice is not None: break
+                    if choice is None:
+                        if SIM or self.clock.now() - opened >= 60: return
+                        time.sleep(0.03)
+                if choice == "close":
+                    if group is None: return
+                    group = None
+                elif choice in groups:
+                    group = choice
+                else:
+                    self.conf["MODELS"] = choice
+                    appkit.write_conf_value(CONF, "MODELS", choice)
+                    return
         def speed_tap():
             o = list(SPEEDS); v = o[(o.index(self.speed()) + 1) % len(o)]; self.conf["SPEED"] = v; appkit.write_conf_value(CONF, "SPEED", v)
         before = self.model_choice()

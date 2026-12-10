@@ -103,4 +103,116 @@ MODELS = [
               line=((-2, 0.35), (2, 0.35)), moves=(0, 0.6), layers="front"),
          face("Ready to fly", "Open the wings out flat, hold it under the middle and throw it gently!", []),
      ]},
+    {"id": "tulip", "name": "Tulip", "colour": (222, 84, 125), "back": (255, 197, 201), "sheet": SQUARE, "angle": 45, "front_up": False,
+     "intro": "A tulip with three petals. Start with a square, pale side up, with a corner pointing down.",
+     "steps": [
+         fold("Make a triangle", "Bring the bottom corner up to the top. Keep the long edge at the bottom.",
+              bring=((0, -S2), (0, S2))),
+         fold("Left petal", "Swing the left corner up. Let its tip stick out above the left sloping edge.",
+              bring=((-S2, 0), (-0.66, 1.25))),
+         fold("Right petal", "Swing the right corner up to match. Leave the middle petal showing.",
+              bring=((S2, 0), (0.66, 1.25))),
+     ]},
+    {"id": "envelope", "name": "Envelope", "colour": (104, 168, 201), "back": (242, 239, 221), "sheet": SQUARE, "angle": 45, "front_up": False,
+     "intro": "Fold a little envelope for a note. Start with a square, pale side up, turned like a diamond.",
+     "steps": [
+         fold("Find the middle", "Touch the left corner to the right one. Pinch the fold and open it again.",
+              bring=((-S2, 0), (S2, 0)), unfold=True),
+         fold("Left side in", "Bring the left tip to the middle of the crease.",
+              bring=((-S2, 0), (0, 0))),
+         fold("Right side in", "Fold the right tip in until the two tips touch.",
+              bring=((S2, 0), (0, 0))),
+         fold("Bottom flap", "Bring the bottom point up just past the two tips.",
+              bring=((0, -S2), (0, 0.16))),
+         fold("Close the envelope", "Fold the top point down over the bottom flap. Lift it again to slip a note inside.",
+              bring=((0, S2), (0, -0.16))),
+     ]},
+    {"id": "house", "name": "House", "colour": (239, 182, 103), "back": (248, 232, 201), "sheet": SQUARE, "angle": 0, "front_up": True,
+     "intro": "Build a little house with a peaked roof. Start with a square, coloured side up and one edge at the top.",
+     "steps": [
+         fold("Mark the roof peak", "Fold the left edge to the right edge. Pinch the top of the fold and open the paper.",
+              line=((0, -1), (0, 1)), moves=(-1, 0), unfold=True),
+         fold("Left roof slope", "Fold the top left corner behind. Run the fold from the top middle to halfway down the left edge.",
+              bring=((-1, 1), (0, 0)), mode="mountain"),
+         fold("Right roof slope", "Fold the top right corner behind in the same way. The two slopes meet at the peak.",
+              bring=((1, 1), (0, 0)), mode="mountain"),
+         face("Add a front door", "Draw a tall door and give it a round handle.",
+              [("line", -0.24, -0.98, -0.24, -0.33, 0.025, BLACK),
+               ("line", -0.24, -0.33, 0.24, -0.33, 0.025, BLACK),
+               ("line", 0.24, -0.33, 0.24, -0.98, 0.025, BLACK),
+               ("dot", 0.14, -0.67, 0.036, BLACK)]),
+     ]},
 ]
+
+from catalog import extra_models
+
+MODELS.extend(extra_models(SQUARE, fold, face, BLACK))
+
+
+def diamond_model(key, name, group, colour, steps):
+    return {"id": key, "name": name, "group": group, "colour": colour, "back": WHITE,
+            "sheet": SQUARE, "angle": 45, "front_up": False,
+            "intro": "Start with a square, white side up. Turn it so one corner points towards you.",
+            "steps": steps}
+
+
+def kite_base():
+    return [
+        fold("Mark the spine", "Fold left to right, press the crease and open the diamond again.",
+             bring=((-S2, 0), (S2, 0)), unfold=True),
+        fold("First long edge", "Bring the lower left edge onto the middle crease. Keep the bottom tip still.",
+             line=((0, -S2), (-1, 1)), moves=(-S2, 0)),
+        fold("Second long edge", "Bring the lower right edge onto the same crease. Flatten the two flaps.",
+             line=((0, -S2), (1, 1)), moves=(S2, 0)),
+    ]
+
+
+MODELS.extend([
+    diamond_model("kite", "Kite", "Playroom", (178, 135, 204), kite_base() + [
+        fold("Fold the cap", "Bring the top corner down over the two flaps until it touches the middle.",
+             bring=((0, S2), (0, 0))),
+        face("Add the spars", "Draw the long spine and the short crossbar of the kite.",
+             [("line", 0, -1.36, 0, 0.69, 0.026, BLACK), ("line", -0.66, 0.63, 0.66, 0.63, 0.026, BLACK)]),
+    ]),
+    diamond_model("blue-whale", "Blue whale", "Wildlife", (112, 166, 218), kite_base() + [
+        fold("Round the head", "Bring the short top point down to the middle.", bring=((0, S2), (0, 0))),
+        fold("Close the body", "Fold the left half behind the right half along the spine.",
+             line=((0, -2), (0, 2)), moves=(-0.5, 0), mode="mountain"),
+        rotate(90, "Turn the whale so its long tail points to the right."),
+        fold("Lift the tail", "Fold the narrow tip up at a slant to make the tail.", bring=((S2, 0), (0.95, 0.57))),
+        face("Give it an eye", "Draw an eye near the blunt end of the whale.", [("dot", -0.45, 0.26, 0.06, BLACK)]),
+    ]),
+    diamond_model("corner-bookmark", "Corner bookmark", "Paper desk", (223, 140, 169), [
+        fold("Make a triangle", "Bring the bottom point up to the top.", bring=((0, -S2), (0, S2))),
+        fold("Mark the left flap", "Bring the left tip up to the peak. Crease and open it again.", bring=((-S2, 0), (0, S2)), unfold=True),
+        fold("Mark the right flap", "Crease the right tip up to the peak and open it again.", bring=((S2, 0), (0, S2)), unfold=True),
+        fold("Make the pocket", "Fold only the front tip down to the middle of the long bottom edge.",
+             bring=((0, S2), (0, 0)), layers="front"),
+        fold("Lift the left wing", "Bring the left point up along its crease.", bring=((-S2, 0), (0, S2))),
+        fold("Lift the right wing", "Bring the right point up beside it.", bring=((S2, 0), (0, S2))),
+        face("Tuck the tips", "Slip both loose tips inside the front pocket. Slide the pocket over the corner of a page.", []),
+    ]),
+    diamond_model("sailboat", "Sailboat", "Travel", (100, 167, 212), [
+        fold("Fold the sail", "Bring the left point over to the right point. Keep the mast upright.",
+             bring=((-S2, 0), (S2, 0))),
+        fold("Raise the hull", "Fold the bottom tip up at a slant. Let it stick out past the mast to the left.",
+             bring=((0, -S2), (-0.65, 0.26))),
+        face("Mark the hull", "Draw a short stripe along the side of the boat.",
+             [("line", 0.12, -0.35, 0.58, -0.15, 0.035, BLACK)]),
+    ]),
+    diamond_model("penguin-chick", "Penguin chick", "Wildlife", (110, 123, 141), [
+        fold("Guide crease", "Bring the side points together and open the paper again.",
+             bring=((-S2, 0), (S2, 0)), unfold=True),
+        fold("Left flipper", "Fold the left point over, stopping just short of the middle crease.",
+             bring=((-S2, 0), (-0.16, 0))),
+        fold("Right flipper", "Fold the right point in to match. Leave a white stripe between the flippers.",
+             bring=((S2, 0), (0.16, 0))),
+        fold("Make the feet", "Fold the bottom point behind so the chick has a flat base.",
+             bring=((0, -S2), (0, -0.42)), mode="mountain"),
+        fold("Make the hood", "Bring the top tip down the middle to just above the flipper tips.",
+             bring=((0, S2), (0, 0.08))),
+        face("Eyes and beak", "Add two eyes and a small orange beak.",
+             [("dot", -0.18, 0.52, 0.055, BLACK), ("dot", 0.18, 0.52, 0.055, BLACK),
+              ("tri", 0, 0.30, 0.10, (239, 161, 68))]),
+    ]),
+])

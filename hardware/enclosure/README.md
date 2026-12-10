@@ -1,17 +1,18 @@
 # Enclosure
 
 A 3D-printable picture-frame enclosure for the clock: a slim front frame for
-the 5" screen, a back cover with a pod for the Lichee Pi Nano, and a desk
-cradle. Everything is in one parametric OpenSCAD file,
+the 5" screen, a back plate, a carrier box for the protoboard that screws onto
+it, and a desk cradle. Everything is in one parametric OpenSCAD file,
 [`frame.scad`](frame.scad); the `.stl` files are exports of its defaults.
 
 | Part | Size | Print |
 |---|---|---|
 | `frame.stl` | 141.5 x 100.6 x 10.5 mm | front face down |
-| `back.stl` | 137.5 x 96.6 mm, pod 6.5 mm deep | inside face down (the pod's roof bridges ~28 mm) |
-| `cradle.stl` | 84 x 62 x 43 mm | base down |
+| `back.stl` | 137.5 x 96.6 x 4.5 mm (plate 1.6 mm + pads) | outside face down (pads up) |
+| `carrier.stl` | 110 x 90 x 23.5 mm | roof down |
+| `cradle.stl` | 140 x 62 x 43 mm | base down |
 
-There is also a [7" version](#7-version-adafruit-2354).
+There is also a [7" version](#7-version-adafruit-2354) with the same parts.
 
 No supports needed. PLA, 0.2 mm layers, 3+ walls (so the screws bite), ~20%
 infill.
@@ -20,16 +21,28 @@ infill.
 
 * The screen drops into the frame from the back, against the front lip; its
   bottom edge rests on two shelves either side of a gap for the ribbon cable.
-* Stick ~2.5 mm foam on the inside of the back cover (keeping it off the strip
-  the ribbon runs up) so it gently presses the screen forward.
-* The back cover sits flush in a recess and is held by 4 countersunk
-  **M3 x 6 mm self-tapping** screws. Unscrew them to reach the board's SD card.
-* The board sits in the pod, held by its ribbon cable (a dab of foam on the
-  pod's roof stops it rattling). The USB power cable plugs in through the
-  pod's top opening - a right-angle micro-USB plug keeps it flat against the
-  back.
+* **Back plate** (`back`): sits flush in a recess in the frame's back and is
+  held by 4 countersunk **M3 x 6 mm self-tapping** screws. Instead of foam,
+  pads on its inner face (3 mm wide, just inside the panel's outline, clear of
+  the ribbon) reach 0.4 mm past the panel's back face, so screwing it down
+  clamps the panel's rim against the front lip. Change `pad_press` if it's too
+  loose or too tight. It has an opening for the carrier, kept inside the pads.
+* **Board carrier** (`carrier`): a box for a 90 x 70 mm protoboard with M3
+  holes in its corners, up to 15 mm tall with parts on. The board screws to 5
+  mm standoffs on the roof with 4 **M3 x 6** self-tapping screws, parts facing
+  the panel; the ribbon comes up through the plate's opening to it. Its tail
+  lands about 11-32 mm from the board's right edge (seen from the back), at
+  the bottom. The carrier is held by 4 **M3 x 8** countersunk self-tapping
+  screws put in from the panel side of the plate, so fit it before the plate
+  goes in. There's a notch for the power cable at the top of the opening, and
+  vent slots in the roof.
 * The frame stands in the cradle, tilted back 15 degrees; nothing attaches,
-  so it lifts straight out.
+  so it lifts straight out. The cradle's arms sit either side of the carrier,
+  and its base has a shallow pocket under the carrier's lower edge.
+
+`back_style = "pod"` (with `press_pads = false` and `cradle_w = 84`) gives the
+older one-piece cover instead: a small pod for the Lichee Pi Nano itself,
+foam behind the screen, and the USB cable through the pod's top opening.
 
 ## Before printing
 
@@ -42,22 +55,24 @@ values at the top of `frame.scad`:
 * `active_dx`, `active_dy` - if the visible area isn't centred on the glass
 * `ribbon_left`, `ribbon_wide`, `tail_w`, `tail_left` - where the ribbon leaves
   the bottom edge (measured from the left edge as seen from the **back**)
-* `ribbon_free` - ribbon length from the panel edge to the copper contacts,
-  which sets where the board ends up behind the screen
+* `ribbon_free` - ribbon length from the panel edge to the copper contacts
 * `foam_gap` - room behind the screen for the parts on the folded ribbon
+* `pcb_hole_inset` - 2.5 mm from the protoboard's edges to its hole centres;
+  `carrier_x`/`carrier_y` move the carrier, `cable_side` moves the cable notch
 
 Printing the frame alone first and test-fitting the screen is the cheapest
 check.
 
-If the clock will run upside down (Settings > Rotate), the pod ends up near
-the bottom edge and the cradle's support arms need moving clear of it.
+If the clock will run upside down (Settings > Rotate), the cable notch ends
+up at the bottom; set `cable_side = "bottom"`.
 
 ## Exporting
 
 ```sh
-openscad -D 'part="frame"'  -o frame.stl  frame.scad
-openscad -D 'part="back"'   -o back.stl   frame.scad
-openscad -D 'part="cradle"' -o cradle.stl frame.scad
+openscad -D 'part="frame"'   -o frame.stl   frame.scad
+openscad -D 'part="back"'    -o back.stl    frame.scad
+openscad -D 'part="carrier"' -o carrier.stl frame.scad
+openscad -D 'part="cradle"'  -o cradle.stl  frame.scad
 ```
 
 `part="assembly"` shows everything in place, for checking.
@@ -66,7 +81,7 @@ openscad -D 'part="cradle"' -o cradle.stl frame.scad
 
 [`frame-7in.scad`](frame-7in.scad) includes `frame.scad` and overrides it for
 Adafruit's [7" 800x480 TFT with resistive touch](https://www.adafruit.com/product/2354).
-Same frame, but the back comes in two pieces and the cradle is wider:
+Same parts as the 5" one, bigger:
 
 | Part | Size | Print |
 |---|---|---|
