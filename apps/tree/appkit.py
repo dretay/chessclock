@@ -228,7 +228,7 @@ def page_of_buttons(title, sub, buttons, accent, accent_text, cols=1):
     top = 96 if sub else 84
     rows = (len(buttons) + cols - 1) // cols
     pitch = min(66, (H - top - 8) // max(1, rows))
-    bw = 320 if cols == 1 else 230
+    bw = 440 if cols == 1 else min(230, (W - 40 - (cols - 1) * 14) // cols)
     gap = 14
     x0 = (W - cols * bw - (cols - 1) * gap) // 2
     boxes = {}
@@ -238,9 +238,52 @@ def page_of_buttons(title, sub, buttons, accent, accent_text, cols=1):
         boxes[k] = box
         gold = k == "close"
         d.rounded_rectangle(box, radius=14, fill=accent if gold else BUTTON_LOW)
-        f = font(22, True) if d.textlength(label, font=font(22, True)) < bw - 20 else font(18, True)
-        d.text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), label, font=f, anchor="mm", fill=accent_text if gold else TEXT)
+        f, lines = fit_label(d, label, bw - 28, box[3] - box[1] - 6)
+        d.multiline_text(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), "\n".join(lines), font=f, anchor="mm",
+                         align="center", spacing=2, fill=accent_text if gold else TEXT)
     return img, boxes
+
+
+def fit_label(d, label, width, height):
+    """(font, lines): label on one line at the largest size from 22 down to 14 that fits width, else on two
+    lines (when the button is tall enough), else cut short with "…". Never wider than the button."""
+    for size in (22, 20, 18, 16, 14):
+        f = font(size, True)
+        if d.textlength(label, font=f) <= width and size * 1.2 <= height: return f, [label]
+    for size in (18, 16, 14):
+        f = font(size, True)
+        if size * 2.4 + 2 > height: continue
+        lines = wrap(d, label, f, width)
+        if len(lines) <= 2 and all(d.textlength(l, font=f) <= width for l in lines): return f, lines
+    f = font(14, True); s = label
+    while s and d.textlength(s + "…", font=f) > width: s = s[:-1]
+    return f, [s.rstrip() + "…" if s != label else s]
+
+
+class ButtonTaps:
+    """Taps on a page of buttons that just opened: a tap is a press that starts on this page and is let go on
+    the same button. The finger that opened the page (held two seconds for Settings, or the tap on the page
+    before) is never one: its lift is ignored, and so is any press in the first half second, or within 0.3 s
+    of a lift (a resistive screen can report a short bounce as the finger comes off)."""
+    SETTLE_SECS, BOUNCE_SECS = 0.5, 0.3
+
+    def __init__(self, touch, clock):
+        self.touch, self.clock = touch, clock
+        self.quiet_until = clock.now() + self.SETTLE_SECS
+        self.down_on = None                        # (the button a press here started on: "" for none)
+
+    def poll(self, boxes):
+        """[key] of the buttons tapped since the last poll."""
+        out, now = [], self.clock.now()
+        for ev in self.touch.poll(now):
+            kind, x, y = ev[0], ev[1], ev[2]
+            if kind == "down":
+                self.down_on = (hit(boxes, x, y) or "") if now >= self.quiet_until else None
+            elif kind == "up":
+                was, self.down_on = self.down_on, None
+                self.quiet_until = max(self.quiet_until, now + self.BOUNCE_SECS)
+                if was and hit(boxes, x, y) == was: out.append(was)
+        return out
 
 
 def hit(boxes, x, y, slop=8):
@@ -260,12 +303,9 @@ def settings_loop(show, touch, clock, options, picker, device, accent, accent_te
         labels = [(k, acts[k][1]() if k in acts else {"device": "Device settings ›", "apps": "Apps ›", "close": "Close"}[k]) for k in keys]
         img, boxes = page_of_buttons(title, None, labels, accent, accent_text)
         show(img); return boxes
-    boxes = draw(); opened = clock.now()
+    boxes = draw(); opened = clock.now(); taps = ButtonTaps(touch, clock)
     while clock.now() - opened < 60:
-        for ev in touch.poll(clock.now()):
-            if ev[0] != "up": continue
-            k = hit(boxes, ev[1], ev[2])
-            if k is None: continue
+        for k in taps.poll(boxes):
             if k == "close": return
             if k in ("device", "apps"):
                 subprocess.Popen([device if k == "device" else picker], start_new_session=True, stdin=subprocess.DEVNULL,
@@ -280,12 +320,9 @@ def settings_loop(show, touch, clock, options, picker, device, accent, accent_te
 def choose(show, touch, clock, title, sub, buttons, accent, accent_text, timeout=60, cols=1):
     """A page of buttons: the key tapped, or None after timeout seconds untouched."""
     img, boxes = page_of_buttons(title, sub, buttons, accent, accent_text, cols)
-    show(img); start = clock.now()
+    show(img); start = clock.now(); taps = ButtonTaps(touch, clock)
     while clock.now() - start < timeout:
-        for ev in touch.poll(clock.now()):
-            if ev[0] == "up":
-                k = hit(boxes, ev[1], ev[2])
-                if k: return k
+        for k in taps.poll(boxes): return k
         if SIM: return None
         time.sleep(0.03)
     return None
