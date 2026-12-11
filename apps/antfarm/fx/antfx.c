@@ -185,8 +185,19 @@ void afx_ant(float x, float y, float ang, float phase, float size, int carry, ui
     a->x = x; a->y = y; a->ang = ang; a->phase = phase; a->size = size; a->carry = carry; a->carry_rgb = carry_rgb; a->kind = kind;
 }
 
+/* At night (afx_night(1)) every ant gets a thin pale rim, as if moonlit: dark ants on dark dirt still show. */
+static int night;
+void afx_night(int on) { night = !!on; }
+
+static void draw_ant_pass(const Ant *a, const int *clip, int rim);
 static void draw_ant(const Ant *a, const int *clip) {
+    if (night && a->kind < 2) draw_ant_pass(a, clip, 1);
+    draw_ant_pass(a, clip, 0);
+}
+
+static void draw_ant_pass(const Ant *a, const int *clip, int rim) {
     if (a->kind >= 2) {                                          /* not an ant: 2 egg, 3 larva, 4 pupa, 5 a bit of food */
+        if (rim) return;
         float k = a->size;
         if (a->kind == 2) { ellipse(a->x, a->y, 2.4f * k, 1.6f * k, a->ang, 0xf4f0e2, clip); ellipse(a->x - 0.6f, a->y - 0.5f, 0.9f * k, 0.5f * k, a->ang, 0xffffff, clip); }
         else if (a->kind == 3) {
@@ -200,6 +211,8 @@ static void draw_ant(const Ant *a, const int *clip) {
     }
     float c = cosf(a->ang), s = sinf(a->ang), k = a->size;
     uint32_t body = a->kind == 1 ? 0x5a2412 : 0x2a140c, shine = a->kind == 1 ? 0x8a4a2e : 0x5a3424, leg = 0x1e0e08;
+    float e = 0, ew = 0;                                         /* (the rim: everything a little bigger, in a pale colour) */
+    if (rim) { body = shine = leg = 0xc4a888; e = 1.0f; ew = 1.3f; }
     #define AT(f, l) (a->x + c * (f) * k - s * (l) * k), (a->y + s * (f) * k + c * (l) * k)
     /* legs: three a side, from the thorax, swinging in two sets of three (a tripod gait) */
     for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 3; i++) {
@@ -210,25 +223,25 @@ static void draw_ant(const Ant *a, const int *clip) {
         { float X = a->x + c * bx * k, Y = a->y + s * bx * k; hx = X; hy = Y; }
         mx = a->x + c * kx * k - s * ky * k; my = a->y + s * kx * k + c * ky * k;
         ex = a->x + c * fx * k - s * fy * k; ey = a->y + s * fx * k + c * fy * k;
-        line(hx, hy, mx, my, 0.9f * k, leg, clip); line(mx, my, ex, ey, 0.8f * k, leg, clip);
+        line(hx, hy, mx, my, 0.9f * k + ew, leg, clip); line(mx, my, ex, ey, 0.8f * k + ew, leg, clip);
     }
     float gl = a->kind == 1 ? 1.6f : 1.0f;                       /* (the queen's long abdomen) */
     float ax_, ay_, tx, ty, hx, hy;
     { float f = -4.2f * gl; ax_ = a->x + c * f * k; ay_ = a->y + s * f * k; }
     tx = a->x + c * 0.6f * k; ty = a->y + s * 0.6f * k;
     hx = a->x + c * 4.2f * k; hy = a->y + s * 4.2f * k;
-    ellipse(ax_, ay_, 3.2f * k * gl, 2.5f * k * (a->kind == 1 ? 1.15f : 1), a->ang, body, clip);
-    ellipse(ax_ + c * 0.8f * k - s * -0.8f * k, ay_ + s * 0.8f * k + c * -0.8f * k, 1.1f * k * gl, 0.7f * k, a->ang, shine, clip);
-    ellipse(tx, ty, 1.9f * k, 1.2f * k, a->ang, body, clip);
-    ellipse(hx, hy, 1.8f * k, 1.7f * k, a->ang, body, clip);
+    ellipse(ax_, ay_, 3.2f * k * gl + e, 2.5f * k * (a->kind == 1 ? 1.15f : 1) + e, a->ang, body, clip);
+    if (!rim) ellipse(ax_ + c * 0.8f * k - s * -0.8f * k, ay_ + s * 0.8f * k + c * -0.8f * k, 1.1f * k * gl, 0.7f * k, a->ang, shine, clip);
+    ellipse(tx, ty, 1.9f * k + e, 1.2f * k + e, a->ang, body, clip);
+    ellipse(hx, hy, 1.8f * k + e, 1.7f * k + e, a->ang, body, clip);
     /* antennae: elbowed, waving a little */
     for (int side = -1; side <= 1; side += 2) {
         float w = sinf(a->phase * 0.7f + side) * 0.5f;
         float x1 = a->x + c * 5.6f * k - s * side * 1.2f * k, y1 = a->y + s * 5.6f * k + c * side * 1.2f * k;
         float x2 = a->x + c * (7.2f + w) * k - s * side * (2.6f + w) * k, y2 = a->y + s * (7.2f + w) * k + c * side * (2.6f + w) * k;
-        line(hx, hy, x1, y1, 0.7f * k, leg, clip); line(x1, y1, x2, y2, 0.6f * k, leg, clip);
+        line(hx, hy, x1, y1, 0.7f * k + ew, leg, clip); line(x1, y1, x2, y2, 0.6f * k + ew, leg, clip);
     }
-    if (a->carry) {                                              /* held in its jaws */
+    if (a->carry && !rim) {                                              /* held in its jaws */
         float px = a->x + c * 6.9f * k, py = a->y + s * 6.9f * k;
         float r = a->carry == 3 ? 1.6f : a->carry == 2 ? 2.2f : 1.9f;
         if (a->carry == 3) ellipse(px, py, 2.2f * k, 1.4f * k, a->ang, a->carry_rgb, clip);

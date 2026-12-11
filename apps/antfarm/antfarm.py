@@ -57,7 +57,7 @@ INFO_SECS = 8
 WOOD, WOOD_DARK = (150, 100, 58), (96, 60, 32)
 SAND_TOP, SAND_LOW = (226, 192, 140), (176, 132, 86)
 TUNNEL, RIM = (150, 112, 74), (176, 136, 90)
-DARK, DARK_K = (16, 20, 38), 0.5     # night: the dirt and the hill this much of the way to DARK (the sky's already dark)
+DARK, DARK_K = (16, 20, 38), 0.36    # night: the dirt and the hill this much of the way to DARK (the sky's already dark)
 TEXT = (255, 255, 255)
 GOLD, GOLD_TEXT = (255, 200, 80), (30, 20, 8)
 
@@ -431,6 +431,7 @@ class App:
         if night == self.dirt_night: return False
         self.dirt_night = night
         self.fx.fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(at_night(TUNNEL, night)), rgb32(at_night(RIM, night)))
+        self.fx.fx.afx_night(int(night))                                # (the ants moonlit: a pale rim, to see them by)
         return True
 
     def sand(self, seed):
