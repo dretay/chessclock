@@ -8,6 +8,8 @@ pantry. The farm is kept (`APP_DATA/farm.json`, saved every minute), so it's a l
 day: it's full after two or three days, and then a new farm can be started. At night the sky goes
 dark and the ants slow down.
 
+A broad-headed guard watches the first entrance and touches antennae with returning foragers.
+
 It runs on its own: there's nothing to do but watch. Every few minutes a bit of food turns up on the
 ground (a seed, a bit of apple, sugar, a crumb; sooner when the pantry's empty): foragers fetch it to
 the pantry, and the brood needs it to hatch. Taps do nothing; press and hold two seconds for Settings (speed, facts, a new farm; Device

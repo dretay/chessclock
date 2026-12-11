@@ -122,7 +122,11 @@ void afx_carve(float x, float y, float r, int to_screen) {
         if (cov > 0) {
             if (cov > 1) cov = 1;
             float depth = d / r; if (depth > 1) depth = 1;
-            uint32_t inside = mix(tunnel, 0x000000, (int)((1 - depth) * 46));
+            float height = dy / r;
+            uint32_t inside = height < 0
+                ? mix(tunnel, 0x21180f, (int)(-height * 100))
+                : mix(tunnel, rim, (int)(height * 180));
+            inside = mix(inside, 0x000000, (int)((1 - depth) * 32));
             uint32_t c = mix(*p, inside, (int)(cov * 256));
             int lum = (int)((*p >> 16) & 255) + (int)((*p >> 8) & 255), lc = (int)((c >> 16) & 255) + (int)((c >> 8) & 255);
             if (lc < lum) *p = c;
@@ -185,19 +189,30 @@ void afx_ant(float x, float y, float ang, float phase, float size, int carry, ui
     a->x = x; a->y = y; a->ang = ang; a->phase = phase; a->size = size; a->carry = carry; a->carry_rgb = carry_rgb; a->kind = kind;
 }
 
-/* At night (afx_night(1)) every ant gets a thin pale rim, as if moonlit: dark ants on dark dirt still show. */
+/* At night, pick out the upper body and antennae in warm reflected light. */
 static int night;
 void afx_night(int on) { night = !!on; }
 
-static void draw_ant_pass(const Ant *a, const int *clip, int rim);
-static void draw_ant(const Ant *a, const int *clip) {
-    if (night && a->kind < 2) draw_ant_pass(a, clip, 1);
-    draw_ant_pass(a, clip, 0);
+/* Food colours are also kept in older farm saves. */
+static void draw_food(float x, float y, float k, float angle, uint32_t color, const int *clip) {
+    if (color == 0xfafaf4) {  /* sugar, with a bright crystal face */
+        line(x - k, y + k, x + k, y - k, 3 * k, 0xc8d7dc, clip);
+        line(x - k, y, x + k, y - 2*k, k, color, clip);
+    } else if (color == 0xdc463c) {  /* apple flesh and peel */
+        ellipse(x, y, 3*k, 2*k, angle, color, clip);
+        ellipse(x, y - k, 2.6f*k, 1.3f*k, angle, 0xffdeb1, clip);
+    } else if (color == 0xc4a05c) {
+        ellipse(x, y, 3.4f*k, 1.8f*k, angle, color, clip);
+        float dx = cosf(angle)*2*k, dy = sinf(angle)*2*k;
+        line(x-dx, y-dy, x+dx, y+dy, k, 0x86613a, clip);
+    } else {
+        ellipse(x, y, 2.6f*k, 1.9f*k, angle, color, clip);
+        ellipse(x+k, y-k, 1.2f*k, k, angle, 0xeccc91, clip);
+    }
 }
 
-static void draw_ant_pass(const Ant *a, const int *clip, int rim) {
+static void draw_ant(const Ant *a, const int *clip) {
     if (a->kind >= 2) {                                          /* not an ant: 2 egg, 3 larva, 4 pupa, 5 a bit of food */
-        if (rim) return;
         float k = a->size;
         if (a->kind == 2) { ellipse(a->x, a->y, 2.4f * k, 1.6f * k, a->ang, 0xf4f0e2, clip); ellipse(a->x - 0.6f, a->y - 0.5f, 0.9f * k, 0.5f * k, a->ang, 0xffffff, clip); }
         else if (a->kind == 3) {
@@ -206,48 +221,76 @@ static void draw_ant_pass(const Ant *a, const int *clip, int rim) {
                 ellipse(a->x + c * f - s * l, a->y + s * f + c * l, 1.9f * k, 1.9f * k, a->ang, i == 3 ? 0xe8d8b8 : 0xf2ead6, clip); }
         }
         else if (a->kind == 4) { ellipse(a->x, a->y, 4.2f * k, 2.2f * k, a->ang, 0xc8a878, clip); ellipse(a->x - 0.8f, a->y - 0.6f, 2.4f * k, 1.0f * k, a->ang, 0xdcc49a, clip); }
-        else ellipse(a->x, a->y, 2.0f * k, 1.6f * k, a->ang, a->carry_rgb, clip);
+        else if (a->kind == 5) draw_food(a->x, a->y, k, a->ang, a->carry_rgb, clip);
+        else if (a->kind == 7) {
+            float pulse = sinf(a->phase * 3.14159f);
+            if (pulse > 0.15f) {
+                uint32_t glint = night ? 0xffe4a1 : 0xffedbd;
+                for (int side = -1; side <= 1; side += 2) {
+                    float x = a->x + side * 2;
+                    line(x, a->y, x + side * pulse * 2, a->y - pulse * 3,
+                         pulse * 1.3f, glint, clip);
+                }
+            }
+        }
+        else {  /* freshly exposed grains settle, then fade back into the floor */
+            for (int i = 0; i < 3; i++) {
+                float x = a->x + (i - 1) * 1.8f;
+                float y = a->y + i % 2 - fmaxf(0, 1 - a->phase * (1.4f + i)) * (3 + i);
+                int px = (int)x, py = (int)y;
+                if (px < sx0 || px >= sx1 || py < sy0 || py >= sy1) continue;
+                uint32_t base = bg[py * W + px];
+                uint32_t color = mix(base, night ? 0xac967e : 0xf1d2a0, (int)(225 * (1 - a->phase/60)));
+                ellipse(x, y, 1.2f, 0.9f, 0, color, clip);
+            }
+        }
         return;
     }
     float c = cosf(a->ang), s = sinf(a->ang), k = a->size;
     uint32_t body = a->kind == 1 ? 0x5a2412 : 0x2a140c, shine = a->kind == 1 ? 0x8a4a2e : 0x5a3424, leg = 0x1e0e08;
-    float e = 0, ew = 0;                                         /* (the rim: everything a little bigger, in a pale colour) */
-    if (rim) { body = shine = leg = 0xc4a888; e = 1.0f; ew = 1.3f; }
-    #define AT(f, l) (a->x + c * (f) * k - s * (l) * k), (a->y + s * (f) * k + c * (l) * k)
     /* legs: three a side, from the thorax, swinging in two sets of three (a tripod gait) */
     for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 3; i++) {
         float sw = sinf(a->phase + (i % 2 ? 3.14159f : 0) + (side > 0 ? 3.14159f : 0)) * 1.6f;
-        float bx = (1.0f - i * 1.0f), fx = bx + (i - 1) * 1.6f + sw, fy = side * 4.6f;
+        float bx = (1.0f - i * 1.0f), fx = (1 - i) * 3.1f + sw * 0.55f, fy = side * (4.0f + (i == 1 ? 0.8f : 0));
         float kx = bx + (i - 1) * 0.6f + sw * 0.5f, ky = side * 3.2f;
         float hx, hy, mx, my, ex, ey;
         { float X = a->x + c * bx * k, Y = a->y + s * bx * k; hx = X; hy = Y; }
         mx = a->x + c * kx * k - s * ky * k; my = a->y + s * kx * k + c * ky * k;
         ex = a->x + c * fx * k - s * fy * k; ey = a->y + s * fx * k + c * fy * k;
-        line(hx, hy, mx, my, 0.9f * k + ew, leg, clip); line(mx, my, ex, ey, 0.8f * k + ew, leg, clip);
+        line(hx, hy, mx, my, 0.78f * k, leg, clip); line(mx, my, ex, ey, 0.65f * k, leg, clip);
     }
-    float gl = a->kind == 1 ? 1.6f : 1.0f;                       /* (the queen's long abdomen) */
+    float gl = a->kind == 1 ? 1.85f : 1.0f;                       /* (the queen's long abdomen) */
     float ax_, ay_, tx, ty, hx, hy;
     { float f = -4.2f * gl; ax_ = a->x + c * f * k; ay_ = a->y + s * f * k; }
     tx = a->x + c * 0.6f * k; ty = a->y + s * 0.6f * k;
     hx = a->x + c * 4.2f * k; hy = a->y + s * 4.2f * k;
-    ellipse(ax_, ay_, 3.2f * k * gl + e, 2.5f * k * (a->kind == 1 ? 1.15f : 1) + e, a->ang, body, clip);
-    if (!rim) ellipse(ax_ + c * 0.8f * k - s * -0.8f * k, ay_ + s * 0.8f * k + c * -0.8f * k, 1.1f * k * gl, 0.7f * k, a->ang, shine, clip);
-    ellipse(tx, ty, 1.9f * k + e, 1.2f * k + e, a->ang, body, clip);
-    ellipse(hx, hy, 1.8f * k + e, 1.7f * k + e, a->ang, body, clip);
+    ellipse(ax_, ay_, 3.2f * k * gl, 2.5f * k * (a->kind == 1 ? 1.15f : 1), a->ang, body, clip);
+    if (night) {
+        ellipse(ax_, ay_ - 1.4f*k, 2.5f*k*gl, 0.85f*k, a->ang, 0xc89b79, clip);
+        leg = 0xa78569;
+    }
+    ellipse(ax_ + c * 0.8f * k - s * -0.8f * k, ay_ + s * 0.8f * k + c * -0.8f * k, 1.1f * k * gl, 0.7f * k, a->ang, shine, clip);
+    ellipse(tx, ty, 1.9f * k, 1.2f * k, a->ang, body, clip);
+    float head_width = a->kind == -1 ? 3.0f : 1.7f;
+    float head_length = a->kind == -1 ? 2.5f : 1.8f;
+    uint32_t head = a->kind == -1 ? 0x793c24 : body;
+    ellipse(hx, hy, head_length * k, head_width * k, a->ang, head, clip);
+    ellipse(hx - 0.3f*k, hy - 0.7f*k, head_length*k*0.63f, 0.55f*k,
+            a->ang, night ? 0xd9aa81 : shine, clip);
     /* antennae: elbowed, waving a little */
     for (int side = -1; side <= 1; side += 2) {
         float w = sinf(a->phase * 0.7f + side) * 0.5f;
         float x1 = a->x + c * 5.6f * k - s * side * 1.2f * k, y1 = a->y + s * 5.6f * k + c * side * 1.2f * k;
         float x2 = a->x + c * (7.2f + w) * k - s * side * (2.6f + w) * k, y2 = a->y + s * (7.2f + w) * k + c * side * (2.6f + w) * k;
-        line(hx, hy, x1, y1, 0.7f * k + ew, leg, clip); line(x1, y1, x2, y2, 0.6f * k + ew, leg, clip);
+        line(hx, hy, x1, y1, 0.7f * k, leg, clip); line(x1, y1, x2, y2, 0.6f * k, leg, clip);
     }
-    if (a->carry && !rim) {                                              /* held in its jaws */
+    if (a->carry) {                                              /* held in its jaws */
         float px = a->x + c * 6.9f * k, py = a->y + s * 6.9f * k;
         float r = a->carry == 3 ? 1.6f : a->carry == 2 ? 2.2f : 1.9f;
         if (a->carry == 3) ellipse(px, py, 2.2f * k, 1.4f * k, a->ang, a->carry_rgb, clip);
+        else if (a->carry == 2) draw_food(px, py, k, a->ang, a->carry_rgb, clip);
         else ellipse(px, py, r * k, r * k * 0.9f, a->ang, a->carry_rgb, clip);
     }
-    #undef AT
 }
 
 /* The frame: last frame's ants off (the background back), this frame's on, to the screen. */

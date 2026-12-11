@@ -23,6 +23,7 @@ FACTS = [
 ]
 
 ROLES = {
+    "guard": ("Guard", "Keeping watch at the entrance and greeting returning foragers."),
     "digger": ("Digger", "Digging new tunnels and rooms, and carrying the sand up to the hill, one grain at a time."),
     "forager": ("Forager", "Looking for food. When it finds some, it carries it home to the pantry."),
     "nurse": ("Nurse", "Looking after the eggs, larvae and pupae: cleaning them and moving them about."),

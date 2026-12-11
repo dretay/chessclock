@@ -24,7 +24,7 @@ import appkit                                                   # noqa: E402
 from appkit import W, H, SIM, font, wrap                        # noqa: E402
 SYSTEM, DATA, PICKER, DEVICE = appkit.paths(HERE)
 
-from PIL import Image, ImageDraw, ImageFilter                    # noqa: E402
+from PIL import Image, ImageDraw                    # noqa: E402
 import facts                                                    # noqa: E402
 
 CONF = os.path.join(DATA, "antfarm.conf")
@@ -33,7 +33,7 @@ DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf"
 
 # the farm: glass inside a wooden frame; sky above the ground, sand below
 GX0, GY0, GX1, GY1 = 18, 18, 782, 462
-SURF = 132                                       # the ground's level (the sand's top)
+SURF = 100                                       # the ground's level (the sand's top)
 SAND = (GX0, SURF, GX1, GY1)
 MARGIN = 14                                      # tunnels keep this far from the glass's edges
 STEP = 4.0                                       # a dig: the tunnel this much longer
@@ -121,30 +121,40 @@ def at_night(c, night):
     return tuple(int(v + (d - v) * DARK_K) for v, d in zip(c, DARK)) if night else tuple(c)
 
 
-def sand_picture(seed):
+def sand_picture(seed, stone=None):
     """The sand: lighter at the top, layers of slightly different sand, grains, pebbles."""
     w, h = SAND[2] - SAND[0], SAND[3] - SAND[1]
     rng = random.Random(seed)
-    grad = Image.new("RGB", (1, 64))
-    for y in range(64):
-        t = y / 63; grad.putpixel((0, y), tuple(int(SAND_TOP[j] + (SAND_LOW[j] - SAND_TOP[j]) * t) for j in range(3)))
-    img = grad.resize((w, h), Image.BILINEAR)
-    # layers: wavy bands, each a little lighter or darker than the sand round it
-    y = 40
-    while y < h - 10:
-        th = rng.randrange(18, 60)
-        shade = rng.choice((-14, -8, 8, 12))
-        pts_top = [(x, y + 6 * math.sin(x / rng.uniform(60, 140) + rng.random() * 6)) for x in range(0, w + 20, 20)]
-        pts_bot = [(x, y + th + 6 * math.sin(x / rng.uniform(60, 140) + rng.random() * 6)) for x in range(w + 20, -20, -20)]
-        band = Image.new("L", (w, h), 0); ImageDraw.Draw(band).polygon(pts_top + pts_bot, fill=255)
-        band = band.filter(ImageFilter.GaussianBlur(3))
-        tint = img.point(lambda v, s=shade: max(0, min(255, v + s)))
-        img = Image.composite(tint, img, band)
-        y += th + rng.randrange(20, 70)
-    # grains
-    noise = Image.effect_noise((w, h), 26).point(lambda v: v)
-    img = Image.blend(img, Image.merge("RGB", (noise, noise, noise)), 0.10)
-    img = Image.blend(img, Image.new("RGB", (w, h), (214, 176, 124)), 0.25)
+    # Paint continuous sediment beds. Their fine seams follow the same contours.
+    img = Image.new("RGB", (w, h), (185, 135, 100))
+    d = ImageDraw.Draw(img)
+    beds = [(0, (98, 77, 52)), (11, (134, 100, 66)), (24, (203, 162, 112)),
+            (68, (223, 183, 132)), (115, (203, 148, 107)), (126, (187, 127, 91)),
+            (157, (208, 154, 111)), (218, (191, 145, 111)), (260, (210, 168, 121)),
+            (305, (184, 139, 104)), (344, (166, 122, 91))]
+    for depth, color in beds:
+        phase = rng.uniform(0, math.tau)
+        contour = [(x, depth + min(depth / 4, 6) * math.sin(x / 82 + phase)
+                    + min(depth / 8, 3) * math.sin(x / 29 + phase)) for x in range(0, w + 12, 12)]
+        d.polygon([*contour, (w, h), (0, h)], fill=color)
+        if depth:
+            d.line(contour, fill=tuple(min(255, c + 11) for c in color), width=1)
+    for _ in range(w * h // 18):
+        x, y = rng.randrange(w), rng.randrange(h)
+        tint = rng.choice((-9, -5, 6, 10))
+        color = tuple(max(0, min(255, c + tint)) for c in img.getpixel((x, y)))
+        d.line((x, y, x + rng.choice((0, 0, 1, 2)), y), fill=color)
+    # Tapered rootlets follow the upper soil, forking from a few larger roots.
+    for x in range(9, w, 37):
+        px, py = x + rng.randrange(-8, 9), 0
+        segments = rng.randrange(3, 9)
+        for i in range(segments):
+            nx, ny = px + rng.randrange(-6, 7), py + rng.randrange(3, 9)
+            d.line((px, py, nx, ny), fill=(173, 137, 92), width=2 if i < 2 else 1)
+            if i % 2 == 1:
+                side = rng.choice((-1, 1))
+                d.line([(px, py), (px + 5*side, py + 2), (px + 9*side, py + 7)], fill=(185, 149, 102))
+            px, py = nx, ny
     # Filter the pebble artwork separately so the sand keeps its fine grain.
     pebble = Image.new("RGBA", (36, 36))
     d = ImageDraw.Draw(pebble)
@@ -157,6 +167,18 @@ def sand_picture(seed):
         d.ellipse((18 - r * 1.2, 18 - r * 1.4, 18, 18 - r * 0.2), fill=tuple(min(255, c + 30) for c in col))
         stamp = pebble.resize((18, 18), Image.Resampling.LANCZOS)
         img.paste(stamp, (px - 9, py - 9), stamp)
+    if stone:
+        cx, cy = stone[0] - GX0, stone[1] - SURF
+        # A rounded water-worn cobble, with an oblique mineral vein under the patina.
+        for dy in range(-20, 21):
+            for dx in range(-35, 36):
+                u, v = dx / 33, (dy + 0.12 * dx) / 17
+                depth = 1 - u*u - v*v
+                if depth <= 0: continue
+                light = 24 * math.sqrt(depth) - 14 * u - 15 * v
+                vein = abs(dy + 0.32 * dx - 2 * math.sin(dx / 7))
+                grain = rng.randrange(-5, 6) + (12 if vein < 1.4 else 0)
+                img.putpixel((cx + dx, cy + dy), tuple(int(c + light + grain) for c in (112, 105, 91)))
     return img
 
 
@@ -172,7 +194,7 @@ def daypart(hour):
 # ---------------------------------------------------------------------- the colony
 
 class Ant:
-    __slots__ = ("x", "y", "ang", "phase", "role", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "seed", "kind", "home")
+    __slots__ = ("x", "y", "ang", "phase", "role", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "seed", "kind", "home", "greeted", "greeting_until")
 
     def __init__(self, role, node, x, y, rng):
         self.role, self.node, self.x, self.y = role, node, x, y
@@ -183,7 +205,9 @@ class Ant:
         self.wait = 0.0          # seconds to stand still (resting, digging, cleaning)
         self.busy = ""           # what it's doing, in words
         self.seed = rng.random() * 100
-        self.kind = 1 if role == "queen" else 0
+        self.kind = {"queen": 1, "guard": -1}.get(role, 0)
+        self.greeted = False
+        self.greeting_until = 0.0
         self.home = None
 
 
@@ -207,6 +231,9 @@ class Farm:
         self.brood = []          # [x, y, stage, age]
         self.created = time.time()
         self.sand_seed = rng.randrange(1 << 30)
+        stone_x = rng.choice((138, 662)) + rng.randint(-32, 32)
+        self.stone = [stone_x, rng.randint(235, 360)]
+        self.fresh = []
         self.workers = 10
         self.grid = {}
         self.lay_at = 0.0
@@ -307,6 +334,13 @@ class Farm:
             away = math.atan2(ny - self.ny[j], nx - self.nx[j])  # (getting close: steer off)
             h = h + 0.5 * math.sin(away - h)
             nx, ny = x + STEP * math.cos(h), y + STEP * math.sin(h)
+        if self.stone:
+            sx, sy = self.stone
+            # Reserve room for a chamber as well as its approaching tunnel.
+            if ((nx - sx) / 72) ** 2 + ((ny - sy) / 42) ** 2 < 1:
+                h = math.atan2((y - sy) / 42**2, (x - sx) / 72**2)
+                h += math.pi / 2 if math.cos(h + math.pi / 2 - tip["heading"]) > 0 else -math.pi / 2
+                nx, ny = x + STEP * math.cos(h), y + STEP * math.sin(h)
         m = self.add_node(nx, ny, TUNNEL_R); self.link(n, m)
         self.carve_line(x, y, nx, ny, TUNNEL_R, fx, to_screen)
         tip["node"], tip["heading"], tip["stuck"] = m, h * 0.85 + tip.get("aim", h) * 0.15, 0
@@ -328,13 +362,26 @@ class Farm:
             fx.fx.afx_carve(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, r, 1 if to_screen else 0)
 
     def carve_room(self, r, fx, to_screen):
-        """A room: an oval with a flat floor, as wide as it's dug so far."""
+        """Sweep connected hollows along the chamber floor as excavation advances."""
         n = r["node"]; cx, cy = self.nx[n], self.ny[n]
         k = r["k"]; rx, ry = max(TUNNEL_R, r["rx"] * k), max(TUNNEL_R, r["ry"] * k)
+        if r["purpose"] == "queen":
+            rx *= 1.18
         steps = max(1, int((rx - ry) / 2))
         for i in range(-steps, steps + 1):
             x = cx + (rx - ry) * i / steps
-            fx.fx.afx_carve(x, cy, ry, 1 if to_screen else 0)
+            u = i / steps
+            radius, floor = ry, cy + ry
+            if r["purpose"] == "queen":
+                radius *= 1 + 0.58 * math.exp(-5 * (u + 0.3)**2)
+                floor -= 3 * k * max(0, u)
+            elif r["purpose"] == "nursery":
+                radius *= 0.85 + 0.22 * math.cos(2 * math.pi * u)
+                floor += 2 * k * math.cos(2 * math.pi * u)
+            elif r["purpose"] == "pantry":
+                floor += u * 4 * k
+                radius *= 1.05 + 0.15 * u
+            fx.fx.afx_carve(x, floor - radius, radius, int(to_screen))
 
     def carve_all(self, fx):
         for a in range(NS, len(self.nx)):
@@ -362,7 +409,7 @@ class Farm:
         nodes = [[round(self.nx[i], 1), round(self.ny[i], 1), round(self.nr[i], 1)] for i in range(NS, len(self.nx))]
         edges = [[a, b] for a in range(NS, len(self.nx)) for b in self.adj[a] if b < a or b < NS]
         tips = [{k: v for k, v in t.items() if k != "room"} | ({"room": self.rooms.index(t["room"])} if "room" in t else {}) for t in self.tips]
-        data = {"v": 1, "created": self.created, "sand": self.sand_seed, "nodes": nodes, "edges": edges, "entrances": self.entrances,
+        data = {"v": 2, "surface": SURF, "created": self.created, "sand": self.sand_seed, "stone": self.stone, "nodes": nodes, "edges": edges, "entrances": self.entrances,
                 "tips": tips, "rooms": self.rooms, "mound": [round(m, 2) for m in self.mound], "crumbs": self.crumbs,
                 "pantry": self.pantry, "brood": self.brood, "workers": self.workers}
         tmp = path + ".tmp"
@@ -374,7 +421,10 @@ class Farm:
         d = json.load(open(path))
         f = cls(rng)
         f.created, f.sand_seed = d["created"], d["sand"]
-        for x, y, r in d["nodes"]: f.add_node(x, y, r)
+        f.stone = d.get("stone")
+        dy = SURF - d.get("surface", 132)
+        if f.stone: f.stone[1] += dy
+        for x, y, r in d["nodes"]: f.add_node(x, y + dy, r)
         for a, b in d["edges"]: f.link(a, b)
         f.entrances = [tuple(e) for e in d["entrances"]]
         f.rooms = d["rooms"]
@@ -384,6 +434,7 @@ class Farm:
             f.tips.append(t)
         f.mound = d["mound"][:len(f.mound)] + [0.0] * max(0, len(f.mound) - len(d["mound"]))
         f.crumbs, f.pantry, f.brood, f.workers = d["crumbs"], d["pantry"], d["brood"], d["workers"]
+        for item in f.pantry + f.brood: item[1] += dy
         f.settle_surface()
         return f
 
@@ -435,7 +486,7 @@ class App:
         return True
 
     def sand(self, seed):
-        img = sand_picture(seed)
+        img = sand_picture(seed, self.farm.stone)
         return Image.blend(img, Image.new("RGB", img.size, DARK), DARK_K) if self.dirt_night else img
 
     def new_farm(self, draw=True):
@@ -462,7 +513,12 @@ class App:
         f = f or self.farm
         r = f.room("pantry") or f.room("queen")
         n = r["node"]; k = r["k"]
-        return [f.nx[n] + self.rng.uniform(-r["rx"] * k * 0.6, r["rx"] * k * 0.6), f.ny[n] + r["ry"] * k * 0.55 - 2]
+        side = 1 if r["purpose"] == "pantry" else self.rng.choice((-1, 1))
+        offset = self.rng.uniform(-0.2, 0.2)
+        x = f.nx[n] + (side * 0.45 + offset) * r["rx"] * k
+        y = f.ny[n] + r["ry"] * k * 0.55 - 2
+        height = min(5, len(f.pantry) * 0.45) * (1 - abs(offset) * 5)
+        return [x, y - self.rng.uniform(0, height)]
 
     def make_ants(self):
         f = self.farm
@@ -472,8 +528,9 @@ class App:
         self.ants = []
         roles = ["digger", "digger", "forager", "digger", "nurse", "forager", "digger", "nurse", "forager", "digger"]
         for i in range(f.workers):
-            role = roles[i % len(roles)]
+            role = "guard" if i == 0 else roles[i % len(roles)]
             n = self.rng.choice([e[1] for e in f.entrances] + [q["node"]])
+            if role == "guard": n = f.entrances[0][0]
             a = Ant(role, n, f.nx[n], f.ny[n], self.rng)
             a.wait = self.rng.uniform(0, 3)
             self.ants.append(a)
@@ -508,9 +565,22 @@ class App:
             for _ in range(50):
                 x, y = rng.randrange(w), rng.randrange(h - 30); b = rng.randrange(120, 255)
                 d.rectangle((x * 2, y * 2, x * 2 + 1, y * 2 + 1), fill=(b, b, b))
-            d.ellipse((660, 28, 708, 76), fill=(244, 240, 220))
+            d.ellipse((793, 29, 831, 67), fill=(244, 240, 220))
         elif part == "day":
-            d.ellipse((652, 20, 716, 84), fill=(255, 236, 150))
+            d.ellipse((789, 27, 835, 73), fill=(255, 236, 150))
+        # Low silhouettes leave the upper sky clear for the clock and fact.
+        horizon = SURF - GY0
+        palette = {"day": ((165, 193, 179), (133, 168, 143)),
+                   "dusk": ((170, 139, 147), (128, 116, 132)),
+                   "night": ((45, 53, 78), (37, 49, 62))}
+        landscape = random.Random(f.sand_seed)
+        for layer, color in enumerate(palette[part]):
+            phase = landscape.uniform(0, math.tau)
+            ridge = []
+            for x in range(0, w + 8, 8):
+                height = 13 - 6 * layer + 4 * math.sin(x / 68 + phase) + 2 * math.sin(x / 31 + phase)
+                ridge.append((2*x, 2*(horizon - height)))
+            d.polygon([(0, 2*h), *ridge, (2*w, 2*h)], fill=color)
         # the ground and the hill
         pts = [(0, h)]
         for i, m in enumerate(f.mound):
@@ -519,6 +589,18 @@ class App:
         mound = Image.new("L", (w * 2, h * 2), 0)
         ImageDraw.Draw(mound).polygon([(x * 2, y * 2) for x, y in pts], fill=255)
         img.paste(at_night(SAND_TOP, self.dirt_night), (0, 0), mound)
+        # Keep the sandy crest and its embedded pebbles attached to the growing mound.
+        for i, depth in enumerate(f.mound[:-1]):
+            if depth < 2:
+                continue
+            x = i * MOUND_CELL
+            y = horizon - depth
+            d.line((2*x, 2*y, 2*(x + MOUND_CELL), 2*(horizon - f.mound[i+1])),
+                   fill=at_night((239, 207, 155), self.dirt_night), width=2)
+            for j in range(3, int(depth), 5):
+                offset = (i * 7 + j * 3) % MOUND_CELL
+                d.ellipse((2*(x+offset), 2*(y+j), 2*(x+offset)+2, 2*(y+j)+1),
+                          fill=at_night((178, 137, 93), self.dirt_night))
         rng = random.Random(5)
         for _ in range(90):                                      # grass, where there's no hill
             x = rng.randrange(4, w - 4)
@@ -536,24 +618,33 @@ class App:
             x = c["x"] - GX0; y = f.surface_y(c["x"]) - GY0 - 3
             col = dict((k, rgb) for k, _, rgb in facts.FOODS).get(c["kind"], (200, 160, 100))
             r = 3 + min(4, c["left"] * 0.6)
-            d.ellipse(((x - r) * 2, (y - r * 0.8) * 2, (x + r) * 2, (y + r * 0.6) * 2),
-                      fill=col, outline=tuple(max(0, v - 60) for v in col), width=2)
+            x, y, r = 2*x, 2*y, 2*r
+            if c["kind"] == "sugar":
+                d.polygon([(x-r,y), (x,y-r), (x+r,y-1), (x+2,y+r/2)], fill=col)
+                d.line([(x-r,y), (x+2,y+r/2), (x+r,y-1)], fill=(168,185,192), width=2)
+            else:
+                d.ellipse((x-r,y-r*0.8,x+r,y+r*0.6), fill=col,
+                          outline=tuple(max(0, v-60) for v in col), width=2)
+                if c["kind"] == "seed":
+                    d.line((x-r*0.65,y+1,x+r*0.6,y-2), fill=(130,94,52), width=2)
+                elif c["kind"] == "apple":
+                    d.ellipse((x-r*0.8,y-r*0.75,x+r*0.8,y), fill=(255,222,177))
         img = img.resize((w, h), Image.Resampling.LANCZOS)
         d = ImageDraw.Draw(img)
         # the time and the colony, top left
         txt = (255, 255, 255) if part != "day" else (24, 40, 70)
         sub = (220, 226, 240) if part != "day" else (40, 64, 100)
-        d.text((10, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=txt)
         days = int((self.clock.wall() - f.created) // 86400) + 1
-        babies = len(f.brood)
-        d.text((12, 60), "Day %d  ·  %d ants%s" % (days, len(self.ants) + 1 if hasattr(self, "ants") else f.workers + 1,
-               "  ·  %d babies" % babies if babies else ""), font=font(13, True), fill=sub)
+        clock = "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM")
+        status = "%s    ·    Day %d    ·    %d ants" % (clock, days, f.workers + 1)
+        if f.brood: status += "    ·    %d babies" % len(f.brood)
+        d.text((12, 5), status, font=font(14, True), fill=txt)
         hungry = not f.pantry and any(b[2] == "pupa" and b[3] >= BROOD_SECS["pupa"] for b in f.brood)
         hint = "Food! Watch the foragers" if f.crumbs else ("The babies are hungry: the foragers are out looking" if hungry else "")
-        d.text((12, 78), hint, font=font(12, hungry), fill=(255, 220, 140) if hungry and part != "day" else ((150, 60, 20) if hungry else sub))
+        d.text((12, 25), hint, font=font(12, hungry), fill=(255, 220, 140) if hungry and part != "day" else ((150, 60, 20) if hungry else sub))
         # an ant fact, top right
         if self.info and self.clock.now() - self.info_at < INFO_SECS: head, body = self.info
-        elif self.facts_on(): head, body = "ANT FACT", facts.FACTS[self.fact_i % len(facts.FACTS)]
+        elif self.facts_on() and now - self.fact_at < 10: head, body = "ANT FACT", facts.FACTS[self.fact_i % len(facts.FACTS)]
         else: head = body = None
         if head:
             bx0, bw = w - 330, 318
@@ -670,11 +761,12 @@ class App:
         elif what[0] == "dug":
             t = what[1]
             if t in f.tips:
-                for _ in range(1):
-                    if not f.dig(t, self.fx):
-                        if t in f.tips: f.tips.remove(t)
-                        break
-                n = t["node"] if t in f.tips else a.node
+                old_node = t["node"]
+                if not f.dig(t, self.fx):
+                    f.tips.remove(t)
+                if t["node"] != old_node:
+                    node = t["node"]
+                    f.fresh.append((f.nx[node], f.ny[node], self.clock.now()))
                 if "room" not in t: a.node = t["node"]
                 a.x, a.y = f.nx[a.node], f.ny[a.node]
             a.carry, a.carry_rgb = 1, rgb32((200, 164, 112))
@@ -689,6 +781,7 @@ class App:
             c = what[1]
             if c in f.crumbs and c["left"] > 0:
                 c["left"] -= 1
+                a.greeted = False
                 a.carry, a.carry_rgb = 2, rgb32(dict((k, rgb) for k, _, rgb in facts.FOODS).get(c["kind"], (200, 160, 100)))
                 if c["left"] <= 0: f.crumbs.remove(c)
                 self.strip_dirty = True
@@ -708,7 +801,46 @@ class App:
         elif what[0] == "rest":
             a.wait = what[1]
 
+    def step_guard(self, guard, dt, speed):
+        f = self.farm
+        entrance = f.nx[guard.node]
+        now = self.clock.now()
+        if now < guard.greeting_until:
+            guard.phase += dt * 8
+            return
+        for visitor in self.ants:
+            if visitor.carry != 2 or visitor.greeted:
+                continue
+            dx, dy = visitor.x - guard.x, visitor.y - guard.y
+            if 12 <= math.hypot(dx, dy) <= 18 and abs(dy) < 8:
+                guard.ang = math.atan2(dy, dx)
+                visitor.ang = guard.ang + math.pi
+                visitor.greeted = True
+                guard.greeting_until = visitor.greeting_until = now + 0.8
+                guard.busy = "Greeting a returning forager"
+                guard.home = entrance + (-13 if dx > 0 else 13)
+                return
+        if guard.home is None:
+            guard.home = entrance + 9
+        distance = guard.home - guard.x
+        step = min(abs(distance), dt * speed)
+        if step:
+            guard.x += math.copysign(step, distance)
+            guard.ang = 0 if distance > 0 else math.pi
+            guard.phase += step * 0.55
+        else:
+            guard.ang = math.pi if guard.x > entrance else 0
+            guard.phase += dt
+        guard.y = f.surface_y(guard.x) - 3
+        guard.busy = "Keeping watch at the entrance"
+
     def step_ant(self, a, dt, speed):
+        if a.role == "guard":
+            self.step_guard(a, dt, speed)
+            return
+        if self.clock.now() < a.greeting_until:
+            a.phase += dt * 8
+            return
         if a.wait > 0:
             a.wait -= dt
             if a.wait <= 0 and a.then: self.arrive(a)
@@ -738,7 +870,10 @@ class App:
         nursery = f.room("nursery") or f.room("queen")
         if f.lay_at >= LAY_SECS and len(f.brood) < 10 and len(self.ants) + len(f.brood) < MAX_ANTS:
             f.lay_at = 0
-            x, y = self.room_point(nursery, 0.8)
+            x, y = self.room_point(nursery, 0.45)
+            if nursery["purpose"] == "nursery":
+                pocket = self.rng.choice((-1, 0, 1))
+                x = f.nx[nursery["node"]] + pocket * (nursery["rx"] - nursery["ry"]) * nursery["k"] + self.rng.uniform(-2, 2)
             f.brood.append([x, y + 1, "egg", 0.0]); self.strip_dirty = True
         for b in list(f.brood):
             b[3] += dt
@@ -819,6 +954,7 @@ class App:
             self.queen.ang = 0.25 * math.sin(self.clock.now() * 0.3); self.queen.phase += frame * 0.4
             self.drop_food()
             self.brood_tick(frame * (1 if not SIM else float(os.environ.get("ANT_BROOD_X", "1"))))
+            if self.strip_at < self.fact_at + 10 <= t0: self.strip_dirty = True
             if self.clock.now() - self.fact_at > FACT_SECS: self.fact_i += 1; self.fact_at = self.clock.now(); self.strip_dirty = True
             m = (lt.tm_hour, lt.tm_min)
             if m != last_min: last_min = m; self.strip_dirty = True
@@ -836,13 +972,24 @@ class App:
     def draw_frame(self):
         fx = self.fx.fx; f = self.farm
         fx.afx_ants_clear()
+        now = self.clock.now()
+        while f.fresh and now - f.fresh[0][2] >= 60:
+            f.fresh.pop(0)
+        for x, y, born in f.fresh:
+            age = now - born
+            fx.afx_ant(x, y + 3, 0, age, 1, 0, 0, 6)
         for x, y, rgb in f.pantry: fx.afx_ant(x, y, 0.3 * ((int(x) % 5) - 2), 0, 1.0, 0, rgb32(rgb), 5)
         for x, y, stage, age in f.brood:
             fx.afx_ant(x, y, 0.2 * ((int(x * 7) % 5) - 2), 0, 1.0, 0, 0, {"egg": 2, "larva": 3, "pupa": 4}[stage])
         q = self.queen
         fx.afx_ant(q.x, q.y, q.ang, q.phase, ANT_SIZE, 0, 0, 1)
         for a in self.ants:
-            fx.afx_ant(a.x + 0.8 * math.sin(self.clock.now() * 3 + a.seed) * (1 if a.way else 0), a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, 0)
+            fx.afx_ant(a.x + 0.8 * math.sin(self.clock.now() * 3 + a.seed) * (1 if a.way else 0), a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, a.kind)
+            if a.role == "guard" and now < a.greeting_until:
+                # A brief pair of glints just above the touching antennae.
+                x = a.x + math.cos(a.ang) * 9
+                y = a.y + math.sin(a.ang) * 9 - 6
+                fx.afx_ant(x, y, 0, (a.greeting_until - now) / 0.8, 1, 0, 0, 7)
         fx.afx_frame()
 
 
