@@ -34,10 +34,10 @@ FPS = 15
 GROUND = 300
 TX = 400                                         # (where the seed is planted)
 SEED_Y = 330
-HEAD = (10, 6, 446, 84)
+HEAD = (10, 6, 446, 114)
 CARD = (450, 10, 790, 124)
 CLOUD_Y0, CLOUD_Y1 = 128, 176                    # (the clouds' tops: below the header and the card, never over their words)
-HOLD_BAR = (18, 80, 138, 83)
+HOLD_BAR = (18, 108, 178, 111)
 LEAF_GREEN, LEAF_TEXT = (110, 190, 90), (12, 30, 10)
 DAYS = {"week": 7, "fortnight": 14, "month": 30}
 DAYS_LABELS = {"week": "A week", "fortnight": "Two weeks", "month": "A month"}
@@ -389,17 +389,17 @@ class App:
         dark = self.light_k < 0.5
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img, "RGBA")
         ink, sub = ((20, 36, 60), (40, 60, 80)) if not dark else ((230, 236, 250), (180, 190, 220))
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=ink)
-        d.text((9, 34), "%s  ·  day %d of %d" % (KINDS[self.state["kind"]][0], min(day, total), total), font=font(13, True), fill=sub)
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
+        d.text((9, 60), "%s  ·  day %d of %d" % (KINDS[self.state["kind"]][0], min(day, total), total), font=font(13, True), fill=sub)
         x = 9; cur = STAGES[self.plant_stage][1] if self.plant_stage < len(RIBBON) else "Fruit"
         if cur == "Seeds": cur = "Fruit"
         for i, name in enumerate(RIBBON):
             on = name == cur
             f = font(11, on); w = d.textlength(name, font=f)
-            if on: d.rounded_rectangle((x - 4, 54, x + w + 4, 70), radius=8, fill=(250, 214, 90, 255))
-            d.text((x, 56), name, font=f, fill=(30, 26, 10) if on else sub)
+            if on: d.rounded_rectangle((x - 4, 82, x + w + 4, 98), radius=8, fill=(250, 214, 90, 255))
+            d.text((x, 84), name, font=f, fill=(30, 26, 10) if on else sub)
             x += w + 9
-            if i < len(RIBBON) - 1: d.text((x - 6, 56), "›", font=font(11), fill=sub); x += 4
+            if i < len(RIBBON) - 1: d.text((x - 6, 84), "›", font=font(11), fill=sub); x += 4
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")

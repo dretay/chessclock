@@ -40,9 +40,9 @@ TOWER = (690, 714)                               # the crane's tower
 JY = 112                                         # the crane's jib
 TROLLEY_X = (176, 672)
 EXC_HOME, TRUCK_PARK, MIXER_PARK = 200, 18, 112
-HEAD = (10, 6, 440, 74)
+HEAD = (10, 6, 440, 104)
 CARD = (450, 10, 790, 100)
-HOLD_BAR = (18, 70, 138, 73)
+HOLD_BAR = (18, 100, 178, 103)
 YELLOW, YELLOW_TEXT = (250, 196, 40), (30, 22, 4)
 STEEL = (196, 84, 48)
 SHOW_SECS = 240                                  # (a finished building stands this long before the next, quick mode)
@@ -503,12 +503,12 @@ class App:
         dark = self.light_k < 0.5
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img, "RGBA")
         ink, sub = ((20, 36, 60), (40, 60, 80)) if not dark else ((230, 236, 250), (180, 190, 220))
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=ink)
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
         what = ("Building %s" % KINDS[self.ki][8]) if pct < 100 else ("Finished: %s" % KINDS[self.ki][8])
-        d.text((9, 34), what, font=font(13, True), fill=sub)
-        d.rounded_rectangle((9, 54, 209, 62), radius=4, fill=(0, 0, 0, 60))
-        if pct: d.rounded_rectangle((9, 54, 9 + 2 * pct, 62), radius=4, fill=YELLOW)
-        d.text((216, 50), "%d%%" % pct, font=font(11, True), fill=sub)
+        d.text((9, 60), what, font=font(13, True), fill=sub)
+        d.rounded_rectangle((9, 82, 209, 90), radius=4, fill=(0, 0, 0, 60))
+        if pct: d.rounded_rectangle((9, 82, 9 + 2 * pct, 90), radius=4, fill=YELLOW)
+        d.text((216, 78), "%d%%" % pct, font=font(11, True), fill=sub)
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")

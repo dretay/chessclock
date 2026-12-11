@@ -37,9 +37,9 @@ DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf"
 
 FPS = 20
 ART_SCALE = 2
-HEAD = (10, 6, 400, 60)
+HEAD = (10, 6, 400, 92)
 CARD = (408, 6, 790, 82)
-HOLD_BAR = (18, 56, 138, 59)
+HOLD_BAR = (18, 88, 178, 91)
 BUILD = {"1": 60, "2": 120, "5": 300}             # (a machine is built over this, then runs once)
 BUILD_LABELS = {"1": "1 minute", "2": "2 minutes", "5": "5 minutes"}
 CLEAR_EACH = 0.5                                  # (one part going, when it packs away)
@@ -140,7 +140,7 @@ class App:
         self.presses = appkit.Presses(self.touch, self.clock)
         self.backlight = appkit.Backlight(DEVICE_CONF)
         self.wall = self.wall_picture()
-        self.machine_no = 0; self.shown = None; self.hold_shown = -1
+        self.machine_no = 0; self.shown = None; self.hold_shown = -1; self.night_at = 0.0
         self.fact_i = self.rng.randrange(len(FACTS))
         self.new_machine()
 
@@ -163,7 +163,7 @@ class App:
         return img
 
     def compose(self, n):
-        """The wall with the first n items' fixed parts on it (dark until the light's on, for the light)."""
+        """The wall with the first n items' fixed parts on it."""
         img = self.wall.copy().convert("RGBA")
         for it in self.items[:n]:
             if it.layer is not None:
@@ -189,7 +189,7 @@ class App:
         for it in self.items:
             it.sprites(self.fx)
         self.machine_no += 1
-        self.lit = self.end != "light"
+        self.lit = not self.night()
         self.full = self.compose(len(self.items))
         self.plan_run()                                                  # (where everything stands, before the run too)
         self.phase, self.phase_at = "build", self.clock.now(); self.built = 0; self.poofs = []
@@ -202,9 +202,15 @@ class App:
         for it in self.items: t, c = it.plan(t, c)
         self.run_len = t
 
+    def night(self):
+        """The room's dark at night (the device's night hours, as the backlight dims), lit by day: the same
+        all machine long, whatever the machine does (the light job's bulb only glows)."""
+        return appkit.is_night(DEVICE_CONF, self.clock.wall())
+
     def set_lit(self, lit):
         if lit == self.lit: return
-        self.lit = lit; self.show_bg(self.full if lit else self.dark(self.full)); self.fx.light(1.0 if lit else 0.5, NIGHT)
+        img = self.compose(self.built) if self.phase in ("build", "clear") else self.full
+        self.lit = lit; self.show_bg(img if lit else self.dark(img)); self.fx.light(1.0 if lit else 0.5, NIGHT)
 
     # -- the top
 
@@ -235,8 +241,8 @@ class App:
         self.shown = key
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img)
         ink = (40, 50, 70) if self.lit else (200, 206, 220)
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=ink)
-        d.text((9, 34), "Wacky machine no. %d  ·  job: %s" % (self.machine_no, self.items[-1].goal), font=font(13, True), fill=mix(ink, (128, 128, 128), 0.3))
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
+        d.text((9, 60), "Wacky machine no. %d  ·  job: %s" % (self.machine_no, self.items[-1].goal), font=font(13, True), fill=mix(ink, (128, 128, 128), 0.3))
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")
@@ -269,18 +275,18 @@ class App:
         elif self.phase == "ready" and el > READY_SECS:
             self.phase, self.phase_at = "run", now
         elif self.phase == "run":
-            if not self.lit and self.end == "light" and el >= self.items[-1].t_on: self.set_lit(True)
             if el > self.run_len: self.phase, self.phase_at = "done", now; self.fact_i += 1
         elif self.phase == "done" and el > DONE_SECS:
             self.phase, self.phase_at = "clear", now; self.built = len(self.items)
         elif self.phase == "clear":
             n = max(0, len(self.items) - int(el / CLEAR_EACH) - 1)
-            if self.end == "light" and self.lit: self.set_lit(False)
             while self.built > n:
                 self.built -= 1; it = self.items[self.built]
                 img = self.compose(self.built); self.show_bg(img if self.lit else self.dark(img), it.layer_box)
                 b = it.box(); self.poofs.append((now, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2))
             if n == 0 and el > len(self.items) * CLEAR_EACH + 0.6: self.new_machine()
+        if now >= self.night_at:                                         # (day or night: checked once a minute)
+            self.night_at = now + 60; self.set_lit(not self.night())
         self.draw_top()
         self.draw(now)
 

@@ -28,8 +28,8 @@ SURFACE = 34                                     # the water's top
 SAND = 418                                       # the sand's top (about: it's wavy)
 FPS = 20
 CARD = (446, 10, 790, 104)                       # what a tapped fish is, top right
-CLOCK_BOX = (10, 6, 220, 60)
-HOLD_BAR = (18, 52, 138, 55)
+CLOCK_BOX = (10, 6, 300, 78)
+HOLD_BAR = (18, 70, 178, 73)
 INFO_SECS = 12
 CARD_EVERY = 30                                  # (a fish's card: one every half minute, for INFO_SECS)
 FEED_EVERY = (150, 330)                          # (seconds between feeding times; the first soon after starting)
@@ -200,7 +200,7 @@ class App:
         lt = time.localtime(self.clock.wall())
         img = self.tank.crop(CLOCK_BOX); d = ImageDraw.Draw(img)
         col = (24, 40, 60) if not self.night else (200, 214, 240)
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=col)
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=col)
         self.clock_img = img
         self.fx.blit(img, CLOCK_BOX[0], CLOCK_BOX[1])
         img = self.tank.crop(CARD)

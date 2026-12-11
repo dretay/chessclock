@@ -11,7 +11,7 @@ On a desktop (tools/snap.py):
   ORIGAMI_LIB     fx/liborigamifx.so (.dylib on a Mac)
   and appkit's APP_FONTS, APP_SIM, APP_NOW
 """
-import ctypes, math, os, sys, time
+import ctypes, math, os, random, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,11 +28,11 @@ DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf"
 # the layout: the mat and the paper on the left, the step's panel on the right
 MAT = (14, 14, 466, 466)
 PAPER_CX, PAPER_CY, SCALE = 240, 252, 148.0
-CLOCK_AT = (30, 26)
-HOLD_BAR = (30, 54, 150, 57)
+CLOCK_AT = (480 + 22, 22)                       # (the time: top of the card, above the step)
+HOLD_BAR = (480 + 22, 76, 480 + 182, 79)
 PX0, PY0, PX1, PY1 = 480, 14, 786, 466
 TX, TW = PX0 + 22, PX1 - PX0 - 44
-AREA_HEAD = (PX0 + 6, 22, PX1 - 6, 330)
+AREA_HEAD = (PX0 + 6, 84, PX1 - 6, 330)
 AREA_DOTS = (PX0 + 6, 334, PX1 - 6, 404)
 AREA_CONTROLS = (PX0 + 6, 406, PX1 - 6, 462)
 
@@ -108,6 +108,7 @@ class App:
         self.hold_shown = -1
         self.shown = {}
         self.model_i = -1
+        self.order = appkit.Shuffle(len(models.MODELS), random.Random(int(os.environ["APP_SEED"])) if os.environ.get("APP_SEED") else None)
         self.shown_min = None
         self.next_model()
 
@@ -123,7 +124,7 @@ class App:
 
     def next_model(self):
         ch = self.model_choice()
-        if ch == "all": self.model_i = (self.model_i + 1) % len(models.MODELS)
+        if ch == "all": self.model_i = self.order.next()                    # (all of them, in a random order)
         else: self.model_i = [m["id"] for m in models.MODELS].index(ch)
         self.start_model()
 
@@ -237,7 +238,6 @@ class App:
     def paint_head(self, d, box):
         m = self.model; ox, oy = box[0], box[1]; x = TX - ox
         n = len(m["steps"])
-        d.text((x, 34 - oy), "ORIGAMI  ·  %s" % m["name"].upper(), font=font(13, True), fill=INK_FAINT)
         if self.si < 0:
             kicker, title, text = "LET'S FOLD", m["name"], m["intro"]
         elif self.si >= n:
@@ -247,11 +247,13 @@ class App:
             kicker, title, text = "STEP %d OF %d" % (self.si + 1, n), st["title"], st["text"]
             extra = {"valley": " (a valley fold: towards you)", "mountain": " (a mountain fold: away, behind)"}
             if st["kind"] == "fold" and st.get("mode") == "mountain": text += extra["mountain"]
-        d.text((x, 62 - oy), kicker, font=font(15, True), fill=RED)
+        d.text((x, 90 - oy), kicker, font=font(15, True), fill=RED)
+        kw = d.textlength(kicker, font=font(15, True))
+        if self.si >= 0: d.text((x + kw, 92 - oy), "  ·  %s" % m["name"].upper(), font=font(13, True), fill=INK_FAINT)
         f = next((font(size, True) for size in (30, 26, 24, 20) if d.textlength(title, font=font(size, True)) <= TW), font(18, True))
-        d.text((x, 86 - oy), title, font=f, fill=INK)
-        y = 136 - oy
-        for line in wrap(d, text, font(19), TW)[:7]:
+        d.text((x, 112 - oy), title, font=f, fill=INK)
+        y = 158 - oy
+        for line in wrap(d, text, font(19), TW)[:6]:
             d.text((x, y), line, font=font(19), fill=INK_DIM); y += 27
 
     def paint_dots(self, d, box):
@@ -271,9 +273,9 @@ class App:
         lt = time.localtime(self.clock.wall())
         if (lt.tm_hour, lt.tm_min) == self.shown_min: return
         self.shown_min = (lt.tm_hour, lt.tm_min)
-        box = (CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 150, CLOCK_AT[1] + 24)
+        box = (CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 260, CLOCK_AT[1] + 52)
         img = self.bg.crop(box); d = ImageDraw.Draw(img)
-        d.text((4, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(18, True), fill=(220, 240, 230))
+        d.text((2, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(50, True), fill=INK)
         self.fx.blit(img, box[0], box[1], to_screen=False)
         self.fx.fx.ofx_show(box[0], box[1], box[2] - box[0], box[3] - box[1])
         self.draw_paper()

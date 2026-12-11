@@ -48,7 +48,7 @@ KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "ant
              "tree": ("tree.py", "kidfx.c", "TREE"), "build": ("build.py", "kidfx.c", "BUILD"),
              "marbles": ("marbles.py", "marblefx.c", "MARBLE"), "earth": ("earth.py", "earthfx.c", "EARTH"),
              "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL"),
-             "pinball": ("pinball.py", "pinballfx.c", "PINBALL")}
+             "pinball": ("pinball.py", "pinballfx.c", "PINBALL"), "planetarium": ("planetarium.py", "kidfx.c", "PLANET")}
 SHARED_SOURCES = {"pinball": ("marbles",)}
 
 

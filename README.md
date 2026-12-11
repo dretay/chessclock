@@ -43,6 +43,7 @@ The apps here:
   * [Cube school](apps/cubes/README.md): nine twisty puzzles solved step by step, with the CFOP,
     Roux, Ortega and Yau methods, and a wizard;
   * [the night sky](apps/sky/README.md): tonight's stars over home, with their stories;
+  * [the planetarium](apps/planetarium/README.md): the solar system going round, each planet close up with its moons;
   * [origami](apps/origami/README.md), folded slowly enough to follow;
   * [Voxel Workshop](apps/voxel/README.md).
 * **For children**, all hands-off: [an ant farm](apps/antfarm/README.md), [an aquarium](apps/aquarium/README.md),
@@ -142,7 +143,7 @@ rendering every scene and comparing it pixel for pixel with the last time.
 
 | Path | |
 |---|---|
-| `apps/` | one folder per app (`app.json`, `run`, its scene or its own drawing code): the trips (`cruise`, `castle`, `epcot`, `universal`, `backpacking`, `new-york-city`), `cubes`, `sky`, `origami`, `voxel`, the children's apps (`antfarm`, `aquarium`, `build`, `butterfly`, `earth`, `marbles`, `tree`, `wacky`) and `chess`; `countdown` (the runtime the trips share: the countdown, its screens and their fetchers) and `system` (what every app shares: the C drawing library, Settings, Device settings, WiFi, the picker, auto-update, the web remote) |
+| `apps/` | one folder per app (`app.json`, `run`, its scene or its own drawing code): the trips (`cruise`, `castle`, `epcot`, `universal`, `backpacking`, `new-york-city`), `cubes`, `sky`, `planetarium`, `origami`, `voxel`, the children's apps (`antfarm`, `aquarium`, `build`, `butterfly`, `earth`, `marbles`, `tree`, `wacky`) and `chess`; `countdown` (the runtime the trips share: the countdown, its screens and their fetchers) and `system` (what every app shares: the C drawing library, Settings, Device settings, WiFi, the picker, auto-update, the web remote) |
 | `tools/preview/` | the preview window (Swift), the Scene Builder (a web page in it), and the server between them |
 | `tools/themegen/` | making scenes from photos (`photo_scene.py`), packing them (`scene_pack.py`), icons, splashes, the ship map |
 | `tools/apps/` | new apps, packing and signing them, publishing the catalog |

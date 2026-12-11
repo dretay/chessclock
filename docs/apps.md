@@ -21,6 +21,7 @@ image: `tools/board/deploy.py` puts it on the board, signed or not. The image co
 | `cruise` | [apps/cruise](../apps/cruise) | the Disney cruise countdown, with the fleet map (the ships from their itineraries; [countdown apps](countdown.md)) |
 | `cubes` | [apps/cubes](../apps/cubes/README.md) | Cube school: puzzles solved step by step, with the method explained |
 | `sky` | [apps/sky](../apps/sky/README.md) | Night sky: tonight's stars, planets and Moon as a star map, with the star pictures' stories |
+| `planetarium` | [apps/planetarium](../apps/planetarium/README.md) | Planetarium: the solar system going round, then each planet close up with its moons |
 | `antfarm` | [apps/antfarm](../apps/antfarm/README.md) | Ant farm: a colony that digs, forages and grows day by day, on its own |
 | `origami` | [apps/origami](../apps/origami/README.md) | Origami: paper models folded step by step, to fold along |
 | `aquarium` | [apps/aquarium](../apps/aquarium/README.md) | Aquarium: a tropical tank to watch, feeding time and all, on its own |

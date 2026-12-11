@@ -57,6 +57,7 @@ INFO_SECS = 8
 WOOD, WOOD_DARK = (150, 100, 58), (96, 60, 32)
 SAND_TOP, SAND_LOW = (226, 192, 140), (176, 132, 86)
 TUNNEL, RIM = (150, 112, 74), (176, 136, 90)
+DARK, DARK_K = (16, 20, 38), 0.5     # night: the dirt and the hill this much of the way to DARK (the sky's already dark)
 TEXT = (255, 255, 255)
 GOLD, GOLD_TEXT = (255, 200, 80), (30, 20, 8)
 
@@ -113,6 +114,11 @@ def frame_picture():
         x = 9 if s % 2 == 0 else W - 10; y = 9 if s < 2 else H - 10
         img.paste(screw, (x - 6, y - 6), screw)
     return img
+
+
+def at_night(c, night):
+    """A colour of the dirt (or the hill), darkened at night."""
+    return tuple(int(v + (d - v) * DARK_K) for v, d in zip(c, DARK)) if night else tuple(c)
 
 
 def sand_picture(seed):
@@ -398,6 +404,7 @@ class App:
         self.info = None; self.info_at = -1e9
         self.strip_dirty, self.strip_at = True, -1e9
         self.hold_shown = -1
+        self.dirt_night = None; self.set_dirt(daypart(time.localtime(self.clock.wall()).tm_hour) == "night")
         self.food_kind = self.rng.randrange(8)
         self.food_at = self.clock.now() + self.rng.uniform(*FOOD_SOON)
         self.saved_at = self.clock.now()
@@ -418,6 +425,18 @@ class App:
 
     # -- the farm
 
+    def set_dirt(self, night):
+        """Dirt for the day or the night (darker, as the sky is), tunnels carved to match. True: it changed
+        (the whole farm's to be drawn again)."""
+        if night == self.dirt_night: return False
+        self.dirt_night = night
+        self.fx.fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(at_night(TUNNEL, night)), rgb32(at_night(RIM, night)))
+        return True
+
+    def sand(self, seed):
+        img = sand_picture(seed)
+        return Image.blend(img, Image.new("RGB", img.size, DARK), DARK_K) if self.dirt_night else img
+
     def new_farm(self, draw=True):
         """A new colony: a queen and ten workers, with a way in and the queen's room dug."""
         f = self.farm = Farm(self.rng)
@@ -425,7 +444,7 @@ class App:
         f.start_entrance(self.rng.uniform(300, 500))
         f.tips[0]["left"] = self.rng.uniform(120, 170)
         # (dug at once: the colony's first tunnel and the queen's room)
-        self.fx.blit(sand_picture(f.sand_seed), SAND[0], SAND[1], to_screen=False)
+        self.fx.blit(self.sand(f.sand_seed), SAND[0], SAND[1], to_screen=False)
         for _ in range(200):
             if not f.tips: break
             t = f.tips[0]
@@ -463,7 +482,7 @@ class App:
         f = self.farm
         frame = frame_picture()
         self.fx.blit(frame, 0, 0, to_screen=False)
-        self.fx.blit(sand_picture(f.sand_seed), SAND[0], SAND[1], to_screen=False)
+        self.fx.blit(self.sand(f.sand_seed), SAND[0], SAND[1], to_screen=False)
         f.carve_all(self.fx)
         f.settle_surface()
         self.strip_dirty = True; self.draw_strip(force=True)
@@ -498,7 +517,7 @@ class App:
         pts += [(w, SURF - GY0), (w, h)]
         mound = Image.new("L", (w * 2, h * 2), 0)
         ImageDraw.Draw(mound).polygon([(x * 2, y * 2) for x, y in pts], fill=255)
-        img.paste(SAND_TOP, (0, 0), mound)
+        img.paste(at_night(SAND_TOP, self.dirt_night), (0, 0), mound)
         rng = random.Random(5)
         for _ in range(90):                                      # grass, where there's no hill
             x = rng.randrange(4, w - 4)
@@ -523,14 +542,14 @@ class App:
         # the time and the colony, top left
         txt = (255, 255, 255) if part != "day" else (24, 40, 70)
         sub = (220, 226, 240) if part != "day" else (40, 64, 100)
-        d.text((12, 6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=txt)
+        d.text((10, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=txt)
         days = int((self.clock.wall() - f.created) // 86400) + 1
         babies = len(f.brood)
-        d.text((12, 40), "Day %d  ·  %d ants%s" % (days, len(self.ants) + 1 if hasattr(self, "ants") else f.workers + 1,
+        d.text((12, 60), "Day %d  ·  %d ants%s" % (days, len(self.ants) + 1 if hasattr(self, "ants") else f.workers + 1,
                "  ·  %d babies" % babies if babies else ""), font=font(13, True), fill=sub)
         hungry = not f.pantry and any(b[2] == "pupa" and b[3] >= BROOD_SECS["pupa"] for b in f.brood)
         hint = "Food! Watch the foragers" if f.crumbs else ("The babies are hungry: the foragers are out looking" if hungry else "")
-        d.text((12, 58), hint, font=font(12, hungry), fill=(255, 220, 140) if hungry and part != "day" else ((150, 60, 20) if hungry else sub))
+        d.text((12, 78), hint, font=font(12, hungry), fill=(255, 220, 140) if hungry and part != "day" else ((150, 60, 20) if hungry else sub))
         # an ant fact, top right
         if self.info and self.clock.now() - self.info_at < INFO_SECS: head, body = self.info
         elif self.facts_on(): head, body = "ANT FACT", facts.FACTS[self.fact_i % len(facts.FACTS)]
@@ -768,7 +787,7 @@ class App:
             self.fx.blit(farm_picture, 0, 0); self.fx.fx.afx_forget(); self.strip_dirty = True; self.draw_strip(force=True)
 
     def draw_hold(self, k):
-        box = (GX0 + 12, GY0 + 78, GX0 + 132, GY0 + 81)
+        box = (GX0 + 12, GY0 + 96, GX0 + 172, GY0 + 99)
         fill = int(round((box[2] - box[0]) * k)) if k > 0 else -1
         if fill == self.hold_shown: return
         self.hold_shown = fill
@@ -793,6 +812,7 @@ class App:
             lt = time.localtime(self.clock.wall())
             speed = self.speed() * (0.6 if daypart(lt.tm_hour) == "night" else 1.0)
             night = daypart(lt.tm_hour) == "night"
+            if self.set_dirt(night): self.draw_all()                     # (night falls, or day breaks: the dirt too)
             self.dig_tokens = min(3.0, self.dig_tokens + frame * DIGS_PER_HOUR / 3600 * (0.3 if night else 1.0) * (1.6 if self.conf.get("SPEED") == "busy" else 1.0))
             for a in self.ants: self.step_ant(a, frame, speed)
             self.queen.ang = 0.25 * math.sin(self.clock.now() * 0.3); self.queen.phase += frame * 0.4

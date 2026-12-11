@@ -36,9 +36,9 @@ TOP_Y = 92.0                                     # the first ramp's start
 LAST_Y = 392.0                                   # the last level must end above this
 TRACK_TOP = 40                                   # top of the artwork that slides with the track
 TROUGH = ((24, 424), (744, 456))
-HEAD = (10, 6, 400, 60)
+HEAD = (10, 6, 400, 90)
 CARD = (408, 6, 744, 82)                         # (3 lines of text fit: the first ramp starts just below)
-HOLD_BAR = (18, 56, 138, 59)
+HOLD_BAR = (18, 84, 178, 87)
 WOOD, WOOD_HI, WOOD_LO = (196, 140, 84), (226, 182, 124), (132, 88, 50)
 BRASS, BRASS_HI = (214, 170, 60), (250, 222, 130)
 ORANGE, ORANGE_TEXT = (240, 150, 50), (30, 16, 4)
@@ -137,7 +137,8 @@ class App:
         self.phase, self.phase_at = "run", self.clock.now()
         self.slide = None
         self.shown = None; self.hold_shown = -1
-        self.fact_i, self.fact_at = self.rng.randrange(len(FACTS)), self.clock.now()
+        self.fact_i, self.fact_at = 0, self.clock.now()
+        self.facts = appkit.Shuffle(len(FACTS), self.rng); self.fact_no = self.facts.next()       # (in a random order)
         self.screw = 0.0
         self.new_track(); self.use_track()
         f.mfx_lift_on(1)
@@ -238,19 +239,21 @@ class App:
 
     def draw_top(self):
         lt = time.localtime(self.clock.wall()); now = self.clock.now()
-        if now - self.fact_at > 30: self.fact_i += 1; self.fact_at = now
+        if now - self.fact_at > 30:
+            self.fact_i += 1; self.fact_at = now
+            if self.fact_i % 2: self.fact_no = self.facts.next()
         laps = self.fx.f.mfx_laps()
         key = (lt.tm_hour, lt.tm_min, self.track_no, laps // 10, self.fact_i, self.phase)
         if key == self.shown: return
         self.shown = key
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img)
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=(60, 36, 16))
-        d.text((9, 34), "Track no. %d  ·  %d trips round" % (self.track_no, laps), font=font(13, True), fill=(100, 66, 36))
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=(60, 36, 16))
+        d.text((9, 60), "Track no. %d  ·  %d trips round" % (self.track_no, laps), font=font(13, True), fill=(100, 66, 36))
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")
         if self.phase != "run": head, body = "NEW TRACK", "The lift stops, the marbles gather at the bottom, and the machine builds itself a new track."
-        elif self.conf.get("FACTS", "1") != "0" and self.fact_i % 2: head, body = "MARBLE FACT", FACTS[self.fact_i // 2 % len(FACTS)]
+        elif self.conf.get("FACTS", "1") != "0" and self.fact_i % 2: head, body = "MARBLE FACT", FACTS[self.fact_no]
         else:
             names = {"ramp": "a ramp", "bumps": "a bumpy ramp", "steps": "a staircase", "jump": "a jump"}
             head = "TRACK NO. %d" % self.track_no

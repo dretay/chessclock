@@ -33,8 +33,8 @@ DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf"
 FPS = 20
 GROUND = 400
 CARD = (450, 10, 790, 112)
-HEAD = (10, 6, 446, 64)
-HOLD_BAR = (18, 58, 138, 61)
+HEAD = (10, 6, 446, 92)
+HOLD_BAR = (18, 86, 178, 89)
 GREEN, GREEN_TEXT = (120, 200, 110), (14, 30, 12)
 EVENT_SECS, FACT_SECS = 16, 30
 
@@ -303,10 +303,10 @@ class App:
         dark = self.light_k < 0.5
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img, "RGBA")
         ink, sub = ((20, 36, 60), (40, 60, 80)) if not dark else ((230, 236, 250), (180, 190, 220))
-        d.text((8, 2), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=ink)
+        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
         e, c, p, b = self.counts()
         day = int((self.clock.wall() - self.created) // 86400) + 1
-        d.text((9, 34), "Day %d  ·  %d egg%s · %d caterpillar%s · %d chrysalis%s · %d butterfl%s" % (
+        d.text((9, 62), "Day %d  ·  %d egg%s · %d caterpillar%s · %d chrysalis%s · %d butterfl%s" % (
             day, e, "" if e == 1 else "s", c, "" if c == 1 else "s", p, "" if p == 1 else "es", b, "y" if b == 1 else "ies"), font=font(12, True), fill=sub)
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])

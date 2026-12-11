@@ -43,7 +43,7 @@ INC = math.radians(51.64)                         # the Space Station's orbit: i
 PERIOD = 5554.0
 EARTH_TURN = 86164.1
 BLUE, BLUE_TEXT = (90, 160, 240), (6, 16, 30)
-HOLD_BAR = (PX + 10, 40, PX + 130, 43)
+HOLD_BAR = (PX + 10, 76, PX + 170, 79)
 FACT_SECS = 40
 
 PLACES = [("New York", 40.71, -74.01), ("Chicago", 41.88, -87.63), ("Denver", 39.74, -104.99), ("Phoenix", 33.45, -112.07),
@@ -266,10 +266,10 @@ class App:
         name, hla, hlo = self.home()
         slat, slon = sun_overhead(wall)
         dark = sun_height(hla, hlo, slat, slon) < -0.05
-        d.text((x, 4), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(26, True), fill=(240, 246, 255))
-        d.text((x + 150, 14), "%s · %s" % (name, "night" if dark else "day"), font=font(12, True), fill=(150, 170, 210))
+        d.text((x - 2, -4), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(50, True), fill=(240, 246, 255))
+        d.text((x, 56), "%s · %s" % (name, "night" if dark else "day"), font=font(12, True), fill=(150, 170, 210))
         self.panel_img = img
-        y = 52
+        y = 88
         def card(head, body, lines=3):
             nonlocal y
             d.text((x, y), head, font=font(12, True), fill=(250, 204, 90)); y += 17
@@ -297,7 +297,7 @@ class App:
             d.text((x + 20, y), cname, font=font(13), fill=(226, 234, 248))
             d.text((x + wdt, y), "%d:%02d %s" % (t.hour % 12 or 12, t.minute, "PM" if t.hour >= 12 else "AM"), font=font(13, True), fill=(226, 234, 248), anchor="ra")
             y += 19
-            if y > 300: break
+            if y > 330: break
         y += 8
         if self.conf.get("ISS", "1") != "0":
             if p: card("THE SPACE STATION", "is over %s, %d km up, going %s km an hour. Its path is the dotted line." % (self.place_name(*p), round(self.iss.alt), "{:,}".format(int(round(self.iss.speed, -2)))))

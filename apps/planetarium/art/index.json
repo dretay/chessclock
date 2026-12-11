@@ -1,0 +1,860 @@
+{
+"big_comet": [
+"big_comet.rgba.gz",
+0,
+470,
+470
+],
+"big_earth": [
+"big_earth.rgba.gz",
+0,
+214,
+214
+],
+"big_jupiter": [
+"big_jupiter.rgba.gz",
+0,
+244,
+244
+],
+"big_mars": [
+"big_mars.rgba.gz",
+0,
+206,
+206
+],
+"big_mercury": [
+"big_mercury.rgba.gz",
+0,
+192,
+192
+],
+"big_neptune": [
+"big_neptune.rgba.gz",
+0,
+198,
+198
+],
+"big_pluto": [
+"big_pluto.rgba.gz",
+0,
+184,
+184
+],
+"big_saturn": [
+"big_saturn.rgba.gz",
+0,
+357,
+174
+],
+"big_sun": [
+"big_sun.rgba.gz",
+0,
+440,
+440
+],
+"big_uranus": [
+"big_uranus.rgba.gz",
+0,
+403,
+364
+],
+"big_venus": [
+"big_venus.rgba.gz",
+0,
+222,
+222
+],
+"comet_head": [
+"mini.rgba.gz",
+164216,
+13,
+13
+],
+"earth_0": [
+"mini.rgba.gz",
+7152,
+10,
+10
+],
+"earth_1": [
+"mini.rgba.gz",
+7552,
+10,
+10
+],
+"earth_10": [
+"mini.rgba.gz",
+11152,
+10,
+10
+],
+"earth_11": [
+"mini.rgba.gz",
+11552,
+10,
+10
+],
+"earth_16": [
+"mini.rgba.gz",
+129800,
+18,
+18
+],
+"earth_2": [
+"mini.rgba.gz",
+7952,
+10,
+10
+],
+"earth_22": [
+"mini.rgba.gz",
+131096,
+24,
+24
+],
+"earth_3": [
+"mini.rgba.gz",
+129700,
+5,
+5
+],
+"earth_4": [
+"mini.rgba.gz",
+8752,
+10,
+10
+],
+"earth_48": [
+"mini.rgba.gz",
+133400,
+50,
+50
+],
+"earth_5": [
+"mini.rgba.gz",
+9152,
+10,
+10
+],
+"earth_50": [
+"mini.rgba.gz",
+143400,
+52,
+52
+],
+"earth_6": [
+"mini.rgba.gz",
+9552,
+10,
+10
+],
+"earth_7": [
+"mini.rgba.gz",
+9952,
+10,
+10
+],
+"earth_8": [
+"mini.rgba.gz",
+10352,
+10,
+10
+],
+"earth_9": [
+"mini.rgba.gz",
+10752,
+10,
+10
+],
+"jupiter_0": [
+"mini.rgba.gz",
+15024,
+21,
+21
+],
+"jupiter_1": [
+"mini.rgba.gz",
+16788,
+21,
+21
+],
+"jupiter_10": [
+"mini.rgba.gz",
+32664,
+21,
+21
+],
+"jupiter_11": [
+"mini.rgba.gz",
+34428,
+21,
+21
+],
+"jupiter_2": [
+"mini.rgba.gz",
+18552,
+21,
+21
+],
+"jupiter_3": [
+"mini.rgba.gz",
+20316,
+21,
+21
+],
+"jupiter_4": [
+"mini.rgba.gz",
+22080,
+21,
+21
+],
+"jupiter_5": [
+"mini.rgba.gz",
+23844,
+21,
+21
+],
+"jupiter_6": [
+"mini.rgba.gz",
+25608,
+21,
+21
+],
+"jupiter_7": [
+"mini.rgba.gz",
+27372,
+21,
+21
+],
+"jupiter_8": [
+"mini.rgba.gz",
+29136,
+21,
+21
+],
+"jupiter_9": [
+"mini.rgba.gz",
+30900,
+21,
+21
+],
+"mars_0": [
+"mini.rgba.gz",
+11952,
+8,
+8
+],
+"mars_1": [
+"mini.rgba.gz",
+12208,
+8,
+8
+],
+"mars_10": [
+"mini.rgba.gz",
+14512,
+8,
+8
+],
+"mars_11": [
+"mini.rgba.gz",
+14768,
+8,
+8
+],
+"mars_2": [
+"mini.rgba.gz",
+12464,
+8,
+8
+],
+"mars_3": [
+"mini.rgba.gz",
+12720,
+8,
+8
+],
+"mars_4": [
+"mini.rgba.gz",
+12976,
+8,
+8
+],
+"mars_5": [
+"mini.rgba.gz",
+13232,
+8,
+8
+],
+"mars_6": [
+"mini.rgba.gz",
+13488,
+8,
+8
+],
+"mars_7": [
+"mini.rgba.gz",
+13744,
+8,
+8
+],
+"mars_8": [
+"mini.rgba.gz",
+14000,
+8,
+8
+],
+"mars_9": [
+"mini.rgba.gz",
+14256,
+8,
+8
+],
+"mercury_0": [
+"mini.rgba.gz",
+0,
+7,
+7
+],
+"mercury_1": [
+"mini.rgba.gz",
+196,
+7,
+7
+],
+"mercury_10": [
+"mini.rgba.gz",
+1960,
+7,
+7
+],
+"mercury_11": [
+"mini.rgba.gz",
+2156,
+7,
+7
+],
+"mercury_2": [
+"mini.rgba.gz",
+392,
+7,
+7
+],
+"mercury_3": [
+"mini.rgba.gz",
+588,
+7,
+7
+],
+"mercury_4": [
+"mini.rgba.gz",
+784,
+7,
+7
+],
+"mercury_5": [
+"mini.rgba.gz",
+980,
+7,
+7
+],
+"mercury_6": [
+"mini.rgba.gz",
+1176,
+7,
+7
+],
+"mercury_7": [
+"mini.rgba.gz",
+1372,
+7,
+7
+],
+"mercury_8": [
+"mini.rgba.gz",
+1568,
+7,
+7
+],
+"mercury_9": [
+"mini.rgba.gz",
+1764,
+7,
+7
+],
+"moon_ariel": [
+"mini.rgba.gz",
+117296,
+11,
+11
+],
+"moon_callisto": [
+"mini.rgba.gz",
+113688,
+17,
+17
+],
+"moon_charon": [
+"mini.rgba.gz",
+121236,
+46,
+46
+],
+"moon_deimos": [
+"mini.rgba.gz",
+110560,
+8,
+8
+],
+"moon_enceladus": [
+"mini.rgba.gz",
+114844,
+9,
+9
+],
+"moon_europa": [
+"mini.rgba.gz",
+111716,
+13,
+13
+],
+"moon_ganymede": [
+"mini.rgba.gz",
+112392,
+18,
+18
+],
+"moon_io": [
+"mini.rgba.gz",
+110816,
+15,
+15
+],
+"moon_miranda": [
+"mini.rgba.gz",
+117040,
+8,
+8
+],
+"moon_moon": [
+"mini.rgba.gz",
+106560,
+30,
+30
+],
+"moon_oberon": [
+"mini.rgba.gz",
+118940,
+13,
+13
+],
+"moon_phobos": [
+"mini.rgba.gz",
+110160,
+10,
+10
+],
+"moon_proteus": [
+"mini.rgba.gz",
+119616,
+9,
+9
+],
+"moon_rhea": [
+"mini.rgba.gz",
+115168,
+12,
+12
+],
+"moon_titan": [
+"mini.rgba.gz",
+115744,
+18,
+18
+],
+"moon_titania": [
+"mini.rgba.gz",
+118264,
+13,
+13
+],
+"moon_triton": [
+"mini.rgba.gz",
+119940,
+18,
+18
+],
+"moon_umbriel": [
+"mini.rgba.gz",
+117780,
+11,
+11
+],
+"neptune_0": [
+"mini.rgba.gz",
+96720,
+13,
+13
+],
+"neptune_1": [
+"mini.rgba.gz",
+97396,
+13,
+13
+],
+"neptune_10": [
+"mini.rgba.gz",
+103480,
+13,
+13
+],
+"neptune_11": [
+"mini.rgba.gz",
+104156,
+13,
+13
+],
+"neptune_2": [
+"mini.rgba.gz",
+98072,
+13,
+13
+],
+"neptune_3": [
+"mini.rgba.gz",
+98748,
+13,
+13
+],
+"neptune_4": [
+"mini.rgba.gz",
+99424,
+13,
+13
+],
+"neptune_5": [
+"mini.rgba.gz",
+100100,
+13,
+13
+],
+"neptune_6": [
+"mini.rgba.gz",
+100776,
+13,
+13
+],
+"neptune_7": [
+"mini.rgba.gz",
+101452,
+13,
+13
+],
+"neptune_8": [
+"mini.rgba.gz",
+102128,
+13,
+13
+],
+"neptune_9": [
+"mini.rgba.gz",
+102804,
+13,
+13
+],
+"pluto_0": [
+"mini.rgba.gz",
+104832,
+6,
+6
+],
+"pluto_1": [
+"mini.rgba.gz",
+104976,
+6,
+6
+],
+"pluto_10": [
+"mini.rgba.gz",
+106272,
+6,
+6
+],
+"pluto_11": [
+"mini.rgba.gz",
+106416,
+6,
+6
+],
+"pluto_2": [
+"mini.rgba.gz",
+105120,
+6,
+6
+],
+"pluto_3": [
+"mini.rgba.gz",
+105264,
+6,
+6
+],
+"pluto_4": [
+"mini.rgba.gz",
+105408,
+6,
+6
+],
+"pluto_5": [
+"mini.rgba.gz",
+105552,
+6,
+6
+],
+"pluto_6": [
+"mini.rgba.gz",
+105696,
+6,
+6
+],
+"pluto_7": [
+"mini.rgba.gz",
+105840,
+6,
+6
+],
+"pluto_8": [
+"mini.rgba.gz",
+105984,
+6,
+6
+],
+"pluto_9": [
+"mini.rgba.gz",
+106128,
+6,
+6
+],
+"saturn_0": [
+"mini.rgba.gz",
+36192,
+39,
+28
+],
+"saturn_1": [
+"mini.rgba.gz",
+40560,
+39,
+28
+],
+"saturn_10": [
+"mini.rgba.gz",
+79872,
+39,
+28
+],
+"saturn_11": [
+"mini.rgba.gz",
+84240,
+39,
+28
+],
+"saturn_2": [
+"mini.rgba.gz",
+44928,
+39,
+28
+],
+"saturn_3": [
+"mini.rgba.gz",
+49296,
+39,
+28
+],
+"saturn_4": [
+"mini.rgba.gz",
+53664,
+39,
+28
+],
+"saturn_5": [
+"mini.rgba.gz",
+58032,
+39,
+28
+],
+"saturn_6": [
+"mini.rgba.gz",
+62400,
+39,
+28
+],
+"saturn_7": [
+"mini.rgba.gz",
+66768,
+39,
+28
+],
+"saturn_8": [
+"mini.rgba.gz",
+71136,
+39,
+28
+],
+"saturn_9": [
+"mini.rgba.gz",
+75504,
+39,
+28
+],
+"sun_small": [
+"mini.rgba.gz",
+154216,
+50,
+50
+],
+"uranus_0": [
+"mini.rgba.gz",
+88608,
+13,
+13
+],
+"uranus_1": [
+"mini.rgba.gz",
+89284,
+13,
+13
+],
+"uranus_10": [
+"mini.rgba.gz",
+95368,
+13,
+13
+],
+"uranus_11": [
+"mini.rgba.gz",
+96044,
+13,
+13
+],
+"uranus_2": [
+"mini.rgba.gz",
+89960,
+13,
+13
+],
+"uranus_3": [
+"mini.rgba.gz",
+90636,
+13,
+13
+],
+"uranus_4": [
+"mini.rgba.gz",
+91312,
+13,
+13
+],
+"uranus_5": [
+"mini.rgba.gz",
+91988,
+13,
+13
+],
+"uranus_6": [
+"mini.rgba.gz",
+92664,
+13,
+13
+],
+"uranus_7": [
+"mini.rgba.gz",
+93340,
+13,
+13
+],
+"uranus_8": [
+"mini.rgba.gz",
+94016,
+13,
+13
+],
+"uranus_9": [
+"mini.rgba.gz",
+94692,
+13,
+13
+],
+"venus_0": [
+"mini.rgba.gz",
+2352,
+10,
+10
+],
+"venus_1": [
+"mini.rgba.gz",
+2752,
+10,
+10
+],
+"venus_10": [
+"mini.rgba.gz",
+6352,
+10,
+10
+],
+"venus_11": [
+"mini.rgba.gz",
+6752,
+10,
+10
+],
+"venus_2": [
+"mini.rgba.gz",
+3152,
+10,
+10
+],
+"venus_3": [
+"mini.rgba.gz",
+3552,
+10,
+10
+],
+"venus_4": [
+"mini.rgba.gz",
+3952,
+10,
+10
+],
+"venus_5": [
+"mini.rgba.gz",
+4352,
+10,
+10
+],
+"venus_6": [
+"mini.rgba.gz",
+4752,
+10,
+10
+],
+"venus_7": [
+"mini.rgba.gz",
+5152,
+10,
+10
+],
+"venus_8": [
+"mini.rgba.gz",
+5552,
+10,
+10
+],
+"venus_9": [
+"mini.rgba.gz",
+5952,
+10,
+10
+]
+}

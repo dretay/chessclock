@@ -95,6 +95,18 @@ def write_conf_value(path, key, value):
 
 # ---------------------------------------------------------------------- the backlight
 
+def is_night(device, wall=None):
+    """Night by the device's hours (Settings > Device > Display: NIGHT_START to NIGHT_END, 21:00 to 7:00
+    if unset), the hours the backlight dims for. device: device.conf's settings (read_conf), or its path."""
+    if isinstance(device, str): device = read_conf(device)
+    def minutes(t, d):
+        try: h, m = (int(v) for v in t.split(":")); return h * 60 + m
+        except (ValueError, AttributeError): return d
+    lt = time.localtime(wall); m = lt.tm_hour * 60 + lt.tm_min
+    start, end = minutes(device.get("NIGHT_START"), 21 * 60), minutes(device.get("NIGHT_END"), 7 * 60)
+    return (m >= start or m < end) if start > end else (start <= m < end)
+
+
 class Backlight:
     """Day and night brightness (the device's settings, Settings > Device), on the chess clock's curve."""
 
@@ -110,12 +122,7 @@ class Backlight:
         if not self.path or now - self.at < 60: return
         self.at = now
         device = read_conf(self.conf_path)
-        def minutes(t, d):
-            try: h, m = (int(v) for v in t.split(":")); return h * 60 + m
-            except (ValueError, AttributeError): return d
-        lt = time.localtime(); m = lt.tm_hour * 60 + lt.tm_min
-        start, end = minutes(device.get("NIGHT_START"), 21 * 60), minutes(device.get("NIGHT_END"), 7 * 60)
-        night = (m >= start or m < end) if start > end else (start <= m < end)
+        night = is_night(device)
         try: p = int(device.get("NIGHT_BRIGHTNESS" if night else "DAY_BRIGHTNESS", 30 if night else 100))
         except ValueError: p = 100
         level = max(1, round(self.max * p * p / 10000))
@@ -197,6 +204,22 @@ class Presses:
         if not self.press or self.press[3]: return 0.0
         k = (self.clock.now() - self.press[0] - self.TAP_SECS) / (self.HOLD_SECS - self.TAP_SECS)
         return max(0.0, min(1.0, k))
+
+
+class Shuffle:
+    """0..n-1 in a random order: each once before any comes round again, and never the same one twice
+    in a row (a model, a build, a fact)."""
+
+    def __init__(self, n, rng=None):
+        import random
+        self.n, self.rng, self.bag, self.last = n, rng or random.Random(), [], None
+
+    def next(self):
+        if not self.bag:
+            self.bag = list(range(self.n)); self.rng.shuffle(self.bag)
+            if self.n > 1 and self.bag[-1] == self.last: self.bag[0], self.bag[-1] = self.bag[-1], self.bag[0]
+        self.last = self.bag.pop()
+        return self.last
 
 
 # ---------------------------------------------------------------------- the boot splash

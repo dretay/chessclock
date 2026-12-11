@@ -2,6 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass
 import os
+import random
 import time
 
 from PIL import Image, ImageDraw
@@ -16,7 +17,7 @@ DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf"
 FPS = 8
 RECIPE_SECONDS = 6
 FINISHED_SECONDS = 10
-HOLD = (26, 68, 138, 72)
+HOLD = (26, 80, 186, 83)
 BLOCK = 20
 INK = (35, 57, 51)
 SOFT_INK = (68, 90, 81)
@@ -129,12 +130,13 @@ class App:
         self.touch = appkit.open_touch(DEVICE_CONF, "voxel")
         self.presses = appkit.Presses(self.touch, self.clock)
         self.backlight = appkit.Backlight(DEVICE_CONF)
-        self.project_no = -1
+        self.project_no = -1; self.builds = 0
+        self.order = appkit.Shuffle(len(PROJECTS), random.Random(int(os.environ["APP_SEED"])) if os.environ.get("APP_SEED") else None)
         self.hold = 0
         self.new_project()
 
     def new_project(self):
-        self.project_no = (self.project_no + 1) % len(PROJECTS)
+        self.project_no = self.order.next(); self.builds += 1               # (the builds in a random order)
         self.title, model, self.terrain = PROJECTS[self.project_no]
         blocks = model()
         self.plan = sorted(blocks.items(), key=lambda item: (item[0][2], sum(item[0][:2]), item[0]))
@@ -156,9 +158,8 @@ class App:
             terrain = "water" if self.terrain == "creek" and 2 <= x <= 6 else self.terrain
             color = tint(TERRAIN[terrain], 0.92 + ((x * 11 + y * 7) % 5) * 0.035)
             cube(d, self.anchor(x, y, -1), BLOCK, color)
-        d.text((26, 17), "Voxel Workshop", font=font(30, True), fill=INK)
-        d.text((27, 53), self.title, font=font(16, True), fill=SOFT_INK)
-        d.text((777, 53), f"Build {self.project_no + 1} of {len(PROJECTS)}",
+        d.text((27, 58), self.title, font=font(16, True), fill=SOFT_INK)
+        d.text((777, 60), f"Build no. {self.builds}",
                font=font(13), fill=SOFT_INK, anchor="ra")
         return image
 
@@ -194,8 +195,7 @@ class App:
     def draw(self, recipe, filled, count, finished, minute):
         image = self.background.copy()
         d = ImageDraw.Draw(image)
-        d.text((777, 28), time.strftime("%I:%M %p", minute).lstrip("0"), font=font(19, True),
-               fill=INK, anchor="ra")
+        d.text((22, -6), time.strftime("%I:%M %p", minute).lstrip("0"), font=font(54, True), fill=INK)
         if recipe is not None:
             self.draw_recipe(d, recipe, filled)
         else:
