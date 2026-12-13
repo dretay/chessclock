@@ -9,7 +9,7 @@ DEST=$1
 rm -rf "$DEST"
 mkdir -p "$DEST/fx"
 ${CC:-arm-linux-gcc} -O2 -Wall -shared -fPIC -o "$DEST/fx/libantfx.so" "$SRC/fx/antfx.c" -lm
-cp "$SRC/antfarm.py" "$SRC/appkit.py" "$SRC/facts.py" "$SRC/app.json" "$DEST/"
+cp "$SRC/antfarm.py" "$SRC/appkit.py" "$SRC/astro.py" "$SRC/facts.py" "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"
 [ -f "$SRC/icon.rgb.gz" ] && cp "$SRC/icon.rgb.gz" "$DEST/"
 true

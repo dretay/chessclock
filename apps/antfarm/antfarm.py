@@ -3,17 +3,29 @@
 The ants dig tunnels and rooms (a royal room for the queen, a nursery, a pantry, more as they go),
 carrying each load of sand up to the hill by the entrance, which grows. The queen lays eggs; nurses
 look after them; eggs become larvae, then pupae, then new ants, as long as there's food in the
-pantry. The farm is kept (APP_DATA/farm.json), so it's a little further on each day; at night the sky
-goes dark and the ants slow down.
+pantry. The farm is kept (APP_DATA/farm.json), so it's a little further on each day. The sun and the
+moon are where they really are (astro.py; the place: the time zone's city), rising, crossing and setting
+behind the hills; day, dusk and night follow the sun, and at night the sky goes dark and the ants slow down.
 
-It runs on its own, nothing to do but watch: now and then a bit of food turns up on the ground
-(sooner when the pantry's empty), and the foragers find it and carry it down. Taps do nothing; press
-and hold two seconds for Settings (speed, facts, a new farm; Device settings, Apps).
+Every ant has a name and a job, and (with colour-coded ants, the default) its job's colour: diggers
+orange, foragers green, nurses pink, the guard red; the queen wears a crown. Now and then a bit of food
+turns up on the ground (sooner when the pantry's empty): a scout finds it, carries a piece home leaving
+a scent trail, and the others follow the trail out. Nurses carry the queen's eggs to the nursery and
+food to the queen and the larvae; a new ant comes out with a sparkle, pale at first. Every twenty
+minutes or so something happens: rain (everyone inside, the doors plugged), a beetle (the guard chases
+it off), a cave-in (the diggers clear it), a strawberry (a team carries it in). At night the ants
+sleep near the queen.
+
+It runs on its own, nothing to do but watch: what's happening is told top right (the ant it's about
+ringed), between ant facts. Taps do nothing; press and hold two seconds for Settings (speed, facts,
+colours, a new farm; Device settings, Apps).
 
 On a desktop (tools/snap.py):
   ANT_FB      the screen: /dev/fb0, or a plain file (800x480 XRGB)
   ANT_LIB     fx/libantfx.so (.dylib on a Mac)
-  and appkit's APP_FONTS, APP_SIM, APP_NOW
+  ANT_BROOD_X the brood grows this many times as fast (with APP_SIM)
+  ANT_EVENT_EVERY=MIN,MAX  seconds between events; ANT_EVENTS=rain,beetle,...  these first, in turn
+  and appkit's APP_FONTS, APP_SIM, APP_NOW, APP_SEED
 """
 import ctypes, json, math, os, random, sys, time
 from collections import deque
@@ -26,35 +38,46 @@ SYSTEM, DATA, PICKER, DEVICE = appkit.paths(HERE)
 
 from PIL import Image, ImageDraw                    # noqa: E402
 import facts                                                    # noqa: E402
+import astro                                                    # noqa: E402
 
 CONF = os.path.join(DATA, "antfarm.conf")
 SAVE = os.path.join(DATA, "farm.json")
 DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
+ZONE_LINK = os.path.join(os.path.dirname(os.path.abspath(DATA)), "system", "localtime")
 
-# the farm: glass inside a wooden frame; sky above the ground, sand below
-GX0, GY0, GX1, GY1 = 18, 18, 782, 462
-SURF = 100                                       # the ground's level (the sand's top)
+# the farm: the whole screen but a bar along the bottom (the time, who's who); sky above the ground, sand below
+BAR_H = 52
+GX0, GY0, GX1, GY1 = 0, 0, W, H - BAR_H
+SURF = 82                                        # the ground's level (the sand's top)
+OLD_GX0, OLD_NS = 18, 75                         # (farms saved before: in a wooden frame, 18 px in)
 SAND = (GX0, SURF, GX1, GY1)
 MARGIN = 14                                      # tunnels keep this far from the glass's edges
 STEP = 4.0                                       # a dig: the tunnel this much longer
-TUNNEL_R = 5.5                                   # a tunnel's half-width
+TUNNEL_R = 7.5                                   # a tunnel's half-width
 SURF_STEP = 10                                   # the ground's walking points, this far apart
 NS = (GX1 - GX0 - 16) // SURF_STEP + 1           # how many
 MOUND_CELL = 4
 FPS = 15
-ANT_SIZE = 1.25                                  # (1: 12 px long)
+ANT_SIZE = 1.7                                   # (1: 12 px long)
+LIFT = 5                                         # an ant on the ground: its middle this far above it
 MAX_ANTS = 36
 BROOD_SECS = {"egg": 15 * 60, "larva": 15 * 60, "pupa": 15 * 60}     # (a new ant 45 minutes after its egg)
 LAY_SECS = 6 * 60
-SPEEDS = {"calm": 20.0, "busy": 34.0}            # walking, px a second (by day)
+SPEEDS = {"calm": 24.0, "busy": 40.0}            # walking, px a second (by day)
 SPEED_LABELS = {"calm": "Calm", "busy": "Busy"}
 FACT_SECS = 40
 FOOD_EVERY = (180, 480)                          # (seconds between bits of food turning up; a hungry colony: FOOD_SOON)
 FOOD_SOON = (30, 90)
 DIGS_PER_HOUR = 150                              # the colony's digging, by day: 600 px of tunnel an hour (the farm full in a day or two)
 FULL = 1800                                      # points dug when the farm's full (then they keep it tidy)
-INFO_SECS = 8
-WOOD, WOOD_DARK = (150, 100, 58), (96, 60, 32)
+NEWS_SECS = 10                                   # something happening: told this long
+TRAIL_SECS, TRAIL_MAX = 90, 260                  # a scent trail's dots: how long they last, how many at most
+CALLOW_SECS = 20 * 60                            # a new ant: pale, darkening over this long
+SPARKLE_SECS = 1.6
+RAIN_SECS = 120
+EVENT_EVERY = tuple(float(v) for v in os.environ["ANT_EVENT_EVERY"].split(",")) if os.environ.get("ANT_EVENT_EVERY") else (20 * 60, 40 * 60)
+BROOD_X = float(os.environ.get("ANT_BROOD_X", "1")) if SIM else 1.0
+BAR_TOP, BAR_LOW = (74, 50, 30), (40, 26, 15)      # the bar: dark soil
 SAND_TOP, SAND_LOW = (226, 192, 140), (176, 132, 86)
 TUNNEL, RIM = (150, 112, 74), (176, 136, 90)
 DARK, DARK_K = (16, 20, 38), 0.36    # night: the dirt and the hill this much of the way to DARK (the sky's already dark)
@@ -63,6 +86,22 @@ GOLD, GOLD_TEXT = (255, 200, 80), (30, 20, 8)
 
 
 def rgb32(c): return (c[0] << 16) | (c[1] << 8) | c[2]
+
+
+class Words:
+    """Draws on a picture, and the same shapes in a mask (where the words are)."""
+    def __init__(self, img, mask): self.d, self.m = ImageDraw.Draw(img), ImageDraw.Draw(mask)
+    def textlength(self, *a, **k): return self.d.textlength(*a, **k)
+    def text(self, xy, s, font, fill): self.d.text(xy, s, font=font, fill=fill); self.m.text(xy, s, font=font, fill=255)
+    def ellipse(self, box, fill, outline=None): self.d.ellipse(box, fill=fill, outline=outline); self.m.ellipse(box, fill=255, outline=255)
+    def polygon(self, pts, fill, outline=None): self.d.polygon(pts, fill=fill, outline=outline); self.m.polygon(pts, fill=255, outline=255)
+
+
+def food(kind):
+    """(its name, its colour) of a kind of food."""
+    for k, words, rgb in facts.FOODS + [facts.STRAWBERRY]:
+        if k == kind: return words, rgb
+    return "some food", (200, 160, 100)
 
 
 class Fx:
@@ -77,6 +116,9 @@ class Fx:
         fx.afx_sand.argtypes = [I, I, I, I, U, U]
         fx.afx_carve.argtypes = [F, F, F, I]
         fx.afx_ant.argtypes = [F, F, F, F, F, I, U, I]
+        fx.afx_style.argtypes = [U, F, I]
+        fx.afx_overlay.argtypes = [I, I, I, I, ctypes.c_char_p]
+        fx.afx_limit(GY1)                                              # (the ants: never over the bar)
         if fx.afx_open(os.environ.get("ANT_FB", "/dev/fb0").encode()) != 0: sys.exit("antfarm: couldn't open the screen")
         fx.afx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
         fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(TUNNEL), rgb32(RIM))
@@ -92,29 +134,6 @@ class Fx:
 
 
 # ---------------------------------------------------------------------- pictures
-
-def frame_picture():
-    """The wooden frame, and the glass's edge."""
-    img = Image.new("RGB", (W, H), WOOD); d = ImageDraw.Draw(img)
-    for i in range(GX0):
-        k = i / GX0
-        c = tuple(int(WOOD_DARK[j] + (WOOD[j] - WOOD_DARK[j]) * (1 - abs(0.5 - k) * 2) ** 0.6) for j in range(3))
-        d.rectangle((i, i, W - 1 - i, H - 1 - i), outline=c)
-    rng = random.Random(3)
-    for _ in range(40):                                          # (the wood's grain, along the frame)
-        y = rng.randrange(2, GY0 - 2); x = rng.randrange(0, W - 120)
-        d.line((x, y, x + rng.randrange(40, 160), y), fill=(132, 86, 48))
-        d.line((x, H - 1 - y, x + rng.randrange(40, 160), H - 1 - y), fill=(132, 86, 48))
-    screw = Image.new("RGBA", (24, 24))
-    detail = ImageDraw.Draw(screw)
-    detail.ellipse((4, 4, 20, 20), fill=(186, 186, 180), outline=(90, 90, 86), width=2)
-    detail.line((6, 12, 18, 12), fill=(90, 90, 86), width=2)
-    screw = screw.resize((12, 12), Image.Resampling.LANCZOS)
-    for s in range(4):                                           # screws in the corners
-        x = 9 if s % 2 == 0 else W - 10; y = 9 if s < 2 else H - 10
-        img.paste(screw, (x - 6, y - 6), screw)
-    return img
-
 
 def at_night(c, night):
     """A colour of the dirt (or the hill), darkened at night."""
@@ -185,19 +204,58 @@ def sand_picture(seed, stone=None):
 SKY = {"day": ((120, 176, 232), (206, 230, 248)), "dusk": ((60, 64, 130), (246, 160, 110)), "night": ((10, 14, 36), (30, 40, 76))}
 
 
-def daypart(hour):
-    if 7 <= hour < 18: return "day"
-    if hour in (6, 18, 19): return "dusk"
+# where the farm is, for the sun and the moon: the time zone's city (as Night sky has it)
+ZONE_PLACE = {"America/New_York": (40.71, -74.01), "America/Chicago": (41.88, -87.63), "America/Denver": (39.74, -104.99),
+              "America/Phoenix": (33.45, -112.07), "America/Los_Angeles": (34.05, -118.24), "America/Anchorage": (61.22, -149.90),
+              "Pacific/Honolulu": (21.31, -157.86), "America/Halifax": (44.65, -63.57), "America/Puerto_Rico": (18.47, -66.11),
+              "America/Mexico_City": (19.43, -99.13), "Europe/London": (51.51, -0.13), "Europe/Paris": (48.86, 2.35),
+              "Europe/Athens": (37.98, 23.73), "Asia/Dubai": (25.20, 55.27), "Asia/Shanghai": (31.23, 121.47),
+              "Asia/Tokyo": (35.68, 139.69), "Australia/Sydney": (-33.87, 151.21)}
+
+
+def place():
+    """(latitude, longitude): the time zone's city; else the zone's middle (its offset), 40 degrees north."""
+    zone = None
+    for path in (ZONE_LINK, "/etc/localtime"):
+        try:
+            z = os.readlink(path)
+            if "zoneinfo/" in z: zone = z.split("zoneinfo/", 1)[1]; break
+        except OSError: pass
+    zone = zone or os.environ.get("TZ", "").lstrip(":")
+    if zone in ZONE_PLACE: return ZONE_PLACE[zone]
+    return 40.0, time.localtime().tm_gmtoff / 240.0
+
+
+DAY_ALT, NIGHT_ALT = 2.0, -8.0                   # the sun this high: day; this low: night; between: dawn or dusk
+SKY_TOP_Y, SKY_ARC = 15, 68                      # the sky: a body straight up this far down it; at the horizon, this much lower
+SUN_R, MOON_R = 12, 10
+
+
+def daypart(alt):
+    """Day, dusk (or dawn) or night, by how high the sun is."""
+    if alt >= DAY_ALT: return "day"
+    if alt >= NIGHT_ALT: return "dusk"
     return "night"
+
+
+def sky_xy(alt, az, lat, w):
+    """Where a body at (alt, az) goes in the sky strip: across by its direction (looking south, the east
+    on the left; south of the equator, looking north, the east on the right), up by its height."""
+    v = az if lat >= 0 else (az + 180) % 360
+    u = min(1.0, max(0.0, (v - 60) / 240))
+    x = 20 + u * (w - 40)
+    up = (min(alt, 60) / 60) ** 0.7 if alt > 0 else alt / 60       # (a low winter sun: still up in the sky)
+    return x, SKY_TOP_Y + SKY_ARC * (1 - up)
 
 
 # ---------------------------------------------------------------------- the colony
 
 class Ant:
-    __slots__ = ("x", "y", "ang", "phase", "role", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "seed", "kind", "home", "greeted", "greeting_until")
+    __slots__ = ("x", "y", "ang", "phase", "role", "name", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "seed", "kind", "home",
+                 "greeted", "greeting_until", "born", "crumb", "helping", "laid", "brood")
 
-    def __init__(self, role, node, x, y, rng):
-        self.role, self.node, self.x, self.y = role, node, x, y
+    def __init__(self, role, node, x, y, rng, name=""):
+        self.role, self.node, self.x, self.y, self.name = role, node, x, y, name
         self.ang, self.phase = rng.uniform(0, 6.28), rng.uniform(0, 6.28)
         self.way = []            # points to walk through
         self.then = None         # what to do on arriving
@@ -209,6 +267,11 @@ class Ant:
         self.greeted = False
         self.greeting_until = 0.0
         self.home = None
+        self.born = None         # when it came out of its cocoon (new ants are pale for a while)
+        self.crumb = None        # the food on the ground it's bringing a piece of (it leaves a scent trail home)
+        self.helping = None      # (a digger) the food it was called to help carry
+        self.laid = None         # where it left its last dot of scent
+        self.brood = None        # (a nurse) the egg it's carrying
 
 
 class Farm:
@@ -235,6 +298,7 @@ class Farm:
         self.stone = [stone_x, rng.randint(235, 360)]
         self.fresh = []
         self.workers = 10
+        self.crew = []           # the workers' [name, job], the first ten then each new one as it's born
         self.grid = {}
         self.lay_at = 0.0
 
@@ -284,7 +348,7 @@ class Farm:
         return max(0, min(NS - 1, int(round((x - GX0 - 8) / SURF_STEP))))
 
     def settle_surface(self):
-        for i in range(NS): self.ny[i] = self.surface_y(self.nx[i]) - 3
+        for i in range(NS): self.ny[i] = self.surface_y(self.nx[i]) - LIFT
 
     def room(self, purpose):
         for r in self.rooms:
@@ -409,9 +473,9 @@ class Farm:
         nodes = [[round(self.nx[i], 1), round(self.ny[i], 1), round(self.nr[i], 1)] for i in range(NS, len(self.nx))]
         edges = [[a, b] for a in range(NS, len(self.nx)) for b in self.adj[a] if b < a or b < NS]
         tips = [{k: v for k, v in t.items() if k != "room"} | ({"room": self.rooms.index(t["room"])} if "room" in t else {}) for t in self.tips]
-        data = {"v": 2, "surface": SURF, "created": self.created, "sand": self.sand_seed, "stone": self.stone, "nodes": nodes, "edges": edges, "entrances": self.entrances,
+        data = {"v": 3, "surface": SURF, "gx0": GX0, "ns": NS, "created": self.created, "sand": self.sand_seed, "stone": self.stone, "nodes": nodes, "edges": edges, "entrances": self.entrances,
                 "tips": tips, "rooms": self.rooms, "mound": [round(m, 2) for m in self.mound], "crumbs": self.crumbs,
-                "pantry": self.pantry, "brood": self.brood, "workers": self.workers}
+                "pantry": self.pantry, "brood": self.brood, "workers": self.workers, "crew": self.crew}
         tmp = path + ".tmp"
         with open(tmp, "w") as f: json.dump(data, f); f.flush(); os.fsync(f.fileno())
         os.replace(tmp, path)
@@ -423,17 +487,27 @@ class Farm:
         f.created, f.sand_seed = d["created"], d["sand"]
         f.stone = d.get("stone")
         dy = SURF - d.get("surface", 132)
+        gx0, ns = d.get("gx0", OLD_GX0), d.get("ns", OLD_NS)
+        def node(i):                                          # (an index then: a dug point's, past the ground's; a ground point's, by where it was)
+            if i >= ns: return i - ns + NS
+            return f.surface_node(gx0 + 8 + i * SURF_STEP)
         if f.stone: f.stone[1] += dy
         for x, y, r in d["nodes"]: f.add_node(x, y + dy, r)
-        for a, b in d["edges"]: f.link(a, b)
-        f.entrances = [tuple(e) for e in d["entrances"]]
+        for a, b in d["edges"]: f.link(node(a), node(b))
+        f.entrances = [(node(a), node(b)) for a, b in d["entrances"]]
         f.rooms = d["rooms"]
+        for r in f.rooms: r["node"] = node(r["node"])
         f.tips = []
         for t in d["tips"]:
             if "room" in t: t["room"] = f.rooms[t["room"]]
+            t["node"] = node(t["node"]); t["chain"] = [node(i) for i in t.get("chain", [])]
+            if "home" in t: t["home"] = [node(i) for i in t["home"]]
             f.tips.append(t)
-        f.mound = d["mound"][:len(f.mound)] + [0.0] * max(0, len(f.mound) - len(d["mound"]))
+        shift = round((gx0 - GX0) / MOUND_CELL)                # (the hill: under the same x as before)
+        mound = [0.0] * max(0, shift) + d["mound"][max(0, -shift):]
+        f.mound = mound[:len(f.mound)] + [0.0] * max(0, len(f.mound) - len(mound))
         f.crumbs, f.pantry, f.brood, f.workers = d["crumbs"], d["pantry"], d["brood"], d["workers"]
+        f.crew = d.get("crew", [])
         for item in f.pantry + f.brood: item[1] += dy
         f.settle_surface()
         return f
@@ -452,10 +526,20 @@ class App:
         self.presses = appkit.Presses(self.touch, self.clock)
         self.backlight = appkit.Backlight(DEVICE_CONF)
         self.fact_i = self.rng.randrange(len(facts.FACTS)); self.fact_at = self.clock.now()
-        self.info = None; self.info_at = -1e9
+        self.news, self.news_until = None, -1e9       # (head, body, the ant it's about or None): something happening
+        self.shown = None                             # what's told top right now (the strip's drawn again when it changes)
+        self.trail = deque(maxlen=TRAIL_MAX)          # scent: (x, y, when)
+        self.sparkles = []                            # [x, y, when, size]
+        self.carried, self.claimed = set(), set()     # id()s of eggs in a nurse's jaws, and that a nurse is on its way to
+        self.event = None                             # rain, a beetle, a cave-in, a strawberry: {"kind": ...}
+        self.event_at = self.clock.now() + self.rng.uniform(*EVENT_EVERY)
+        self.event_order = [k for k in os.environ.get("ANT_EVENTS", "").split(",") if k]     # (pictures: these first)
+        self.where, self.sky_at, self.sky_now = place(), None, None
+        self.part = self.daypart()
+        self.bar_shown = None
         self.strip_dirty, self.strip_at = True, -1e9
         self.hold_shown = -1
-        self.dirt_night = None; self.set_dirt(daypart(time.localtime(self.clock.wall()).tm_hour) == "night")
+        self.dirt_night = None; self.set_dirt(self.part == "night")
         self.food_kind = self.rng.randrange(8)
         self.food_at = self.clock.now() + self.rng.uniform(*FOOD_SOON)
         self.saved_at = self.clock.now()
@@ -473,6 +557,7 @@ class App:
 
     def speed(self): return SPEEDS.get(self.conf.get("SPEED", "calm"), SPEEDS["calm"])
     def facts_on(self): return self.conf.get("FACTS", "1") != "0"
+    def colors_on(self): return self.conf.get("COLORS", "1") != "0"
 
     # -- the farm
 
@@ -523,31 +608,44 @@ class App:
     def make_ants(self):
         f = self.farm
         q = f.room("queen")
-        self.queen = Ant("queen", q["node"], f.nx[q["node"]], f.ny[q["node"]] + 2, self.rng)
-        self.queen.ang = 0.0
+        self.queen = Ant("queen", q["node"], f.nx[q["node"]], f.ny[q["node"]] + 2, self.rng, facts.QUEEN)
+        self.queen.ang = 0.0; self.queen.busy = facts.ROLES["queen"][1]
         self.ants = []
-        roles = ["digger", "digger", "forager", "digger", "nurse", "forager", "digger", "nurse", "forager", "digger"]
-        for i in range(f.workers):
-            role = "guard" if i == 0 else roles[i % len(roles)]
-            n = self.rng.choice([e[1] for e in f.entrances] + [q["node"]])
-            if role == "guard": n = f.entrances[0][0]
-            a = Ant(role, n, f.nx[n], f.ny[n], self.rng)
+        self.trail.clear(); self.carried.clear(); self.claimed.clear(); self.news = None
+        if self.event: self.end_event()
+        roles = ["digger", "forager", "digger", "nurse", "forager", "digger", "forager", "nurse", "digger", "forager"]
+        while len(f.crew) < f.workers:                            # (a farm from before the ants had names: name them now)
+            i = len(f.crew)
+            f.crew.append([self.new_name(), "guard" if i == 0 else roles[i % len(roles)]])
+        for name, role in f.crew[:f.workers]:
+            n = f.entrances[0][0] if role == "guard" else self.rng.choice([e[1] for e in f.entrances] + [q["node"]])
+            a = Ant(role, n, f.nx[n], f.ny[n], self.rng, name)
             a.wait = self.rng.uniform(0, 3)
             self.ants.append(a)
 
+    def new_name(self):
+        used = {c[0] for c in self.farm.crew}
+        free = [n for n in facts.NAMES if n not in used]
+        if free: return self.rng.choice(free)
+        base = self.rng.choice(facts.NAMES)
+        return "%s %d" % (base, 1 + sum(1 for u in used if u.split(" ")[0] == base))
+
     def draw_all(self):
-        """The whole screen: frame, sand (every tunnel carved again), sky."""
+        """The whole screen: sand (every tunnel carved again), sky, the bar."""
         f = self.farm
-        frame = frame_picture()
-        self.fx.blit(frame, 0, 0, to_screen=False)
+        bar = Image.new("RGB", (1, BAR_H))
+        for y in range(BAR_H): bar.putpixel((0, y), tuple(int(BAR_TOP[j] + (BAR_LOW[j] - BAR_TOP[j]) * y / (BAR_H - 1)) for j in range(3)))
+        self.bar_bg = bar.resize((W, BAR_H))
+        ImageDraw.Draw(self.bar_bg).line((0, 0, W, 0), fill=(110, 78, 48), width=2)
         self.fx.blit(self.sand(f.sand_seed), SAND[0], SAND[1], to_screen=False)
         f.carve_all(self.fx)
         f.settle_surface()
         self.strip_dirty = True; self.draw_strip(force=True)
+        self.draw_bar(to_screen=False, force=True)
         self.fx.fx.afx_show(0, 0, 0, 0)
         self.fx.fx.afx_forget()
 
-    # -- the sky strip: the sky, the hill, food on the ground, the time, a fact
+    # -- the sky strip: the sky, the hill, food on the ground, news or a fact
 
     def draw_strip(self, force=False):
         now = self.clock.now()
@@ -555,8 +653,9 @@ class App:
         self.strip_dirty, self.strip_at = False, now
         f = self.farm
         w, h = GX1 - GX0, SURF + 2 - GY0
-        lt = time.localtime(self.clock.wall()); part = daypart(lt.tm_hour)
-        top, low = SKY[part]
+        part = self.daypart()
+        rain = self.raining()
+        top, low = SKY[part] if not rain else ((112, 122, 138), (168, 176, 186)) if part == "day" else ((22, 26, 38), (48, 54, 70))
         g = Image.new("RGB", (1, 32))
         for y in range(32): g.putpixel((0, y), tuple(int(top[j] + (low[j] - top[j]) * y / 31) for j in range(3)))
         img = g.resize((w * 2, h * 2), Image.BILINEAR); d = ImageDraw.Draw(img)
@@ -565,9 +664,13 @@ class App:
             for _ in range(50):
                 x, y = rng.randrange(w), rng.randrange(h - 30); b = rng.randrange(120, 255)
                 d.rectangle((x * 2, y * 2, x * 2 + 1, y * 2 + 1), fill=(b, b, b))
-            d.ellipse((793, 29, 831, 67), fill=(244, 240, 220))
-        elif part == "day":
-            d.ellipse((789, 27, 835, 73), fill=(255, 236, 150))
+        if not rain: lit_x = self.draw_sun_moon(d, w, top, low)       # (behind the hills: they rise and set there)
+        else: lit_x = None
+        if rain:                                                 # (grey clouds over it all)
+            rng = random.Random(4)
+            for _ in range(14):
+                x, y, r = rng.randrange(0, w * 2), rng.randrange(-10, 50), rng.randrange(30, 70)
+                d.ellipse((x - r * 1.6, y - r * 0.7, x + r * 1.6, y + r * 0.7), fill=(140, 146, 158) if part == "day" else (40, 44, 58))
         # Low silhouettes leave the upper sky clear for the clock and fact.
         horizon = SURF - GY0
         palette = {"day": ((165, 193, 179), (133, 168, 143)),
@@ -611,15 +714,24 @@ class App:
                 tip_x, tip_y = gx + rng.uniform(-3, 3), gy - rng.uniform(4, 10)
                 d.line((gx * 2, gy * 2, tip_x * 2, tip_y * 2),
                        fill=(86, 150, 70) if part == "day" else (40, 70, 40), width=2)
-        for s, n in f.entrances:                                 # the way in: a dark hole in the hill's top
+        for s, n in f.entrances:                                 # the way in: a dark hole in the hill's top (plugged with sand in the rain)
             x = f.nx[s] - GX0; y = f.surface_y(f.nx[s]) - GY0
             d.ellipse((x * 2 - 12, y * 2 - 4, x * 2 + 12, y * 2 + 6), fill=(70, 48, 28))
+            if rain:
+                d.ellipse((x * 2 - 13, y * 2 - 7, x * 2 + 13, y * 2 + 5), fill=at_night((206, 168, 116), self.dirt_night), outline=at_night((150, 112, 70), self.dirt_night), width=2)
         for c in f.crumbs:
             x = c["x"] - GX0; y = f.surface_y(c["x"]) - GY0 - 3
-            col = dict((k, rgb) for k, _, rgb in facts.FOODS).get(c["kind"], (200, 160, 100))
-            r = 3 + min(4, c["left"] * 0.6)
+            col = food(c["kind"])[1]
+            r = 3 + min(4, c["left"] * 0.6) if c["kind"] != "strawberry" else 4 + min(6, c["left"] * 0.45)
             x, y, r = 2*x, 2*y, 2*r
-            if c["kind"] == "sugar":
+            if c["kind"] == "strawberry":                        # (a heart of red, with seeds and green leaves on top)
+                d.polygon([(x - r, y - r * 0.5), (x - r * 0.6, y - r), (x, y - r * 0.85), (x + r * 0.6, y - r), (x + r, y - r * 0.5), (x, y + r * 0.9)], fill=col, outline=(150, 20, 30))
+                for i in range(7):
+                    sx, sy = x + ((i * 37) % 11 - 5) * r / 7, y - r * 0.6 + ((i * 23) % 9) * r / 9
+                    d.ellipse((sx - 1.5, sy - 2, sx + 1.5, sy + 2), fill=(255, 230, 140))
+                for k in (-1, 0, 1):
+                    d.polygon([(x, y - r * 0.85), (x + k * r * 0.7 - 3, y - r * 1.25), (x + k * r * 0.7 + 3, y - r * 1.2)], fill=(60, 160, 60))
+            elif c["kind"] == "sugar":
                 d.polygon([(x-r,y), (x,y-r), (x+r,y-1), (x+2,y+r/2)], fill=col)
                 d.line([(x-r,y), (x+2,y+r/2), (x+r,y-1)], fill=(168,185,192), width=2)
             else:
@@ -630,32 +742,96 @@ class App:
                 elif c["kind"] == "apple":
                     d.ellipse((x-r*0.8,y-r*0.75,x+r*0.8,y), fill=(255,222,177))
         img = img.resize((w, h), Image.Resampling.LANCZOS)
-        d = ImageDraw.Draw(img)
-        # the time and the colony, top left
-        txt = (255, 255, 255) if part != "day" else (24, 40, 70)
-        sub = (220, 226, 240) if part != "day" else (40, 64, 100)
-        days = int((self.clock.wall() - f.created) // 86400) + 1
-        clock = "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM")
-        status = "%s    ·    Day %d    ·    %d ants" % (clock, days, f.workers + 1)
-        if f.brood: status += "    ·    %d babies" % len(f.brood)
-        d.text((12, 5), status, font=font(14, True), fill=txt)
-        hungry = not f.pantry and any(b[2] == "pupa" and b[3] >= BROOD_SECS["pupa"] for b in f.brood)
-        hint = "Food! Watch the foragers" if f.crumbs else ("The babies are hungry: the foragers are out looking" if hungry else "")
-        d.text((12, 25), hint, font=font(12, hungry), fill=(255, 220, 140) if hungry and part != "day" else ((150, 60, 20) if hungry else sub))
-        # an ant fact, top right
-        if self.info and self.clock.now() - self.info_at < INFO_SECS: head, body = self.info
-        elif self.facts_on() and now - self.fact_at < 10: head, body = "ANT FACT", facts.FACTS[self.fact_i % len(facts.FACTS)]
-        else: head = body = None
+        mask = Image.new("L", (w, h), 0)
+        d = Words(img, mask)                                     # (the words: drawn, and drawn again over ants walking behind them)
+        # top right: news, or an ant fact
+        self.shown = self.panel_text()
+        head, body = self.shown or (None, None)
         if head:
-            bx0, bw = w - 330, 318
-            lines = wrap(d, body, font(13), bw - 20)[:4]
+            bw = 392
+            bx0 = 4 if lit_x is not None and lit_x > w / 2 else w - bw - 4     # (out of the sun's way, or the moon's)
+            lines = wrap(d, body, font(13), bw - 20)[:3]
             bh = 26 + 17 * len(lines)
             panel = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
             ImageDraw.Draw(panel).rounded_rectangle((0, 0, bw - 1, bh - 1), radius=10, fill=(20, 24, 40, 170))
             img.paste(panel, (bx0, 6), panel)
+            ImageDraw.Draw(mask).rounded_rectangle((bx0, 6, bx0 + bw - 1, 6 + bh - 1), radius=10, fill=200)
             d.text((bx0 + 10, 12), head, font=font(12, True), fill=GOLD)
             for i, l in enumerate(lines): d.text((bx0 + 10, 29 + i * 17), l, font=font(13), fill=(240, 240, 250))
-        self.fx.blit(img.crop((0, 0, w, SURF - GY0)), GX0, GY0)
+        img = img.crop((0, 0, w, SURF - GY0))
+        self.fx.blit(img, GX0, GY0)
+        over = img.convert("RGBA"); over.putalpha(mask.crop((0, 0, w, SURF - GY0)))
+        self.fx.fx.afx_overlay(GX0, GY0, over.width, over.height, over.tobytes())
+        self.draw_bar()
+
+    def draw_sun_moon(self, d, w, top, low):
+        """The sun and the moon where they really are in the sky now (at twice the size: d draws on the
+        strip's big picture). Returns where across the one to keep the words clear of is (None: neither's up)."""
+        (s_alt, s_az), (m_alt, m_az), lit, waxing = self.sky()
+        lat = self.where[0]
+        horizon = SURF - GY0
+        def sky_at(y):
+            k = min(1.0, max(0.0, y / (horizon + 2)))
+            return tuple(int(top[j] + (low[j] - top[j]) * k) for j in range(3))
+        keep = None
+        mx, my = sky_xy(m_alt, m_az, lat, w)
+        if my - MOON_R < horizon:
+            X, Y, R = mx * 2, my * 2, MOON_R * 2
+            day = s_alt >= NIGHT_ALT
+            if not day: d.ellipse((X - R, Y - R, X + R, Y + R), fill=(52, 58, 84))         # (the dark part, faintly)
+            right = waxing == (lat >= 0)                         # (the lit side faces the sun)
+            sgn, pts = (1 if right else -1), []
+            k = max(0.0, min(1.0, lit))
+            for i in range(25):
+                t = math.pi * (i / 24 - 0.5)
+                pts.append((X + sgn * R * math.cos(t), Y + R * math.sin(t)))
+            for i in range(25):
+                t = math.pi * (0.5 - i / 24)
+                pts.append((X - sgn * R * math.cos(t) * (2 * k - 1), Y + R * math.sin(t)))
+            if k > 0.02:
+                col = (244, 240, 220) if not day else tuple(int(c + (255 - c) * 0.55) for c in sky_at(my))
+                d.polygon(pts, fill=col)
+            if s_alt < NIGHT_ALT: keep = mx
+        sx, sy = sky_xy(s_alt, s_az, lat, w)
+        if sy - SUN_R < horizon:
+            low_k = max(0.0, min(1.0, (12 - s_alt) / 12))        # (low down: oranger)
+            col = (255, int(236 - 70 * low_k), int(150 - 70 * low_k))
+            X, Y, R = sx * 2, sy * 2, SUN_R * 2
+            halo = tuple(int(a + (b - a) * 0.45) for a, b in zip(sky_at(sy), col))
+            d.ellipse((X - R - 7, Y - R - 7, X + R + 7, Y + R + 7), fill=halo)
+            d.ellipse((X - R, Y - R, X + R, Y + R), fill=col)
+            keep = sx
+        return keep
+
+    # -- the bar along the bottom: the time, big, left; the day, the ants and who's who, right
+
+    def draw_bar(self, to_screen=True, force=False):
+        f = self.farm
+        lt = time.localtime(self.clock.wall())
+        days = int((self.clock.wall() - f.created) // 86400) + 1
+        clock = "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM")
+        status = "Day %d  ·  %d ants" % (days, f.workers + 1)
+        if f.brood: status += "  ·  %d babies" % len(f.brood)
+        key = self.colors_on()
+        if not force and (clock, status, key) == self.bar_shown: return
+        self.bar_shown = (clock, status, key)
+        img = self.bar_bg.copy(); d = ImageDraw.Draw(img)
+        ink, edge = (255, 240, 212), (24, 14, 6)
+        def words(x, y, t, fnt, anchor="ls"):
+            d.text((x, y + 2), t, font=fnt, fill=edge, anchor=anchor); d.text((x, y), t, font=fnt, fill=ink, anchor=anchor)
+            return int(d.textlength(t, font=fnt))
+        words(14, BAR_H - 9, clock, font(48, True))
+        words(W - 14, 21, status, font(14, True), "rs")
+        if key:
+            fk, y = font(11, True), 41
+            width = sum(14 + int(d.textlength(label, font=fk)) + 14 for _, label in facts.KEY) + 17 + int(d.textlength("Queen", font=fk))
+            x = W - 14 - width
+            for role, label in facts.KEY:
+                d.ellipse((x, y - 9, x + 10, y + 1), fill=facts.ROLE_COLORS[role], outline=edge)
+                x += 14 + words(x + 14, y, label, fk) + 14
+            d.polygon([(x, y + 1), (x - 1, y - 8), (x + 3, y - 4), (x + 6, y - 10), (x + 9, y - 4), (x + 13, y - 8), (x + 12, y + 1)], fill=(255, 200, 60), outline=edge)
+            words(x + 17, y, "Queen", fk)
+        self.fx.blit(img, 0, GY1, to_screen)
 
     # -- the ants
 
@@ -669,53 +845,118 @@ class App:
         f = self.farm; n = r["node"]; k = max(0.3, r["k"])
         return (f.nx[n] + self.rng.uniform(-1, 1) * r["rx"] * k * spread, f.ny[n] + r["ry"] * k * 0.45)
 
+    def outside(self, a): return a.y < SURF + 2
+
+    def come_in(self, a):
+        """An ant on the ground: its walk from where it is now (not from where it was going)."""
+        if self.outside(a): a.node = self.farm.surface_node(a.x)
+
+    def live(self, c): return c is not None and c["left"] > 0 and any(c is x for x in self.farm.crumbs)
+
+    def raining(self): return bool(self.event) and self.event["kind"] == "rain"
+
+    def sky(self):
+        """The sun and the moon now (worked out again each half minute): sun (alt, az), moon (alt, az),
+        the moon's lit fraction, and whether it's waxing."""
+        t = self.clock.wall()
+        if self.sky_at is None or abs(t - self.sky_at) >= 30:
+            lat, lon = self.where
+            s = astro.Sky(t, lat, lon)
+            ra, dec, _ = astro.sun(t); sun = s.altaz(ra, dec)
+            ra, dec, _ = astro.moon(t); moon = s.altaz(ra, dec)
+            lit, waxing, _ = astro.moon_phase(t)
+            self.sky_at, self.sky_now = t, (sun, moon, lit, waxing)
+        return self.sky_now
+
+    def daypart(self): return daypart(self.sky()[0][0])
+
+    def night(self): return self.daypart() == "night"
+
     def decide(self, a):
         """What an ant does next."""
         f = self.farm
-        night = daypart(time.localtime(self.clock.wall()).tm_hour) == "night"
-        if night and self.rng.random() < 0.5:
-            a.wait = self.rng.uniform(4, 12); a.busy = "Resting: ants slow down at night"; return
+        night = self.night()
+        hour = time.localtime(self.clock.wall()).tm_hour
+        if night and a.role != "nurse" and self.rng.random() < 0.7 or night and self.rng.random() < 0.35:
+            q = f.room("queen")                                   # (they sleep together, near the queen)
+            a.busy = "Asleep, snuggled up near the queen"
+            self.walk_to(a, q["node"], ("rest", self.rng.uniform(15, 40)), extra=[self.room_point(q, 0.85)]); return
+        if a.helping is not None:                                 # (a digger called to help carry food)
+            if self.live(a.helping) and not self.raining(): self.fetch(a, a.helping, "Helping to carry %s home" % food(a.helping["kind"])[0]); return
+            a.helping = None
         if a.role == "digger":
+            ev = self.event
+            if self.raining():
+                if self.rng.random() < 0.4:
+                    s_, e = self.rng.choice(f.entrances)
+                    a.busy = "Closing the door with a plug of sand"
+                    self.walk_to(a, e, ("rest", self.rng.uniform(3, 6)))
+                else: self.wander(a, "Waiting inside for the rain to stop")
+                return
+            if ev and ev["kind"] == "cavein" and ev["left"] > 0 and self.rng.random() < 0.8:
+                a.busy = "Hurrying to clear the fallen sand"
+                self.walk_to(a, ev["node"], ("clear", ev)); return
             if not f.tips: self.new_tip()
             if f.tips and self.dig_tokens >= 1 and self.rng.random() < 0.85:
                 self.dig_tokens -= 1
                 t = self.rng.choice(f.tips)
-                a.busy = "Digging a new tunnel" if "room" not in t else "Digging out a room"
+                a.busy = "Off to dig a new tunnel" if "room" not in t else "Off to dig out a room"
                 self.walk_to(a, t["node"], ("dig", t))
             elif self.rng.random() < 0.4 and f.entrances:
                 s_, _ = self.rng.choice(f.entrances)
                 a.busy = "Tidying the hill"
-                self.walk_to(a, s_, ("rest", self.rng.uniform(2, 6)), extra=[(f.nx[s_] + self.rng.uniform(-20, 20), f.surface_y(f.nx[s_]) - 3)])
+                self.walk_to(a, s_, ("rest", self.rng.uniform(2, 6)), extra=[(f.nx[s_] + self.rng.uniform(-20, 20), f.surface_y(f.nx[s_]) - LIFT)])
             else:
                 self.wander(a, "Checking the tunnels")
         elif a.role == "forager":
-            live = [c for c in f.crumbs if c["left"] > 0]
-            if live:
-                c = min(live, key=lambda c: abs(c["x"] - f.nx[a.node]))
-                a.busy = "Fetching %s" % dict((k, w) for k, w, _ in facts.FOODS).get(c["kind"], "food")
-                s = f.surface_node(c["x"])
-                self.walk_to(a, s, ("take", c), extra=[(c["x"], f.surface_y(c["x"]) - 3)])
-            elif self.rng.random() < 0.45:
-                s = self.rng.randrange(NS)
-                a.busy = "Looking for food outside"
-                self.walk_to(a, s, ("rest", 1.5))
+            if self.raining(): self.wander(a, "Waiting inside for the rain to stop"); return
+            # food it knows of: what it found itself, or what there's a scent trail to
+            known = [c for c in f.crumbs if c["left"] > 0 and c.get("found", True) and (c.get("trail", True) or c.get("finder") == a.name)]
+            if known:
+                c = min(known, key=lambda c: abs(c["x"] - f.nx[a.node]))
+                self.fetch(a, c, ("Fetching more of %s" if c.get("finder") == a.name else "Following the scent trail to %s") % food(c["kind"])[0])
+            elif self.rng.random() < (0.85 if 7 <= hour < 9 else 0.55):
+                hidden = [c for c in f.crumbs if c["left"] > 0 and not c.get("found", True)]
+                x = (self.rng.choice(hidden)["x"] + self.rng.uniform(-120, 120)) if hidden and self.rng.random() < 0.6 else self.rng.uniform(GX0 + 20, GX1 - 20)
+                a.busy = "Off to look for breakfast" if 7 <= hour < 9 else "Scouting for food outside"
+                self.walk_to(a, f.surface_node(x), ("rest", 1.5))
             else:
                 self.wander(a, "Waiting for news of food")
         elif a.role == "nurse":
             r = f.room("nursery") or f.room("queen")
-            if f.brood and self.rng.random() < 0.6:
+            nursery = f.room("nursery")
+            loose = [b for b in f.brood if nursery and b[2] == "egg" and id(b) not in self.claimed and not self.in_room(b, nursery)]
+            if loose and self.rng.random() < 0.7:
+                b = loose[0]; self.claimed.add(id(b))
+                a.busy = "Fetching an egg from the queen's room"
+                self.walk_to(a, self.nearest_node(b[0], b[1], r["node"]), ("pick_egg", b), extra=[(b[0] + 8, b[1] - 3)])
+            elif f.pantry and self.rng.random() < 0.35:
+                p = f.room("pantry") or f.room("queen")
+                a.busy = "Fetching food from the pantry"
+                self.walk_to(a, p["node"], ("pick_food",), extra=[(f.pantry[-1][0], f.pantry[-1][1] - 3)])
+            elif f.brood and self.rng.random() < 0.6:
                 b = self.rng.choice(f.brood)
+                if id(b) in self.carried: return
                 a.busy = "Cleaning %s" % {"egg": "an egg", "larva": "a larva", "pupa": "a pupa"}[b[2]]
-                near = f.near(b[0], b[1], 60) or [r["node"]]          # (the room it's in: eggs laid before the nursery was dug are in the queen's)
-                n = min(near, key=lambda i: (f.nx[i] - b[0]) ** 2 + (f.ny[i] - b[1]) ** 2)
-                self.walk_to(a, n, ("rest", self.rng.uniform(2, 5)), extra=[(b[0] + self.rng.uniform(-6, 6), b[1] - 3)])
-            elif self.rng.random() < 0.3:
-                q = f.room("queen")
-                a.busy = "Feeding the queen"
-                self.walk_to(a, q["node"], ("rest", 3), extra=[(self.queen.x + 14, self.queen.y)])
+                self.walk_to(a, self.nearest_node(b[0], b[1], r["node"]), ("rest", self.rng.uniform(2, 5)), extra=[(b[0] + self.rng.uniform(-6, 6), b[1] - 3)])
             else:
                 a.busy = "Tidying the nursery"
                 self.walk_to(a, r["node"], ("rest", self.rng.uniform(1, 4)), extra=[self.room_point(r)])
+
+    def nearest_node(self, x, y, default):
+        near = self.farm.near(x, y, 60) or [default]
+        return min(near, key=lambda i: (self.farm.nx[i] - x) ** 2 + (self.farm.ny[i] - y) ** 2)
+
+    def in_room(self, b, r):
+        f = self.farm; n = r["node"]; k = max(0.3, r["k"])
+        return ((b[0] - f.nx[n]) / (r["rx"] * k + 6)) ** 2 + ((b[1] - f.ny[n]) / (r["ry"] * k + 8)) ** 2 < 1.4
+
+    def fetch(self, a, c, words):
+        """Off to the food on the ground, to bring a piece home."""
+        f = self.farm
+        self.come_in(a)
+        a.busy = words
+        self.walk_to(a, f.surface_node(c["x"]), ("take", c), extra=[(c["x"], f.surface_y(c["x"]) - LIFT)])
 
     def wander(self, a, words):
         f = self.farm
@@ -749,6 +990,18 @@ class App:
                            "then": "room" if self.rng.random() < 0.55 else "end", "chain": [n]})
             return
 
+    def haul_sand(self, a, words="Carrying sand up to the hill"):
+        """A load of sand in its jaws, up to the hill by the nearest way out."""
+        f = self.farm
+        a.carry, a.carry_rgb = 1, rgb32((200, 164, 112))
+        s, e = min(f.entrances, key=lambda se: len(f.path(a.node, se[1]) or range(9999)))
+        if self.raining():                                        # (not out in the rain: left by the door for now)
+            a.busy = "Leaving its sand by the door until the rain stops"
+            self.walk_to(a, e, ("drop_in",)); return
+        a.busy = words
+        spot = f.nx[s] + self.rng.uniform(-18, 18)
+        self.walk_to(a, s, ("drop", spot), extra=[(spot, f.surface_y(spot) - LIFT)])
+
     def arrive(self, a):
         f = self.farm
         what = a.then; a.then = None
@@ -757,7 +1010,7 @@ class App:
             t = what[1]
             if t not in f.tips: return
             a.wait = 1.2; a.then = ("dug", t)
-            a.busy = "Digging" if "room" not in t else "Digging out the %s" % {"queen": "queen's room", "nursery": "nursery", "pantry": "pantry"}.get(t["room"]["purpose"], "room")
+            a.busy = "Digging a new tunnel" if "room" not in t else "Digging out the %s" % {"queen": "queen's room", "nursery": "nursery", "pantry": "pantry"}.get(t["room"]["purpose"], "room")
         elif what[0] == "dug":
             t = what[1]
             if t in f.tips:
@@ -769,78 +1022,168 @@ class App:
                     f.fresh.append((f.nx[node], f.ny[node], self.clock.now()))
                 if "room" not in t: a.node = t["node"]
                 a.x, a.y = f.nx[a.node], f.ny[a.node]
-            a.carry, a.carry_rgb = 1, rgb32((200, 164, 112))
-            s, e = min(f.entrances, key=lambda se: len(f.path(a.node, se[1]) or range(9999)))
-            a.busy = "Carrying sand up to the hill"
-            spot = f.nx[s] + self.rng.uniform(-18, 18)
-            self.walk_to(a, s, ("drop", spot), extra=[(spot, f.surface_y(spot) - 3)])
+            self.haul_sand(a)
+        elif what[0] == "clear":
+            ev = what[1]
+            if ev is not self.event or ev["left"] <= 0: return
+            a.wait = 1.4; a.then = ("cleared", ev); a.busy = "Scooping up the fallen sand"
+        elif what[0] == "cleared":
+            ev = what[1]
+            if ev is self.event and ev["left"] > 0:
+                ev["left"] -= 1
+                f.fresh.append((ev["x"], ev["y"] - 4, self.clock.now()))
+                self.haul_sand(a, "Carrying the fallen sand up to the hill")
+                if ev["left"] <= 0:
+                    self.say("ALL CLEAR!", "The diggers carried away all the fallen sand. The tunnel is open again.", a)
+                    self.end_event()
+        elif what[0] == "drop_in":
+            a.carry = 0; a.wait = 0.6
         elif what[0] == "drop":
             f.pile(what[1]); a.carry = 0; f.settle_surface(); self.strip_dirty = True
             a.node = f.surface_node(a.x); a.wait = 0.6
         elif what[0] == "take":
             c = what[1]
-            if c in f.crumbs and c["left"] > 0:
+            a.node = f.surface_node(a.x)
+            if self.live(c):
                 c["left"] -= 1
                 a.greeted = False
-                a.carry, a.carry_rgb = 2, rgb32(dict((k, rgb) for k, _, rgb in facts.FOODS).get(c["kind"], (200, 160, 100)))
+                a.carry, a.carry_rgb = 2, rgb32(food(c["kind"])[1])
+                a.crumb, a.laid = c, None
                 if c["left"] <= 0: f.crumbs.remove(c)
                 self.strip_dirty = True
-                a.node = f.surface_node(a.x)
                 r = f.room("pantry") or f.room("queen")
-                a.busy = "Carrying food to the pantry"
+                a.busy = "Carrying %s home to the pantry" % food(c["kind"])[0].replace("a ", "a piece of ", 1).replace("a piece of bit", "a bit")
                 spot = self.pantry_spot()
                 self.walk_to(a, r["node"], ("store", spot), extra=[(spot[0], spot[1] - 3)])
-            else:
-                a.node = f.surface_node(a.x)
         elif what[0] == "store":
             if a.carry == 2 and len(f.pantry) < 40:
                 sx, sy = what[1]
                 rgb = ((a.carry_rgb >> 16) & 255, (a.carry_rgb >> 8) & 255, a.carry_rgb & 255)
                 f.pantry.append([sx, sy, list(rgb)])
             a.carry = 0; a.wait = 0.8
+            c, a.crumb = a.crumb, None
+            if self.live(c) and not c.get("trail", True):
+                c["trail"] = True
+                self.recruit(a, c)
+        elif what[0] == "pick_egg":
+            b = what[1]; nursery = f.room("nursery")
+            if nursery and any(b is x for x in f.brood):
+                self.carried.add(id(b))
+                a.carry, a.carry_rgb, a.brood = 3, 0xf4f0e2, b
+                spot = self.nursery_spot(nursery)
+                a.busy = "Carrying an egg to the nursery"
+                self.walk_to(a, nursery["node"], ("put_egg", b, spot), extra=[(spot[0], spot[1] - 3)])
+            else: self.claimed.discard(id(b))
+        elif what[0] == "put_egg":
+            b, spot = what[1], what[2]
+            b[0], b[1] = spot
+            self.carried.discard(id(b)); self.claimed.discard(id(b))
+            a.carry, a.brood, a.wait = 0, None, 1.0
+            a.busy = "Tucking an egg in, in the nursery"
+        elif what[0] == "pick_food":
+            if not f.pantry: a.wait = 1; return
+            a.carry, a.carry_rgb = 2, rgb32(f.pantry[-1][2])
+            larvae = [b for b in f.brood if b[2] == "larva"]
+            if larvae and self.rng.random() < 0.6:
+                b = self.rng.choice(larvae)
+                r = f.room("nursery") or f.room("queen")
+                a.busy = "Taking food to a hungry larva"
+                self.walk_to(a, self.nearest_node(b[0], b[1], r["node"]), ("feed", "Feeding a larva"), extra=[(b[0] + 7, b[1] - 3)])
+            else:
+                q = f.room("queen")
+                a.busy = "Taking food to the queen"
+                self.walk_to(a, q["node"], ("feed", "Feeding the queen"), extra=[(self.queen.x + 20, self.queen.y)])
+        elif what[0] == "feed":
+            a.carry = 0; a.wait = 2.5; a.busy = what[1]
         elif what[0] == "rest":
             a.wait = what[1]
 
+    def recruit(self, finder, c):
+        """The first ant home with food: its scent trail brings the others (and, for something big, the diggers)."""
+        big = c["kind"] == "strawberry"
+        for b in self.ants:
+            if b is finder or b.carry or b.role != "forager" or b.way or (b.then and b.then[0] == "take"): continue
+            b.wait = 0; b.then = None                             # (resting: up and off now; walking: when it gets there)
+        helpers = [b for b in self.ants if b.role == "digger" and not b.carry and b.helping is None]
+        self.rng.shuffle(helpers)
+        for b in helpers[:4 if big else 1]: b.helping = c
+        words = food(c["kind"])[0]
+        if big:
+            self.say("TEAMWORK!", "%s is home with a piece of %s. The others follow its scent trail, and some diggers come to help too." % (finder.name, words.replace("a ", "the ", 1)), finder)
+        else:
+            self.say("FOLLOW THE TRAIL!", "%s is home with %s. Now the others follow its scent trail out to get the rest." % (finder.name, words), finder)
+
+    def found(self, a, c):
+        c["found"], c["finder"], c["trail"] = True, a.name, False
+        a.way, a.wait, a.then = [], 0, None
+        self.fetch(a, c, "Found %s! Taking a piece home" % food(c["kind"])[0])
+        self.say("%s FOUND FOOD!" % a.name.upper(), "%s the scout found %s. It takes a piece home, leaving a scent trail behind it." % (a.name, food(c["kind"])[0]), a)
+
     def step_guard(self, guard, dt, speed):
         f = self.farm
-        entrance = f.nx[guard.node]
+        s, inside = f.entrances[0]
+        entrance = f.nx[s]
         now = self.clock.now()
         if now < guard.greeting_until:
             guard.phase += dt * 8
             return
-        for visitor in self.ants:
-            if visitor.carry != 2 or visitor.greeted:
-                continue
-            dx, dy = visitor.x - guard.x, visitor.y - guard.y
-            if 12 <= math.hypot(dx, dy) <= 18 and abs(dy) < 8:
-                guard.ang = math.atan2(dy, dx)
-                visitor.ang = guard.ang + math.pi
-                visitor.greeted = True
-                guard.greeting_until = visitor.greeting_until = now + 0.8
-                guard.busy = "Greeting a returning forager"
-                guard.home = entrance + (-13 if dx > 0 else 13)
-                return
-        if guard.home is None:
-            guard.home = entrance + 9
-        distance = guard.home - guard.x
-        step = min(abs(distance), dt * speed)
+        if self.raining():                                        # (just inside the door, out of the rain)
+            tx, ty = f.nx[inside], f.ny[inside] + 2
+            dx, dy = tx - guard.x, ty - guard.y; d = math.hypot(dx, dy); go = min(d, dt * speed)
+            if d > 0.5: guard.x += dx / d * go; guard.y += dy / d * go; guard.ang = math.atan2(dy, dx); guard.phase += go * 0.55
+            else: guard.ang = -math.pi / 2; guard.phase += dt
+            guard.busy = "Guarding the door from inside, out of the rain"
+            return
+        beetle = self.event if self.event and self.event["kind"] == "beetle" else None
+        chase = beetle and (beetle["state"] == "coming" and abs(beetle["x"] - entrance) < 190 or beetle["state"] == "leaving" and now - beetle["turned"] < 2.5)
+        if chase:
+            target = beetle["x"] + beetle["dir"] * 20 * (1 if beetle["state"] == "coming" else -1)
+            fast = 1.8
+            guard.busy = "Chasing the beetle away from the nest!"
+        else:
+            for visitor in self.ants:
+                if visitor.carry != 2 or visitor.greeted:
+                    continue
+                dx, dy = visitor.x - guard.x, visitor.y - guard.y
+                if 12 <= math.hypot(dx, dy) <= 22 and abs(dy) < 8:
+                    guard.ang = math.atan2(dy, dx)
+                    visitor.ang = guard.ang + math.pi
+                    visitor.greeted = True
+                    guard.greeting_until = visitor.greeting_until = now + 0.8
+                    guard.busy = "Greeting a returning forager"
+                    guard.home = entrance + (-16 if dx > 0 else 16)
+                    return
+            if guard.home is None:
+                guard.home = entrance + 12
+            target, fast = guard.home, 1.0
+            guard.busy = "Keeping watch at the entrance"
+        distance = target - guard.x
+        step = min(abs(distance), dt * speed * fast)
         if step:
             guard.x += math.copysign(step, distance)
             guard.ang = 0 if distance > 0 else math.pi
             guard.phase += step * 0.55
+        elif chase:
+            guard.ang = 0 if beetle["x"] > guard.x else math.pi
+            guard.phase += dt * 6
         else:
             guard.ang = math.pi if guard.x > entrance else 0
             guard.phase += dt
-        guard.y = f.surface_y(guard.x) - 3
-        guard.busy = "Keeping watch at the entrance"
+        y = f.surface_y(guard.x) - LIFT                          # (back up from inside after rain: a step at a time)
+        guard.y += max(-dt * speed, min(dt * speed, y - guard.y)) if abs(y - guard.y) > 3 else y - guard.y
 
     def step_ant(self, a, dt, speed):
         if a.role == "guard":
             self.step_guard(a, dt, speed)
             return
-        if self.clock.now() < a.greeting_until:
+        now = self.clock.now()
+        if now < a.greeting_until:
             a.phase += dt * 8
             return
+        if a.role == "forager" and not a.carry and self.outside(a) and not self.raining():
+            for c in self.farm.crumbs:                            # (a scout passing hidden food: found!)
+                if c["left"] > 0 and not c.get("found", True) and abs(c["x"] - a.x) < 26:
+                    self.found(a, c); break
         if a.wait > 0:
             a.wait -= dt
             if a.wait <= 0 and a.then: self.arrive(a)
@@ -862,43 +1205,159 @@ class App:
             diff = (target - a.ang + math.pi) % (2 * math.pi) - math.pi
             a.ang += diff * min(1.0, dt * 10)
         a.phase += go * 0.55
+        if a.carry == 2 and a.crumb is not None and (a.laid is None or math.hypot(a.x - a.laid[0], a.y - a.laid[1]) > 9):
+            self.trail.append((a.x, a.y, now)); a.laid = (a.x, a.y)     # (a scent trail home, behind food being carried)
+
+    def nursery_spot(self, nursery):
+        f = self.farm
+        x, y = self.room_point(nursery, 0.45)
+        if nursery["purpose"] == "nursery":
+            pocket = self.rng.choice((-1, 0, 1))
+            x = f.nx[nursery["node"]] + pocket * (nursery["rx"] - nursery["ry"]) * nursery["k"] + self.rng.uniform(-2, 2)
+        return [x, y + 1]
 
     def brood_tick(self, dt):
-        """The queen lays; eggs become larvae, pupae, ants (with food from the pantry)."""
+        """The queen lays (in her room: the nurses carry the eggs to the nursery); eggs become larvae, pupae,
+        ants (with food from the pantry)."""
         f = self.farm
+        now = self.clock.now()
         f.lay_at += dt
-        nursery = f.room("nursery") or f.room("queen")
+        q = f.room("queen")
         if f.lay_at >= LAY_SECS and len(f.brood) < 10 and len(self.ants) + len(f.brood) < MAX_ANTS:
             f.lay_at = 0
-            x, y = self.room_point(nursery, 0.45)
-            if nursery["purpose"] == "nursery":
-                pocket = self.rng.choice((-1, 0, 1))
-                x = f.nx[nursery["node"]] + pocket * (nursery["rx"] - nursery["ry"]) * nursery["k"] + self.rng.uniform(-2, 2)
-            f.brood.append([x, y + 1, "egg", 0.0]); self.strip_dirty = True
+            side = self.rng.choice((-1, 1))
+            x = self.queen.x + side * self.rng.uniform(16, max(18, q["rx"] * q["k"] * 0.7))
+            f.brood.append([x, self.room_point(q, 0.3)[1] + 1, "egg", 0.0]); self.strip_dirty = True
+            self.say("A NEW EGG", "%s laid an egg. Soon a nurse will carry it to the nursery." % facts.QUEEN, self.queen, low=True)
         for b in list(f.brood):
             b[3] += dt
             if b[3] >= BROOD_SECS[b[2]]:
-                if b[2] == "egg": b[2], b[3] = "larva", 0.0
-                elif b[2] == "larva": b[2], b[3] = "pupa", 0.0
-                elif f.pantry and len(self.ants) < MAX_ANTS:
+                if b[2] == "egg":
+                    b[2], b[3] = "larva", 0.0
+                    self.sparkles.append([b[0], b[1], now, 0.6])
+                    self.say("AN EGG HATCHED", "A tiny larva came out of an egg. The nurses will feed it.", low=True)
+                elif b[2] == "larva":
+                    b[2], b[3] = "pupa", 0.0
+                    self.sparkles.append([b[0], b[1], now, 0.6])
+                    self.say("A COCOON", "A larva spun itself a cocoon. Now it's a pupa, changing into an ant inside.", low=True)
+                elif f.pantry and len(self.ants) < MAX_ANTS and id(b) not in self.carried:
                     f.pantry.pop(); f.brood.remove(b); f.workers += 1
                     roles = [x.role for x in self.ants]
-                    role = min(("digger", "forager", "nurse"), key=lambda r: roles.count(r) / {"digger": 0.5, "forager": 0.3, "nurse": 0.2}[r])
-                    self.ants.append(Ant(role, nursery["node"], b[0], b[1] - 3, self.rng))
+                    role = min(("digger", "forager", "nurse"), key=lambda r: roles.count(r) / {"digger": 0.4, "forager": 0.4, "nurse": 0.2}[r])
+                    name = self.new_name(); f.crew.append([name, role])
+                    home = (f.room("nursery") or q)["node"]
+                    a = Ant(role, self.nearest_node(b[0], b[1], home), b[0], b[1] - 3, self.rng, name)
+                    a.born = now; a.busy = "Just born! Stretching its legs"; a.wait = 3
+                    self.ants.append(a)
+                    self.sparkles.append([b[0], b[1], now, 1.5])
+                    self.say("A NEW ANT!", "Say hello to %s the %s, just out of its cocoon! New ants are pale, and get darker." % (name, facts.ROLES[role][0].lower()), a)
                     self.strip_dirty = True
 
     # -- food: turns up by itself
 
+    def add_crumb(self, x, kind=None, left=5):
+        if kind is None: kind = facts.FOODS[self.food_kind % len(facts.FOODS)][0]; self.food_kind += 1
+        c = {"x": x, "kind": kind, "left": left, "found": False}
+        self.farm.crumbs.append(c)
+        self.strip_dirty = True; self.strip_at = -1e9
+        return c
+
     def drop_food(self):
         """Now and then a bit of food on the ground (sooner when the pantry's empty or babies wait)."""
         f = self.farm
-        if self.clock.now() < self.food_at: return
+        if self.clock.now() < self.food_at or self.raining(): return
         hungry = not f.pantry or any(b[2] == "pupa" for b in f.brood) and len(f.pantry) < 2
         self.food_at = self.clock.now() + self.rng.uniform(*(FOOD_SOON if hungry else FOOD_EVERY))
         if len(f.crumbs) >= 3: return
-        kind = facts.FOODS[self.food_kind % len(facts.FOODS)]; self.food_kind += 1
-        f.crumbs.append({"x": self.rng.uniform(GX0 + 40, GX1 - 40), "kind": kind[0], "left": 5})
+        self.add_crumb(self.rng.uniform(GX0 + 40, GX1 - 40))
+
+    def say(self, head, body, ant=None, low=False):
+        """Something happening, told top right for a while (and the ant it's about, ringed). low: not over other news."""
+        now = self.clock.now()
+        if low and self.news and now < self.news_until: return
+        self.news, self.news_until = (head, body, ant), now + NEWS_SECS
+        self.strip_dirty = True
+
+    def panel_text(self):
+        """What's told top right now: news, else a fact."""
+        now = self.clock.now()
+        if self.news and now < self.news_until: return self.news[0], self.news[1]
+        if self.facts_on() and now - self.fact_at < 10: return "ANT FACT", facts.FACTS[self.fact_i % len(facts.FACTS)]
+        return None
+
+    # -- now and then, something happens: rain, a beetle, a cave-in, a strawberry
+
+    def start_event(self):
+        f = self.farm; now = self.clock.now()
+        night = self.night()
+        caves = [n for n in range(NS, len(f.nx)) if len(f.adj[n]) == 2 and f.nr[n] <= TUNNEL_R + 0.1 and f.ny[n] > SURF + 40
+                 and not any(n == e for _, e in f.entrances)]
+        caves = [n for n in caves if not any(math.hypot(f.nx[n] - f.nx[r["node"]], f.ny[n] - f.ny[r["node"]]) < r["rx"] + 16 for r in f.rooms)]
+        kinds = ["rain"] + ([] if night else ["beetle", "strawberry"]) + (["cavein"] if caves else [])
+        if self.event_order:
+            kind = self.event_order.pop(0)
+            if kind not in kinds: kind = kinds[0]
+        else: kind = self.rng.choice(kinds)
+        if kind == "rain":
+            self.event = {"kind": "rain", "until": now + RAIN_SECS}
+            for a in self.ants:                                   # (everyone outside hurries in)
+                if a.role == "guard" or not self.outside(a) or a.carry: continue
+                self.come_in(a); a.wait = 0
+                s, e = min(f.entrances, key=lambda se: abs(f.nx[se[0]] - a.x))
+                a.busy = "Hurrying inside: it's raining!"
+                self.walk_to(a, e, ("rest", 2))
+            self.say("IT'S RAINING!", "The ants hurry inside and close the doors with little plugs of sand, to keep the water out.")
+        elif kind == "beetle":
+            ex = f.nx[f.entrances[0][0]]
+            x = GX0 + 20 if ex - GX0 > GX1 - ex else GX1 - 20
+            self.event = {"kind": "beetle", "x": x, "dir": 1 if x < ex else -1, "state": "coming", "phase": 0.0, "turned": 0.0}
+            guard = next((a for a in self.ants if a.role == "guard"), None)
+            self.say("A BEETLE!", "A beetle is creeping towards the nest. Watch %s the guard!" % (guard.name if guard else "the guard"), guard)
+        elif kind == "cavein":
+            n = self.rng.choice(caves)
+            self.event = {"kind": "cavein", "node": n, "x": f.nx[n], "y": f.ny[n] + TUNNEL_R - 1, "left": 6, "total": 6}
+            for i in range(3): f.fresh.append((f.nx[n] + (i - 1) * 6, f.ny[n], now))
+            self.sparkles.append([f.nx[n], f.ny[n], now, 0.8])
+            self.say("OH NO, A CAVE-IN!", "Some sand fell into a tunnel. The diggers rush over to clear it, one load at a time.")
+        else:
+            ex = f.nx[f.entrances[0][0]]
+            x = self.rng.uniform(GX0 + 60, GX1 - 60)
+            if abs(x - ex) < 120: x = ex + math.copysign(160, (GX0 + GX1) / 2 - ex)
+            c = self.add_crumb(x, "strawberry", 14)
+            self.event = {"kind": "strawberry", "crumb": c}
+            self.say("A STRAWBERRY!", "A big strawberry fell in the grass. It's far too big for one ant: can the scouts find it?")
         self.strip_dirty = True; self.strip_at = -1e9
+
+    def end_event(self):
+        self.event = None
+        self.event_at = self.clock.now() + self.rng.uniform(*EVENT_EVERY)
+        self.strip_dirty = True; self.strip_at = -1e9
+
+    def event_tick(self, dt):
+        now = self.clock.now(); ev = self.event
+        if ev is None:
+            if now >= self.event_at: self.start_event()
+            return
+        if ev["kind"] == "rain" and now >= ev["until"]:
+            self.say("THE RAIN STOPPED", "The diggers take the plugs out of the doors, and the ants go back outside.")
+            self.end_event()
+        elif ev["kind"] == "beetle":
+            guard = next((a for a in self.ants if a.role == "guard"), None)
+            if ev["state"] == "coming":
+                ev["x"] += ev["dir"] * 14 * dt; ev["phase"] += dt * 7
+                if guard and abs(guard.x - ev["x"]) < 24:
+                    ev["state"], ev["dir"], ev["turned"] = "leaving", -ev["dir"], now
+                    self.say("GO AWAY, BEETLE!", "%s the guard opens its big jaws, and the beetle turns round." % guard.name, guard)
+                elif not guard and abs(ev["x"] - self.farm.nx[self.farm.entrances[0][0]]) < 30:
+                    ev["state"], ev["dir"], ev["turned"] = "leaving", -ev["dir"], now
+            else:
+                ev["x"] += ev["dir"] * 34 * dt; ev["phase"] += dt * 14
+                if not GX0 + 14 < ev["x"] < GX1 - 14:
+                    self.say("PHEW!", "%s chased the beetle away. The nest is safe!" % (guard.name if guard else "The guard"), guard)
+                    self.end_event()
+        elif ev["kind"] == "strawberry" and not self.live(ev["crumb"]):
+            self.say("ALL GONE!", "The whole strawberry is in the pantry now. Lots of ants working together carried it all.")
+            self.end_event()
 
     def settings(self):
         def show(img): self.fx.blit(img, 0, 0)
@@ -906,6 +1365,8 @@ class App:
             v = "busy" if self.conf.get("SPEED", "calm") == "calm" else "calm"; self.conf["SPEED"] = v; appkit.write_conf_value(CONF, "SPEED", v)
         def facts_tap():
             v = "0" if self.facts_on() else "1"; self.conf["FACTS"] = v; appkit.write_conf_value(CONF, "FACTS", v)
+        def colors_tap():
+            v = "0" if self.colors_on() else "1"; self.conf["COLORS"] = v; appkit.write_conf_value(CONF, "COLORS", v)
         restart = []
         def new_tap():
             k = appkit.choose(show, self.touch, self.clock, "Start a new farm?", "The tunnels, the hill and every ant but ten go",
@@ -913,6 +1374,7 @@ class App:
             if k == "new": restart.append(1)
         options = [("speed", lambda: "Speed: %s" % SPEED_LABELS[self.conf.get("SPEED", "calm") if self.conf.get("SPEED") in SPEEDS else "calm"], speed_tap),
                    ("facts", lambda: "Ant facts: %s" % ("On" if self.facts_on() else "Off"), facts_tap),
+                   ("colors", lambda: "Colour-coded ants: %s" % ("On" if self.colors_on() else "Off"), colors_tap),
                    ("new", lambda: "Start a new farm…", new_tap)]
         self.farm.save(SAVE)
         farm_picture = self.fx.read((0, 0, W, H))                # (the pages draw over the background: put it back after)
@@ -946,19 +1408,25 @@ class App:
                 if ev[0] == "hold": self.draw_hold(0); self.settings()        # (taps: nothing; it runs on its own)
             self.draw_hold(self.presses.hold_frac())
             lt = time.localtime(self.clock.wall())
-            speed = self.speed() * (0.6 if daypart(lt.tm_hour) == "night" else 1.0)
-            night = daypart(lt.tm_hour) == "night"
+            part = self.daypart()
+            night = part == "night"
+            speed = self.speed() * (0.6 if night else 1.0)
             if self.set_dirt(night): self.draw_all()                     # (night falls, or day breaks: the dirt too)
+            if part != self.part:
+                if part == "day": self.say("GOOD MORNING!", "The sun is up. The ants wake up, and the foragers go out to look for breakfast.")
+                elif part == "dusk" and self.part == "day": self.say("GOOD EVENING", "It's getting dark. Soon the ants will snuggle up together for the night.")
+                elif night: self.say("NIGHT-NIGHT", "Most of the ants sleep close to the queen. A few nurses stay up to look after the babies.", self.queen)
+                self.part = part
             self.dig_tokens = min(3.0, self.dig_tokens + frame * DIGS_PER_HOUR / 3600 * (0.3 if night else 1.0) * (1.6 if self.conf.get("SPEED") == "busy" else 1.0))
             for a in self.ants: self.step_ant(a, frame, speed)
             self.queen.ang = 0.25 * math.sin(self.clock.now() * 0.3); self.queen.phase += frame * 0.4
             self.drop_food()
-            self.brood_tick(frame * (1 if not SIM else float(os.environ.get("ANT_BROOD_X", "1"))))
-            if self.strip_at < self.fact_at + 10 <= t0: self.strip_dirty = True
+            self.event_tick(frame)
+            self.brood_tick(frame * (1 if not SIM else BROOD_X))
             if self.clock.now() - self.fact_at > FACT_SECS: self.fact_i += 1; self.fact_at = self.clock.now(); self.strip_dirty = True
             m = (lt.tm_hour, lt.tm_min)
             if m != last_min: last_min = m; self.strip_dirty = True
-            if self.info and self.clock.now() - self.info_at > INFO_SECS: self.info = None; self.strip_dirty = True
+            if self.panel_text() != self.shown: self.strip_dirty = True
             self.draw_strip()
             self.draw_frame()
             if self.clock.now() - self.saved_at > 60 and not SIM: self.farm.save(SAVE); self.saved_at = self.clock.now()
@@ -973,23 +1441,44 @@ class App:
         fx = self.fx.fx; f = self.farm
         fx.afx_ants_clear()
         now = self.clock.now()
+        colors = self.colors_on()
+        while self.trail and now - self.trail[0][2] > TRAIL_SECS: self.trail.popleft()
+        for x, y, t in self.trail: fx.afx_ant(x, y, 0, 1 - (now - t) / TRAIL_SECS, 1, 0, 0, 9)
         while f.fresh and now - f.fresh[0][2] >= 60:
             f.fresh.pop(0)
         for x, y, born in f.fresh:
             age = now - born
             fx.afx_ant(x, y + 3, 0, age, 1, 0, 0, 6)
         for x, y, rgb in f.pantry: fx.afx_ant(x, y, 0.3 * ((int(x) % 5) - 2), 0, 1.0, 0, rgb32(rgb), 5)
-        for x, y, stage, age in f.brood:
+        ev = self.event
+        if ev and ev["kind"] == "cavein": fx.afx_ant(ev["x"], ev["y"], 0, 0, ev["left"] / ev["total"], 0, 0, 13)
+        for b in f.brood:
+            if id(b) in self.carried: continue
+            x, y, stage = b[0], b[1], b[2]
             fx.afx_ant(x, y, 0.2 * ((int(x * 7) % 5) - 2), 0, 1.0, 0, 0, {"egg": 2, "larva": 3, "pupa": 4}[stage])
         q = self.queen
+        top = self.news[2] if self.news and now < self.news_until else None
         fx.afx_ant(q.x, q.y, q.ang, q.phase, ANT_SIZE, 0, 0, 1)
-        for a in self.ants:
-            fx.afx_ant(a.x + 0.8 * math.sin(self.clock.now() * 3 + a.seed) * (1 if a.way else 0), a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, a.kind)
+        if q is top: fx.afx_style(0, 0, 1)                      # (the ant that's ringed, and its ring: over the words in the sky)
+        for a in sorted(self.ants, key=lambda a: a is top):     # (the one ringed on top)
+            fx.afx_ant(a.x + 0.8 * math.sin(now * 3 + a.seed) * (1 if a.way else 0), a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, a.kind)
+            fx.afx_style(rgb32(facts.ROLE_COLORS[a.role]) if colors else 0, 1 - (now - a.born) / CALLOW_SECS if a.born else 0, int(a is top))
             if a.role == "guard" and now < a.greeting_until:
                 # A brief pair of glints just above the touching antennae.
-                x = a.x + math.cos(a.ang) * 9
-                y = a.y + math.sin(a.ang) * 9 - 6
+                x = a.x + math.cos(a.ang) * 9 * ANT_SIZE / 1.25
+                y = a.y + math.sin(a.ang) * 9 * ANT_SIZE / 1.25 - 6
                 fx.afx_ant(x, y, 0, (a.greeting_until - now) / 0.8, 1, 0, 0, 7)
+        if ev and ev["kind"] == "beetle":
+            fx.afx_ant(ev["x"], f.surface_y(ev["x"]) - LIFT - 1, 0 if ev["dir"] > 0 else math.pi, ev["phase"], 1.4, 0, 0, 12)
+        if ev and ev["kind"] == "rain":
+            for i in range(48):
+                x = GX0 + 8 + (i * 157.3) % (GX1 - GX0 - 16)
+                y = GY0 + 4 + (now * 230 + i * 53.7) % (SURF - GY0 - 12)
+                fx.afx_ant(x + 0.2 * (y - GY0), y, 0, 0, 1, 0, 0, 11)
+        self.sparkles = [s for s in self.sparkles if now - s[2] < SPARKLE_SECS]
+        for x, y, t, size in self.sparkles: fx.afx_ant(x, y, 0, (now - t) / SPARKLE_SECS, size, 0, 0, 10)
+        if top is not None and (top is q or any(top is b for b in self.ants)):      # (the ant the news is about, ringed)
+            fx.afx_ant(top.x, top.y, 0, now, (19 if top is q else 13) * ANT_SIZE, 0, rgb32(GOLD), 8); fx.afx_style(0, 0, 1)
         fx.afx_frame()
 
 
