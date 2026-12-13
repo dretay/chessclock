@@ -8,24 +8,32 @@
  * drawn where it is now (body, legs stepping, antennae, what it carries), then those boxes go to the
  * screen. Nothing else of the screen is touched in a frame.
  *
- * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file).
+ * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file). Built with AFX_PORT (the
+ * C app on a microcontroller: apps/antfarm/c/), there's no screen here: what changes goes to afx_port_row, the
+ * platform's, row by row. AFX_OV_ROWS: the words drawn over the ants only ever in the top this many rows (the
+ * sky): their buffers that tall, not the screen's (memory, on a microcontroller).
  */
-#include <fcntl.h>
-#ifdef __linux__
-#include <linux/fb.h>
-#endif
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef AFX_PORT
+#include <fcntl.h>
+#ifdef __linux__
+#include <linux/fb.h>
+#endif
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 
 #define W 800
 #define H 480
 #define MAXA 640
+#ifndef AFX_OV_ROWS
+#define AFX_OV_ROWS H
+#endif
 
 static uint32_t *fb, *bg, *out, *ov; static uint8_t *ova;    /* ov, ova: what's drawn over the ants (words), and how much */
 static int ov_y0 = H, ov_y1 = 0;
@@ -33,12 +41,25 @@ static int limit = H;                                            /* nothing's dr
 /* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
    drawn goes out turned round, so the app draws as always. afx_rotate(1) before drawing anything. */
 static int rot;
+#ifdef AFX_PORT
+void afx_port_row(int y, int x, const uint32_t *s, int n);       /* the platform's: n pixels of row y from x, to the screen */
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) afx_port_row(y, x, s, n); }
+#define FB_PUT(x, y, p) do { uint32_t p_ = (p); afx_port_row((y), (x), &p_, 1); } while (0)
+void afx_rotate(int on) { rot = !!on; }                           /* (the platform turns the screen round, if it does) */
+
+int afx_open(const char *fbdev) {
+    (void)fbdev; (void)fb; (void)fb_len; (void)fb_stride; (void)rot;
+    bg = calloc(W * H, 4); out = calloc(W * H, 4); ov = calloc(W * AFX_OV_ROWS, 4); ova = calloc(W * AFX_OV_ROWS, 1);
+    return bg && out && ov && ova ? 0 : -1;
+}
+#else
 static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
 static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
     if (n <= 0) return;
     if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
     uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
 }
+#define FB_PUT(x, y, p) (*fbp((x), (y)) = (p))
 void afx_rotate(int on) { rot = !!on; }
 
 int afx_open(const char *fbdev) {
@@ -55,9 +76,13 @@ int afx_open(const char *fbdev) {
     { fb_len = W * H * 4; if (ftruncate(fd, (off_t)fb_len)) { perror("ftruncate"); return -1; } }
     fb = mmap(NULL, fb_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (fb == MAP_FAILED) { perror("mmap"); return -1; }
-    bg = calloc(W * H, 4); out = calloc(W * H, 4); ov = calloc(W * H, 4); ova = calloc(W * H, 1);
+    bg = calloc(W * H, 4); out = calloc(W * H, 4); ov = calloc(W * AFX_OV_ROWS, 4); ova = calloc(W * AFX_OV_ROWS, 1);
     return bg && out && ov && ova ? 0 : -1;
 }
+#endif
+
+/* The background itself (W x H, 0xRRGGBB), for a C app to draw into (what afx_blit does, without a copy). */
+uint32_t *afx_background(void) { return bg; }
 
 /* A picture (RGB, packed) into the background at x, y; and onto the screen too if to_screen. */
 void afx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
@@ -68,7 +93,7 @@ void afx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) *fbp(xx, yy) = p;
+            if (to_screen) FB_PUT(xx, yy, p);
         }
     }
 }
@@ -133,7 +158,7 @@ void afx_carve(float x, float y, float r, int to_screen) {
             int lum = (int)((*p >> 16) & 255) + (int)((*p >> 8) & 255), lc = (int)((c >> 16) & 255) + (int)((c >> 8) & 255);
             if (lc < lum) *p = c;
         }
-        if (to_screen) *fbp(xx, yy) = *p;
+        if (to_screen) FB_PUT(xx, yy, *p);
     }
 }
 
@@ -429,7 +454,7 @@ void afx_overlay(int x, int y, int w, int h, const uint8_t *rgba) {
         int yy = y + j; if (yy < 0 || yy >= H) continue;
         const uint8_t *s = rgba + (size_t)j * w * 4;
         for (int i = 0; i < w; i++, s += 4) {
-            int xx = x + i; if (xx < 0 || xx >= W || !s[3]) continue;
+            int xx = x + i; if (xx < 0 || xx >= W || yy >= AFX_OV_ROWS || !s[3]) continue;
             ov[yy * W + xx] = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2]; ova[yy * W + xx] = s[3];
             if (yy < ov_y0) ov_y0 = yy;
             if (yy >= ov_y1) ov_y1 = yy + 1;

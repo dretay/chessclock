@@ -1,0 +1,301 @@
+/* kit: time, randomness, settings files, touch, Settings' pages, the Sun and the Moon (see kit.h). */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "kit.h"
+#include "kit_port.h"
+
+/* ================================================================ time */
+double k_sim;                                   /* APP_SIM's seconds (0: real time); set by the platform at start */
+static double sim_t, start_wall, start_mono;
+static bool started;
+
+static void start(void)
+{
+    if (started) return;
+    started = true;
+    const char *now = getenv("APP_NOW");
+    start_wall = now && *now ? atof(now) : kp_utc();
+    start_mono = kp_mono();
+}
+
+double k_now(void) { start(); return k_sim > 0 ? sim_t : kp_mono(); }
+double k_wall(void)
+{
+    start();
+    if (k_sim > 0) return start_wall + sim_t;
+    const char *now = getenv("APP_NOW");
+    if (now && *now) return start_wall + (kp_mono() - start_mono);
+    return kp_utc();
+}
+void k_advance(double dt) { sim_t += dt; }
+
+int64_t k_days_from_civil(int y, int m, int d)
+{
+    y -= m <= 2;
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const unsigned yoe = (unsigned)(y - era * 400);
+    const unsigned doy = (153u * (unsigned)(m + (m > 2 ? -3 : 9)) + 2) / 5 + (unsigned)d - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int64_t)doe - 719468;
+}
+
+void k_local(double wall, ktm *t)
+{
+    double local = wall + kp_utc_offset(wall);
+    int64_t days = (int64_t)floor(local / 86400.0);
+    double secs = local - (double)days * 86400.0;
+    /* civil_from_days (Howard Hinnant) */
+    int64_t z = days + 719468, era = (z >= 0 ? z : z - 146096) / 146097;
+    unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    int y = (int)(yoe + era * 400);
+    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+    unsigned d = doy - (153 * mp + 2) / 5 + 1, m = mp < 10 ? mp + 3 : mp - 9;
+    y += m <= 2;
+    t->year = y; t->mon = (int)m; t->mday = (int)d;
+    int s = (int)secs;
+    t->hour = s / 3600; t->min = s / 60 % 60; t->sec = s % 60;
+    t->yday = (int)(days - k_days_from_civil(y, 1, 1));
+    t->wday = (int)((days % 7 + 11) % 7);         /* 0 Monday (Python's tm_wday) */
+}
+
+/* ================================================================ randomness: SplitMix64 */
+void k_seed(krng *r, uint64_t seed) { r->s = seed; }
+static uint64_t next64(krng *r)
+{
+    uint64_t z = (r->s += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
+}
+uint32_t k_u32(krng *r) { return (uint32_t)(next64(r) >> 32); }
+double k_random(krng *r) { return (double)(next64(r) >> 11) * (1.0 / 9007199254740992.0); }
+double k_uniform(krng *r, double a, double b) { return a + (b - a) * k_random(r); }
+int k_randrange(krng *r, int a, int b) { return b <= a ? a : a + (int)(k_random(r) * (b - a)); }
+int k_randint(krng *r, int a, int b) { return k_randrange(r, a, b + 1); }
+
+/* ================================================================ settings files */
+void k_conf_read(kconf *c, const char *name)
+{
+    char buf[1024];
+    c->n = 0;
+    int len = kp_load(name, buf, sizeof buf - 1);
+    if (len <= 0) return;
+    buf[len] = 0;
+    for (char *line = strtok(buf, "\n"); line && c->n < KCONF_MAX; line = strtok(NULL, "\n")) {
+        char *hash = strchr(line, '#'); if (hash) *hash = 0;
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = 0;
+        char *k = line, *v = eq + 1;
+        while (*k == ' ') k++;
+        while (*v == ' ') v++;
+        for (char *e = k + strlen(k); e > k && (e[-1] == ' ' || e[-1] == '\r'); ) *--e = 0;
+        for (char *e = v + strlen(v); e > v && (e[-1] == ' ' || e[-1] == '\r'); ) *--e = 0;
+        snprintf(c->key[c->n], sizeof c->key[0], "%s", k); snprintf(c->val[c->n], sizeof c->val[0], "%s", v); c->n++;
+    }
+}
+
+const char *k_conf_get(const kconf *c, const char *key, const char *dflt)
+{
+    for (int i = 0; i < c->n; i++) if (!strcmp(c->key[i], key)) return c->val[i];
+    return dflt;
+}
+
+void k_conf_set(kconf *c, const char *name, const char *key, const char *val)
+{
+    int i = 0;
+    while (i < c->n && strcmp(c->key[i], key)) i++;
+    if (i == c->n) { if (c->n == KCONF_MAX) return; c->n++; snprintf(c->key[i], sizeof c->key[0], "%s", key); }
+    snprintf(c->val[i], sizeof c->val[0], "%s", val);
+    char buf[KCONF_MAX * 70]; int len = 0;
+    for (int j = 0; j < c->n; j++) len += snprintf(buf + len, sizeof buf - (size_t)len, "%s=%s\n", c->key[j], c->val[j]);
+    kp_save(name, buf, len);
+}
+
+static int minutes(const char *t, int dflt)
+{
+    int h, m;
+    return t && sscanf(t, "%d:%d", &h, &m) == 2 ? h * 60 + m : dflt;
+}
+
+bool k_is_night(const kconf *device, double wall)
+{
+    ktm t; k_local(wall, &t);
+    int m = t.hour * 60 + t.min;
+    int s = minutes(k_conf_get(device, "NIGHT_START", NULL), 21 * 60), e = minutes(k_conf_get(device, "NIGHT_END", NULL), 7 * 60);
+    return s > e ? (m >= s || m < e) : (s <= m && m < e);
+}
+
+/* ================================================================ touch (appkit.Presses) */
+int k_presses(kpresses *p, kpress *out, int max)
+{
+    int n = 0, x, y;
+    double now = k_now();
+    bool down = kp_touch(&x, &y);
+    if (down && !p->was) { p->down = true; p->moved = false; p->t0 = now; p->x0 = p->lx = x; p->y0 = p->ly = y; }
+    else if (down && p->down) {
+        if (abs(x - p->x0) + abs(y - p->y0) > 12) p->moved = true;
+        if (p->moved && (x != p->lx || y != p->ly) && n < max) out[n++] = (kpress){ K_DRAG, x, y, x - p->lx, y - p->ly };
+        p->lx = x; p->ly = y;
+    } else if (!down && p->was && p->down) {
+        double held = now - p->t0;
+        p->down = false;
+        if (held < 0.8 && !p->moved && n < max) out[n++] = (kpress){ K_TAP, p->lx, p->ly, 0, 0 };
+    }
+    p->was = down;
+    if (p->down && !p->moved && now - p->t0 >= K_HOLD_SECS) { p->down = false; if (n < max) out[n++] = (kpress){ K_HOLD, 0, 0, 0, 0 }; }
+    return n;
+}
+
+float k_hold_frac(const kpresses *p)
+{
+    if (!p->down || p->moved) return 0;
+    float k = (float)((k_now() - p->t0 - K_TAP_SECS) / (K_HOLD_SECS - K_TAP_SECS));
+    return k < 0 ? 0 : k > 1 ? 1 : k;
+}
+
+/* ================================================================ pages (appkit.page_of_buttons, fit_label, ButtonTaps) */
+#define PAGE_BG 0x12151Cu
+#define BUTTON_LOW 0x303848u
+#define TEXT 0xF5F7FAu
+#define FAINT 0x828C9Eu
+
+/* label on one line at the largest size from 22 down to 14 that fits, else two lines, else cut short with "…" */
+static int fit_label(const char *label, float width, float height, char lines[2][96], const kfont **font)
+{
+    static const int one[] = { 22, 20, 18, 16, 14 }, two[] = { 18, 16, 14 };
+    for (int i = 0; i < 5; i++) {
+        const kfont *f = k_font(one[i], true);
+        if (k_textlength(f, label) <= width && one[i] * 1.2f <= height) { *font = f; snprintf(lines[0], 96, "%s", label); return 1; }
+    }
+    for (int i = 0; i < 3; i++) {
+        const kfont *f = k_font(two[i], true);
+        if (two[i] * 2.4f + 2 > height) continue;
+        char l[4][96]; int n = k_wrap(label, f, width, l, 4);
+        if (n <= 2 && k_textlength(f, l[0]) <= width && (n < 2 || k_textlength(f, l[1]) <= width)) {
+            *font = f; for (int j = 0; j < n; j++) strcpy(lines[j], l[j]);
+            return n;
+        }
+    }
+    const kfont *f = k_font(14, true);
+    char s[96]; snprintf(s, sizeof s, "%s", label);
+    size_t len = strlen(s);
+    char t[100];
+    for (;;) { snprintf(t, sizeof t, "%s\xE2\x80\xA6", s); if (!len || k_textlength(f, t) <= width) break; s[--len] = 0; while (len && (s[len - 1] & 0xC0) == 0x80) s[--len] = 0; }
+    if (len < strlen(label)) { while (len && s[len - 1] == ' ') s[--len] = 0; snprintf(lines[0], 96, "%s\xE2\x80\xA6", s); }
+    else snprintf(lines[0], 96, "%s", s);
+    *font = f;
+    return 1;
+}
+
+void k_page(kimg *im, const char *title, const char *sub, const kbutton *b, int n, uint32_t accent, uint32_t accent_text,
+            int cols, int boxes[][4])
+{
+    k_fill(im, PAGE_BG);
+    k_text(im, KIT_W / 2, 40, title, k_font(30, true), TEXT, "mm");
+    if (sub) k_text(im, KIT_W / 2, 74, sub, k_font(16, false), FAINT, "mm");
+    int top = sub ? 96 : 84, rows = (n + cols - 1) / cols;
+    int pitch = (KIT_H - top - 8) / (rows > 1 ? rows : 1); if (pitch > 66) pitch = 66;
+    int bw = cols == 1 ? 440 : (KIT_W - 40 - (cols - 1) * 14) / cols; if (cols > 1 && bw > 230) bw = 230;
+    int gap = 14, x0 = (KIT_W - cols * bw - (cols - 1) * gap) / 2;
+    for (int i = 0; i < n; i++) {
+        int r = i / cols, c = i % cols;
+        int *bx = boxes[i];
+        bx[0] = x0 + c * (bw + gap); bx[1] = top + r * pitch; bx[2] = bx[0] + bw; bx[3] = bx[1] + pitch - 10;
+        bool gold = !strcmp(b[i].key, "close");
+        k_rrect(im, bx[0], bx[1], bx[2], bx[3], 14, gold ? accent : BUTTON_LOW);
+        char lines[2][96]; const kfont *f;
+        int nl = fit_label(b[i].label, bw - 28, bx[3] - bx[1] - 6, lines, &f);
+        k_text_lines(im, (bx[0] + bx[2]) / 2.0f, (bx[1] + bx[3]) / 2.0f, lines, nl, f, gold ? accent_text : TEXT, 2);
+    }
+}
+
+void k_taps_start(ktaps *t) { t->quiet_until = k_now() + 0.5; t->down_on = -2; int x, y; t->was = kp_touch(&x, &y); }
+
+static int hit(int boxes[][4], int n, int x, int y)
+{
+    for (int i = 0; i < n; i++)
+        if (boxes[i][0] - 8 <= x && x <= boxes[i][2] + 8 && boxes[i][1] - 8 <= y && y <= boxes[i][3] + 8) return i;
+    return -1;
+}
+
+int k_taps_poll(ktaps *t, int boxes[][4], int n)
+{
+    int x, y, out = -1;
+    bool down = kp_touch(&x, &y);
+    double now = k_now();
+    static int lx, ly;
+    if (down) { lx = x; ly = y; }
+    if (down && !t->was) t->down_on = now >= t->quiet_until ? hit(boxes, n, x, y) : -2;     /* (-2: not a press that counts) */
+    else if (!down && t->was) {
+        int was = t->down_on; t->down_on = -2;
+        if (t->quiet_until < now + 0.3) t->quiet_until = now + 0.3;
+        if (was >= 0 && hit(boxes, n, lx, ly) == was) out = was;
+    }
+    t->was = down;
+    return out;
+}
+
+/* ================================================================ the sky (astro.py) */
+#define RAD (M_PI / 180)
+#define OBLIQUITY (23.43928 * RAD)
+static double jd(double t) { return t / 86400.0 + 2440587.5; }
+
+static void earth(double T, double *x, double *y, double *z)
+{
+    /* JPL's elements for 1800-2050, the Earth-Moon barycentre */
+    double a = 1.00000261 + 0.00000562 * T, e = 0.01671123 - 0.00004392 * T, i = (-0.00001531 - 0.01294668 * T) * RAD;
+    double L = 100.46457166 + 35999.37244981 * T, wbar = 102.93768193 + 0.32327364 * T, node = 0;
+    double M = fmod(L - wbar, 360) * RAD, w = (wbar - node) * RAD, E = M + e * sin(M);
+    for (int k = 0; k < 6; k++) E -= (E - e * sin(E) - M) / (1 - e * cos(E));
+    double xp = a * (cos(E) - e), yp = a * sqrt(1 - e * e) * sin(E);
+    double cw = cos(w), sw = sin(w), cn = cos(node), sn = sin(node), ci = cos(i), si = sin(i);
+    *x = (cw * cn - sw * sn * ci) * xp + (-sw * cn - cw * sn * ci) * yp;
+    *y = (cw * sn + sw * cn * ci) * xp + (-sw * sn + cw * cn * ci) * yp;
+    *z = (sw * si) * xp + (cw * si) * yp;
+}
+
+static void ecl_to_radec(double x, double y, double z, double *ra, double *dec)
+{
+    double ye = y * cos(OBLIQUITY) - z * sin(OBLIQUITY), ze = y * sin(OBLIQUITY) + z * cos(OBLIQUITY);
+    *ra = fmod(atan2(ye, x) / RAD + 360, 360);
+    *dec = atan2(ze, hypot(x, ye)) / RAD;
+}
+
+void k_sun(double t, double *ra, double *dec, double *lon)
+{
+    double x, y, z, T = (jd(t) - 2451545.0) / 36525;
+    earth(T, &x, &y, &z);
+    ecl_to_radec(-x, -y, -z, ra, dec);
+    *lon = fmod(atan2(-y, -x) / RAD + 360, 360);
+}
+
+void k_moon(double t, double *ra, double *dec, double *lon)
+{
+    double d = jd(t) - 2451545.0;
+    double L = 218.316 + 13.176396 * d, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.229350 * d) * RAD;
+    double D = (297.850 + 12.190749 * d) * RAD, Ms = (357.529 + 0.98560028 * d) * RAD;
+    double lo = L + 6.289 * sin(M) + 1.274 * sin(2 * D - M) + 0.658 * sin(2 * D) + 0.214 * sin(2 * M) - 0.186 * sin(Ms) - 0.114 * sin(2 * F);
+    double la = 5.128 * sin(F) + 0.281 * sin(M + F) + 0.278 * sin(M - F) + 0.173 * sin(2 * D - F);
+    double lr = lo * RAD, br = la * RAD;
+    ecl_to_radec(cos(br) * cos(lr), cos(br) * sin(lr), sin(br), ra, dec);
+    *lon = fmod(fmod(lo, 360) + 360, 360);
+}
+
+void k_moon_phase(double t, double *lit, bool *waxing)
+{
+    double ra, dec, ls, lm;
+    k_sun(t, &ra, &dec, &ls); k_moon(t, &ra, &dec, &lm);
+    double el = fmod(lm - ls + 360, 360);
+    *lit = (1 - cos(el * RAD)) / 2; *waxing = el < 180;
+}
+
+void k_altaz(double t, double lat, double lon, double ra, double dec, double *alt, double *az)
+{
+    double lst = fmod(280.46061837 + 360.98564736629 * (jd(t) - 2451545.0) + lon, 360);
+    double h = (lst - ra) * RAD, dr = dec * RAD, la = lat * RAD;
+    double sa = sin(dr) * sin(la) + cos(dr) * cos(la) * cos(h);
+    *alt = asin(sa < -1 ? -1 : sa > 1 ? 1 : sa) / RAD;
+    *az = fmod(atan2(-sin(h) * cos(dr), cos(la) * sin(dr) - sin(la) * cos(dr) * cos(h)) / RAD + 360, 360);
+}

@@ -1,0 +1,132 @@
+/* kit: words in DejaVu Sans (kit/fonts/dejavu.c), measured and placed as Pillow's basic layout does on the board:
+ * whole-pixel advances (FreeType's hinted ones), the old 'kern' table's kerning, the ascent and descent rounded up. */
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include "kit.h"
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#define STBTT_STATIC
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "third_party/stb_truetype.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+extern const unsigned char kit_font_regular[], kit_font_bold[];
+
+struct kfont { const stbtt_fontinfo *info; float scale; int size, asc, desc, a_top; bool bold; };
+
+static stbtt_fontinfo faces[2];
+static bool faces_ok[2];
+#define FONTS 24
+static struct kfont fonts[FONTS];
+static int nfonts;
+
+kfont *k_font(int size, bool bold)
+{
+    for (int i = 0; i < nfonts; i++) if (fonts[i].size == size && fonts[i].bold == bold) return &fonts[i];
+    if (!faces_ok[bold]) {
+        const unsigned char *data = bold ? kit_font_bold : kit_font_regular;
+        stbtt_InitFont(&faces[bold], data, stbtt_GetFontOffsetForIndex(data, 0));
+        faces_ok[bold] = true;
+    }
+    struct kfont *f = nfonts < FONTS ? &fonts[nfonts++] : &fonts[FONTS - 1];
+    f->info = &faces[bold]; f->size = size; f->bold = bold;
+    f->scale = stbtt_ScaleForMappingEmToPixels(f->info, (float)size);
+    int asc, desc, gap;
+    stbtt_GetFontVMetrics(f->info, &asc, &desc, &gap);
+    f->asc = (int)ceilf(asc * f->scale); f->desc = (int)ceilf(-desc * f->scale);
+    return f;
+}
+
+int k_ascent(const kfont *f) { return f->asc; }
+
+/* the next character of UTF-8 text (0 at the end) */
+static int next_char(const char **s)
+{
+    const unsigned char *p = (const unsigned char *)*s;
+    int c = *p;
+    if (!c) return 0;
+    int n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+    if (n > 1) { c &= 0x3F >> (n - 1); for (int i = 1; i < n && p[i]; i++) c = c << 6 | (p[i] & 0x3F); }
+    *s += n;
+    return c;
+}
+
+static int advance(const kfont *f, int glyph) { int adv, lsb; stbtt_GetGlyphHMetrics(f->info, glyph, &adv, &lsb); return (int)lroundf(adv * f->scale); }
+static int kern(const kfont *f, int a, int b) { return a ? (int)lroundf(stbtt_GetGlyphKernAdvance(f->info, a, b) * f->scale) : 0; }
+
+float k_textlength(const kfont *f, const char *s)
+{
+    int w = 0, prev = 0, c;
+    while ((c = next_char(&s))) {
+        int g = stbtt_FindGlyphIndex(f->info, c);
+        w += kern(f, prev, g) + advance(f, g);
+        prev = g;
+    }
+    return (float)w;
+}
+
+static void blend(kimg *im, int x, int y, uint32_t c, int cov)
+{
+    if (x < 0 || y < 0 || x >= im->w || y >= im->h || !cov) return;
+    if (im->px) { uint32_t *p = &im->px[(size_t)y * im->stride + x]; *p = cov >= 255 ? c : k_mix(*p, c, cov / 255.0f); }
+    else { uint8_t *p = &im->a[(size_t)y * im->stride + x]; *p = (uint8_t)(*p + ((int)(c & 255) - *p) * cov / 255); }
+}
+
+void k_text(kimg *im, float x, float y, const char *s, const kfont *f, uint32_t c, const char *anchor)
+{
+    char h = anchor && anchor[0] ? anchor[0] : 'l', v = anchor && anchor[1] ? anchor[1] : 'a';
+    if (h == 'm') x -= k_textlength(f, s) / 2;
+    else if (h == 'r') x -= k_textlength(f, s);
+    float base = v == 's' ? y : v == 'm' ? y + (f->asc - f->desc) / 2.0f : v == 'd' ? y - f->desc : y + f->asc;
+    int pen = (int)lroundf(x), by = (int)lroundf(base), prev = 0, ch;
+    unsigned char buf[96 * 96];
+    while ((ch = next_char(&s))) {
+        int g = stbtt_FindGlyphIndex(f->info, ch);
+        pen += kern(f, prev, g); prev = g;
+        int x0, y0, x1, y1;
+        stbtt_GetGlyphBitmapBox(f->info, g, f->scale, f->scale, &x0, &y0, &x1, &y1);
+        int w = x1 - x0, hh = y1 - y0;
+        if (w > 0 && hh > 0 && w * hh <= (int)sizeof buf) {
+            stbtt_MakeGlyphBitmap(f->info, buf, w, hh, w, f->scale, f->scale, g);
+            for (int j = 0; j < hh; j++) for (int i = 0; i < w; i++) blend(im, pen + x0 + i, by + y0 + j, c, buf[j * w + i]);
+        }
+        pen += advance(f, g);
+    }
+}
+
+void k_text_lines(kimg *im, float x, float y, char lines[][96], int n, const kfont *f, uint32_t c, int spacing)
+{
+    /* (Pillow's multiline_text: lines the height of an "A" plus spacing apart, the block centred on y) */
+    int x0, y0, x1, y1, g = stbtt_FindGlyphIndex(f->info, 'A');
+    stbtt_GetGlyphBitmapBox(f->info, g, f->scale, f->scale, &x0, &y0, &x1, &y1);
+    float pitch = f->asc + y1 + spacing;                         /* (the A's bottom, from the top of the line: asc + its baseline offset) */
+    float top = y - (n - 1) * pitch / 2;
+    for (int i = 0; i < n; i++) k_text(im, x, top + i * pitch, lines[i], f, c, "mm");
+}
+
+int k_wrap(const char *text, const kfont *f, float width, char lines[][96], int max)
+{
+    int n = 0; char line[96] = "", word[96];
+    const char *p = text;
+    for (;;) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        int k = 0;
+        while (*p && *p != ' ' && k < 95) word[k++] = *p++;
+        word[k] = 0;
+        char t[200];
+        if (line[0]) { strcpy(t, line); strcat(t, " "); strcat(t, word); } else strcpy(t, word);
+        if (line[0] && k_textlength(f, t) > width) {
+            if (n < max) strcpy(lines[n], line);
+            n++; strcpy(line, word);
+        } else { strncpy(line, t, 95); line[95] = 0; }
+    }
+    if (line[0]) { if (n < max) strcpy(lines[n], line); n++; }
+    return n < max ? n : max;
+}

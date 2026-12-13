@@ -17,7 +17,7 @@ endforeach()
 set(CPU -mcpu=cortex-m7 -mthumb -mfpu=fpv5-sp-d16 -mfloat-abi=hard)
 add_compile_options(${CPU} -O2 -g3 -ffunction-sections -fdata-sections -Wall
                     $<$<COMPILE_LANGUAGE:ASM>:-x$<SEMICOLON>assembler-with-cpp>)
-add_compile_definitions(STM32F746xx USE_HAL_DRIVER LV_CONF_INCLUDE_SIMPLE SEGGER_RTT_SECTION=".rtt" BUFFER_SIZE_UP=16384
+add_compile_definitions(STM32F746xx USE_HAL_DRIVER LV_CONF_INCLUDE_SIMPLE SEGGER_RTT_SECTION=".rtt" BUFFER_SIZE_UP=16384 BUFFER_SIZE_DOWN=128
                         $<$<BOOL:${WITH_DISPLAY}>:WITH_DISPLAY=1>
                         USE_DMA2D=$<BOOL:${USE_DMA2D}>)
 include_directories(src board
@@ -34,7 +34,7 @@ if(APP STREQUAL "cruise")
     # the cruise: the Linux app's drawing engine, built for the MCU, and a C port of its countdown loop
     set(VACFX ${CMAKE_SOURCE_DIR}/../apps/system/fx/vacfx.c)
     file(GLOB CRUISE_SRC src/cruise/*.c)
-    add_executable(cruise.elf ${CRUISE_SRC} ${VACFX} src/hw/hw_display.c src/hw/hw_touch.c
+    add_executable(cruise.elf ${CRUISE_SRC} ${VACFX} src/hw/hw_display.c src/hw/hw_present.c src/hw/hw_touch.c
         src/hw/hw_rtc.c board/open746i_c.c
         ${TP}/cmsis-f7/Source/Templates/gcc/startup_stm32f746xx.s
         ${TP}/cmsis-f7/Source/Templates/system_stm32f7xx.c
@@ -51,6 +51,34 @@ if(APP STREQUAL "cruise")
         COMMAND ${CMAKE_SIZE} cruise.elf
         # flash above 128 KB holds the cards (src/cruise/cruise_mem.h)
         COMMAND sh ${CMAKE_SOURCE_DIR}/tools/check_size.sh cruise.bin 131072)
+    return()
+endif()
+
+if(APP STREQUAL "antfarm")
+    # a kids' app: its C version (apps/antfarm/c/) and its per-frame drawing (fx/antfx.c, AFX_PORT: the rows that
+    # change go to src/kids/port.c), on the kit (kit/: Pillow's shapes, the DejaVu fonts, Settings' pages)
+    set(ANT ${CMAKE_SOURCE_DIR}/../apps/antfarm)
+    set(KIT ${CMAKE_SOURCE_DIR}/../kit)
+    execute_process(COMMAND python3 ${ANT}/c/make_facts.py)
+    file(GLOB KIDS_SRC src/kids/*.c)
+    add_executable(antfarm.elf ${KIDS_SRC} ${ANT}/c/antfarm.c ${ANT}/fx/antfx.c
+        ${KIT}/kit.c ${KIT}/draw.c ${KIT}/text.c ${KIT}/fonts/dejavu.c
+        src/hw/hw_display.c src/hw/hw_present.c src/hw/hw_touch.c src/hw/hw_rtc.c board/open746i_c.c
+        ${TP}/cmsis-f7/Source/Templates/gcc/startup_stm32f746xx.s
+        ${TP}/cmsis-f7/Source/Templates/system_stm32f7xx.c
+        ${TP}/rtt/RTT/SEGGER_RTT.c ${TP}/rtt/RTT/SEGGER_RTT_printf.c
+        ${TP}/rtt/RTT/SEGGER_RTT_ASM_ARMv7M.S)
+    set_source_files_properties(${ANT}/fx/antfx.c ${KIT}/draw.c PROPERTIES COMPILE_OPTIONS "-O3")
+    set_source_files_properties(${ANT}/fx/antfx.c PROPERTIES COMPILE_DEFINITIONS "AFX_PORT;AFX_OV_ROWS=96")
+    target_include_directories(antfarm.elf PRIVATE src/kids src ${KIT})
+    target_link_libraries(antfarm.elf hal m)
+    target_link_options(antfarm.elf PRIVATE ${CPU} -T${CMAKE_SOURCE_DIR}/ld/stm32f746ig.ld -u _printf_float
+        -Wl,--gc-sections -Wl,-Map=antfarm.map -Wl,--print-memory-usage --specs=nano.specs --specs=nosys.specs)
+    add_custom_command(TARGET antfarm.elf POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary antfarm.elf antfarm.bin
+        COMMAND ${CMAKE_SIZE} antfarm.elf
+        # (the app's files are in the flash from 512 KB: src/kids/kids_mem.h)
+        COMMAND sh ${CMAKE_SOURCE_DIR}/tools/check_size.sh antfarm.bin 524288)
     return()
 endif()
 

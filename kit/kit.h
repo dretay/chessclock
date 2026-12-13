@@ -1,0 +1,116 @@
+/*
+ * kit: what the kids' apps share, in C, for the builds without Python: the Mac's native build and the
+ * microcontrollers' firmware. The C counterpart of apps/<app>/appkit.py, plus the parts of Pillow the apps
+ * draw with (polygons, ellipses, lines, rounded boxes, gradients, words in the DejaVu fonts).
+ *
+ * Pictures are kimg: 0xRRGGBB pixels (px), or a mask of 0..255 (a, px NULL), with a stride; a picture can
+ * be a view into someone else's pixels (the app's background). The drawing calls take a colour that is a
+ * value 0..255 for a mask, so one drawing goes to a picture and its mask alike (antfarm's Words).
+ *
+ * Shapes are drawn without smoothing, as Pillow draws them; pictures that want smooth edges are drawn at
+ * twice the size and halved (k_half), as the Python apps do with a LANCZOS resize.
+ *
+ * Underneath is the platform (kit_port.h): time, touch, files, and putting frames on the screen.
+ */
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#define KIT_W 800
+#define KIT_H 480
+
+/* ---------------------------------------------------------------- pictures */
+typedef struct { int w, h, stride; uint32_t *px; uint8_t *a; } kimg;
+
+kimg k_new(int w, int h);                   /* a picture (black); px NULL if out of memory */
+kimg k_new_mask(int w, int h);              /* a mask (0) */
+kimg k_view(uint32_t *px, int w, int h, int stride);
+kimg k_sub(const kimg *im, int x, int y, int w, int h);   /* a view of part of a picture (clipped) */
+void k_free(kimg *im);
+
+static inline uint32_t k_rgb(int r, int g, int b) { return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b; }
+static inline int k_r(uint32_t c) { return (int)(c >> 16) & 255; }
+static inline int k_g(uint32_t c) { return (int)(c >> 8) & 255; }
+static inline int k_b(uint32_t c) { return (int)c & 255; }
+uint32_t k_mix(uint32_t a, uint32_t b, float t);            /* a to b, t of the way (0..1) */
+
+void k_fill(kimg *im, uint32_t c);
+void k_vgradient(kimg *im, uint32_t top, uint32_t low);     /* top to bottom, the whole picture */
+/* Pillow's shapes; boxes are (x0, y0, x1, y1), both corners inside, as Pillow's. */
+void k_rect(kimg *im, float x0, float y0, float x1, float y1, uint32_t c);
+void k_poly(kimg *im, const float *xy, int n, uint32_t c);                /* filled (n corners) */
+void k_poly_outline(kimg *im, const float *xy, int n, uint32_t c);        /* its edge, 1 px */
+void k_ellipse(kimg *im, float x0, float y0, float x1, float y1, uint32_t c);
+void k_ellipse_outline(kimg *im, float x0, float y0, float x1, float y1, uint32_t c, int width);
+void k_line(kimg *im, const float *xy, int n, float width, uint32_t c);   /* through n points */
+void k_rrect(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c);
+void k_rrect_blend(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int alpha);   /* alpha 0..255 over */
+void k_toward(kimg *im, uint32_t c, float t);                /* every pixel t of the way to c (Image.blend) */
+void k_half(const kimg *src, kimg *dst);                     /* dst: src at half the size, 2x2 averaged */
+void k_paste(kimg *dst, const kimg *src, int x, int y);      /* src's pixels at x, y (clipped) */
+
+/* ---------------------------------------------------------------- words */
+typedef struct kfont kfont;
+kfont *k_font(int size, bool bold);          /* DejaVu Sans (Bold) at size px, as ImageFont.truetype(size) */
+float k_textlength(const kfont *f, const char *s);            /* ImageDraw.textlength (UTF-8) */
+int k_ascent(const kfont *f);
+/* anchor: Pillow's two letters (horizontal l, m, r; vertical a (default), s (baseline), m), e.g. "ls", "mm" */
+void k_text(kimg *im, float x, float y, const char *s, const kfont *f, uint32_t c, const char *anchor);
+/* lines of text, centred on (x, y) (multiline_text, anchor "mm", align "center") */
+void k_text_lines(kimg *im, float x, float y, char lines[][96], int n, const kfont *f, uint32_t c, int spacing);
+/* text in lines no wider than width: how many (at most max), into lines */
+int k_wrap(const char *text, const kfont *f, float width, char lines[][96], int max);
+
+/* ---------------------------------------------------------------- time, real or simulated */
+typedef struct { int year, mon, mday, hour, min, sec, yday, wday; } ktm;
+/* APP_SIM=SECS: simulated time, as fast as it goes, for SECS then stop; APP_NOW=EPOCH: the clock starts then */
+extern double k_sim;
+double k_now(void);                          /* monotonic seconds (simulated under APP_SIM) */
+double k_wall(void);                         /* Unix time */
+void k_advance(double dt);                   /* (simulated time: a frame on) */
+void k_local(double wall, ktm *t);           /* local date and time of day */
+int64_t k_days_from_civil(int y, int m, int d);
+
+/* ---------------------------------------------------------------- randomness (not Python's: its own sequence) */
+typedef struct { uint64_t s; } krng;
+void k_seed(krng *r, uint64_t seed);
+uint32_t k_u32(krng *r);
+double k_random(krng *r);                    /* 0 <= v < 1 */
+double k_uniform(krng *r, double a, double b);
+int k_randrange(krng *r, int a, int b);      /* a <= v < b */
+int k_randint(krng *r, int a, int b);        /* a <= v <= b */
+
+/* ---------------------------------------------------------------- settings files (KEY=VALUE lines) */
+#define KCONF_MAX 16
+typedef struct { int n; char key[KCONF_MAX][24]; char val[KCONF_MAX][40]; } kconf;
+void k_conf_read(kconf *c, const char *name);
+const char *k_conf_get(const kconf *c, const char *key, const char *dflt);
+void k_conf_set(kconf *c, const char *name, const char *key, const char *val);   /* and saved */
+/* the device's settings (night hours, brightness): night by NIGHT_START..NIGHT_END (21:00-7:00) */
+bool k_is_night(const kconf *device, double wall);
+
+/* ---------------------------------------------------------------- touch: presses made into taps and holds */
+typedef struct { int kind; int x, y, dx, dy; } kpress;                  /* kind: K_TAP, K_DRAG, K_HOLD */
+enum { K_TAP = 1, K_DRAG, K_HOLD };
+#define K_HOLD_SECS 2.0
+#define K_TAP_SECS 0.3
+typedef struct { bool down, moved; double t0; int x0, y0, lx, ly; bool was; } kpresses;
+int k_presses(kpresses *p, kpress *out, int max);     /* events since the last call */
+float k_hold_frac(const kpresses *p);
+
+/* ---------------------------------------------------------------- full-screen pages: Settings */
+#define K_PAGE_MAX 10
+typedef struct { const char *key; char label[64]; } kbutton;
+/* The page drawn into im (a whole screen), its boxes into boxes[n][4]. As appkit.page_of_buttons. */
+void k_page(kimg *im, const char *title, const char *sub, const kbutton *b, int n, uint32_t accent, uint32_t accent_text,
+            int cols, int boxes[][4]);
+/* Taps on a page that just opened (appkit.ButtonTaps): the button tapped, or -1 */
+typedef struct { double quiet_until; int down_on; bool was; } ktaps;
+void k_taps_start(ktaps *t);
+int k_taps_poll(ktaps *t, int boxes[][4], int n);
+
+/* ---------------------------------------------------------------- the sky (astro.py: the Sun and the Moon) */
+void k_sun(double t, double *ra, double *dec, double *lon);
+void k_moon(double t, double *ra, double *dec, double *lon);
+void k_moon_phase(double t, double *lit, bool *waxing);
+void k_altaz(double t, double lat, double lon, double ra, double dec, double *alt, double *az);

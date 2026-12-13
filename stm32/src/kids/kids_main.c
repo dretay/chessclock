@@ -1,0 +1,81 @@
+/* A kids' app on the STM32F746 board (APP=antfarm): the board brought up as the cruise does it (src/cruise/
+ * cruise_main.c), then the app's own loop, the same C the Mac's native build runs (apps/antfarm/c/antfarm.c, on
+ * kit/). Everything it needs is in the firmware: no pack to load. The log and the commands: src/kids/port.c. */
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+#include "stm32f7xx_hal.h"
+#include "SEGGER_RTT.h"
+#include "open746i_c.h"
+#include "hw/hw_display.h"
+#include "hw/hw_present.h"
+#include "hw/hw_rtc.h"
+#include "hw/hw_touch.h"
+#include "kids_mem.h"
+
+int antfarm_main(void);
+static void clock_216mhz(void);
+static void cycles_on(void) { CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; DWT->LAR = 0xC5ACCE55; DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; }
+
+int main(void)
+{
+    SEGGER_RTT_Init();
+    setvbuf(stdout, NULL, _IONBF, 0);
+    SCB_EnableICache();
+    SCB_EnableDCache();
+    HAL_Init();
+    clock_216mhz();
+    cycles_on();
+    printf("\nantfarm-f746: %u MHz\n", (unsigned)(HAL_RCC_GetHCLKFreq() / 1000000));
+
+    if (!hw_sdram_init(HW_SDRAM_CACHED_FB_UNCACHED) || !hw_sdram_check(0, KIDS_HEAP_END - SDRAM_BASE)) { printf("SDRAM failed\n"); for (;;) {} }
+    memset((void *)KIDS_FB, 0, PANEL_W * PANEL_H * 2);
+    if (!hw_ltdc_init((void *)KIDS_FB, LTDC_PIXEL_FORMAT_RGB565, 0, 0, PANEL_W, PANEL_H)) { printf("LTDC failed\n"); for (;;) {} }
+    hw_touch_init();
+    const bool kept = hw_rtc_init();
+    if (!kept) {
+        const hw_time_t r = { 2026, 12, 13, 12, 0, 0 }; hw_rtc_set(&r);
+        printf("antfarm: the clock wasn't set: it starts at 2026-12-13 12:00 (set it: now YYYY-MM-DD HH:MM)\n");
+    }
+    { hw_time_t r; hw_rtc_get(&r); printf("antfarm: clock %04d-%02d-%02d %02d:%02d:%02d%s\n", r.y, r.mo, r.d, r.h, r.mi, r.s, kept ? " (kept)" : ""); }
+
+    const uint32_t t0 = HAL_GetTick();
+    printf("antfarm: starting\n");
+    antfarm_main();
+    printf("antfarm: stopped after %u s\n", (unsigned)((HAL_GetTick() - t0) / 1000));
+    for (;;) {}
+}
+
+/* HSE 8 MHz -> PLL 432 MHz -> 216 MHz (as the cruise) */
+static void clock_216mhz(void)
+{
+    __HAL_RCC_PWR_CLK_ENABLE();
+    __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+    RCC_OscInitTypeDef osc = {0};
+    osc.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+    osc.HSEState = RCC_HSE_ON;
+    osc.PLL.PLLState = RCC_PLL_ON;
+    osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+    osc.PLL.PLLM = BOARD_HSE_HZ / 1000000;
+    osc.PLL.PLLN = 432;
+    osc.PLL.PLLP = RCC_PLLP_DIV2;
+    osc.PLL.PLLQ = 9;
+    if (HAL_RCC_OscConfig(&osc) != HAL_OK) for (;;) {}
+    if (HAL_PWREx_EnableOverDrive() != HAL_OK) for (;;) {}
+    RCC_ClkInitTypeDef clk = {0};
+    clk.ClockType = RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+    clk.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
+    clk.AHBCLKDivider = RCC_SYSCLK_DIV1;
+    clk.APB1CLKDivider = RCC_HCLK_DIV4;
+    clk.APB2CLKDivider = RCC_HCLK_DIV2;
+    if (HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_7) != HAL_OK) for (;;) {}
+}
+
+void SysTick_Handler(void) { HAL_IncTick(); }
+
+void HardFault_Handler(void)
+{
+    SEGGER_RTT_printf(0, "HardFault: CFSR %08x HFSR %08x MMFAR %08x BFAR %08x\n",
+                      (unsigned)SCB->CFSR, (unsigned)SCB->HFSR, (unsigned)SCB->MMFAR, (unsigned)SCB->BFAR);
+    for (;;) {}
+}

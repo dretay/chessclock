@@ -33,5 +33,5 @@ const pack_header_t *pack_get_flash(void);   /* the flash pack (the cards), or N
 
 /* Send what the engine changed since the last call to the panel: waits until the scan-out is clear of it,
  * then has the DMA2D convert it (XRGB -> RGB565) into the panel's buffer. */
-typedef struct { uint32_t wait_us, copy_us, rows, px, across_us, dma_wait_us; } present_stats_t;
+#include "hw/hw_present.h"                /* present_stats_t */
 void vfx_mcu_present(present_stats_t *acc);

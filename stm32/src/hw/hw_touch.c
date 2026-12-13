@@ -126,7 +126,16 @@ bool hw_touch_init(void)
         addr = 0x38;
         if (xfer(0xA3, 0, id, 1, false)) { chip = FT5X06; SEGGER_RTT_printf(0, "touch: FocalTech, id 0x%x\n", id[0]); }
     }
-    if (chip == NONE) SEGGER_RTT_printf(0, "touch: no controller answers\n");
+    if (chip == NONE) {                                      /* (what the bus says: a cable, or another chip?) */
+        SEGGER_RTT_printf(0, "touch: no controller answers; lines SCL %d SDA %d INT %d RST %d\n", HAL_GPIO_ReadPin(PORT, SCL) == GPIO_PIN_SET,
+                          sda_in(), HAL_GPIO_ReadPin(PORT, INT) == GPIO_PIN_SET, HAL_GPIO_ReadPin(PORT, RST) == GPIO_PIN_SET);
+        int found = 0;
+        for (int a = 0x08; a < 0x78; a++) {
+            start(); const bool ack = put((uint8_t)(a << 1 | 1)); if (ack) get(false); stop();
+            if (ack) { SEGGER_RTT_printf(0, "touch: something answers at 0x%x\n", a); found++; }
+        }
+        if (!found) SEGGER_RTT_printf(0, "touch: nothing on the bus answers (is the panel's cable in?)\n");
+    }
     return chip != NONE;
 }
 

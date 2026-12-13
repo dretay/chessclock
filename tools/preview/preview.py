@@ -3,7 +3,7 @@
 screen, and a window (App Preview, tools/preview/viewer.swift) shows that screen and turns the mouse
 into the touchscreen.
 
-    tools/preview/preview.py [APP] [--browser] [--port 8800]
+    tools/preview/preview.py [APP] [--browser] [--port 8800] [--native]
     (APP: castle, cruise, chess, cubes, pinball, or another app; default castle)
 
 The window: menus App (the apps, ⌘1..; Restart ⌘R), Time (time of day; Pretend It's… ⌘D), Data (the
@@ -19,6 +19,8 @@ http://localhost:8800 (the same controls).
 - The page: pick the app; freeze the time of day or pretend it's another date; run the app's
   background job (its live data: ride waits, the ships' schedules) with the Mac's network; the app's log.
 - Settings > Apps opens the real app picker, and starts the app picked, here.
+- --native: the kids' apps that have one run their C version instead (apps/APP/c/, on kit/: what runs on a
+  microcontroller), built with its c/build.sh each start; a change to it or to kit/ restarts it too.
 
 The chess clock draws with the DejaVu fonts, as on the board: they're copied once from the board's
 build tree (tools/build/build.sh's licheepi-out volume), or FBCLOCK_FONTS names a folder with them.
@@ -50,6 +52,14 @@ KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "ant
              "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL"),
              "pinball": ("pinball.py", "pinballfx.c", "PINBALL"), "planetarium": ("planetarium.py", "kidfx.c", "PLANET")}
 SHARED_SOURCES = {"pinball": ("marbles",)}
+KIT = os.path.join(REPO, "kit")
+NATIVE = False                                 # (--native: the C versions of the apps that have one)
+
+
+def native_build(app):
+    """The app's C version's build script (apps/APP/c/build.sh), when --native and it has one."""
+    script = os.path.join(APPS, app, "c", "build.sh")
+    return script if NATIVE and os.path.exists(script) else None
 
 
 def manifest(app):
@@ -171,7 +181,7 @@ class Preview:
     # ---------------------------------------------------------------- running
     def source_stamp(self):
         sources = (os.path.join(APPS, name) for name in (self.app, *SHARED_SOURCES.get(self.app, ())))
-        return newest(*sources, RUNTIME, SYSTEM, os.path.join(TRIALS, self.app))
+        return newest(*sources, RUNTIME, SYSTEM, os.path.join(TRIALS, self.app), *([KIT] if native_build(self.app) else []))
 
     def env(self, app):
         e = dict(os.environ, APP_DATA=os.path.join(STATE, "data", app), APP_PICKER=os.path.join(HERE, "pick"),
@@ -204,6 +214,12 @@ class Preview:
                 if r.returncode: self.say("compiling the puzzle's drawing failed:\n" + r.stderr[-1500:]); return None
             e.update(CUBES_FB=FB, CUBES_LIB=lib, CUBES_FONTS=FONTS, VACATION_TOUCH_PIPE=PIPE, APP_SYSTEM=SYSTEM)
             return [sys.executable, os.path.join(APPS, "cubes", "cubes.py")], e
+        if app in KIDS_APPS and native_build(app):  # (--native: the app's C version, the same screen and touch)
+            prefix = KIDS_APPS[app][2]
+            r = subprocess.run([native_build(app)], capture_output=True, text=True)
+            if r.returncode: self.say("building %s's C version failed:\n" % app + (r.stderr or r.stdout)[-1500:]); return None
+            e.update({prefix + "_FB": FB, "VACATION_TOUCH_PIPE": PIPE})
+            return [r.stdout.split()[-1]], e
         if app in KIDS_APPS:                       # (the kids' apps: a C drawing library each, appkit's environment)
             if not self.fonts(): return None
             prog, c_src, prefix = KIDS_APPS[app]
@@ -993,7 +1009,9 @@ def main():
     port = int(a[a.index("--port") + 1]) if "--port" in a else 8800
     if "--port" in a: i = a.index("--port"); del a[i:i + 2]
     browser = "--browser" in a
-    a = [x for x in a if x != "--browser"]
+    global NATIVE
+    NATIVE = "--native" in a
+    a = [x for x in a if x not in ("--browser", "--native")]
     if any(x.startswith("-") for x in a): sys.exit(__doc__)
     app = a[0] if a else "castle"
     if app not in dict(apps()): sys.exit("no app %s to preview (%s)" % (app, ", ".join(x for x, _ in apps())))
