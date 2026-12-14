@@ -158,7 +158,7 @@ BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y
 # BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_NETWORK is not set
 
 #
-# SSH for the developer (board/pi0w/rootfs-overlay/etc/init.d/S50dropbear; the only console with the LCD):
+# SSH for the developer (board/licheepi_nano/rootfs-overlay/etc/init.d/S50dropbear; the only console with the LCD):
 # dropbear, only while the device is in developer mode; root's password until a key is added
 # (tools/board/ssh_setup.py), then keys only
 #

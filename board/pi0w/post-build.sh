@@ -13,15 +13,4 @@ sed -i '/^# Put a getty on the serial port/a ::respawn:/usr/sbin/serial-shell tt
 echo pi0w > "${TARGET_DIR}/etc/board"
 # - the Nano's WiFi (an ESP32 on SPI, package/esp-hosted-nano) isn't in this build: this board's own WiFi is
 #   S35wifi from board/pi0w/rootfs-overlay
-# - root's ~/.ssh on the apps partition (the root filesystem is read-only): SSH's authorized keys
-#   (S50dropbear, tools/board/ssh_setup.py)
-rm -rf "${TARGET_DIR}/root/.ssh"
-ln -sfn /apps/data/system/ssh "${TARGET_DIR}/root/.ssh"
-# - SSH keys in the image (tools/build/build.sh --ssh-key, by default the Mac's own): /etc/ssh/authorized_keys,
-#   which S50dropbear adds to the apps partition's at boot, so SSH is keys only from the first boot. Taken out
-#   again when a build has none (the target folder stays between builds)
-KEYS="${BR2_EXTERNAL_LICHEEPI_NANO_PATH}/build/ssh/authorized_keys"
-rm -f "${TARGET_DIR}/etc/ssh/authorized_keys"
-if [ -s "${KEYS}" ]; then
-	install -D -m 0644 "${KEYS}" "${TARGET_DIR}/etc/ssh/authorized_keys"
-fi
+# - (SSH's keys: board/licheepi_nano/post-build.sh, before this)

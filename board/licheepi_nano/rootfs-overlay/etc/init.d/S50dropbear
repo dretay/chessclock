@@ -1,18 +1,22 @@
 #!/bin/sh
 #
 # SSH, for the developer (in place of Buildroot's own S50dropbear): dropbear, only while the device is in
-# developer mode. Until a key is in /apps/data/system/ssh/authorized_keys, root's password logs in (the
-# initial one, "root": configs/pi0w_defconfig), once, to add one (tools/board/ssh_setup.py ADDRESS); with
-# a key there, keys only: no passwords at all. (The password itself stays in the read-only /etc/shadow,
-# but nothing takes it any more: the consoles are shells without a login.) Both only while
-# the device is in developer mode (no /apps/data/locked: Settings > Device > Developer, or `app unlock`).
-# A loop checks every few seconds and starts or stops it as that changes. Its host key is made the first
-# time and kept on the apps partition, so the Mac knows it across base updates. Physical access stays the
-# trust otherwise: the consoles (USB, the header UART) are root shells without a password, as on the Nano.
+# developer mode (no /apps/data/locked: Settings > Device > Developer, or `app unlock`). In every board's
+# image that has a network: the Pis', and the Nano's WiFi build (tools/build/buildroot-make.sh); the
+# Nano's without WiFi leaves it out. A loop checks every few seconds and starts or stops it as that changes.
+#
+# Logins: with a key in /apps/data/system/ssh/authorized_keys, keys only, no passwords at all. Without one,
+# root's password, if root has one: the Pis' initial one, "root" (configs/pi0w_defconfig), once, to add a
+# key (tools/board/ssh_setup.py ADDRESS). The Nano's root has none (its consoles are always there to add a
+# key: tools/board/ssh_setup.py over USB), so there the server waits for a key. (The password itself stays
+# in the read-only /etc/shadow, but nothing takes it once there's a key: the consoles are shells without a
+# login.) Its host key is made the first time and kept on the apps partition, so the Mac knows it across
+# base updates. Physical access stays the trust otherwise: the consoles (USB, the header UART) are root
+# shells without a password.
 # Keys built into the image (/etc/ssh/authorized_keys: tools/build/build.sh --ssh-key, the Mac's own by
 # default) are added to the apps partition's before anything starts, so such a board is keys only from its
-# first boot and the initial password never works. (Added, never taken away: a key gone from a later image
-# stays until it's taken out of /apps/data/system/ssh/authorized_keys.)
+# first boot and no password ever works. (Added, never taken away: a key gone from a later image stays
+# until it's taken out of /apps/data/system/ssh/authorized_keys.)
 #
 
 KEYS=/apps/data/system/ssh
@@ -33,8 +37,13 @@ add_baked() {
 }
 
 running() { [ -f $PID ] && kill -0 "$(cat $PID)" 2>/dev/null; }
-# keys only once there's a key (a line with one in authorized_keys)
-mode() { grep -qE '^(ssh-|ecdsa-)' $KEYS/authorized_keys 2>/dev/null && echo keys || echo password; }
+# keys only once there's a key (a line with one in authorized_keys); before that root's password, if root
+# has one (not locked: "*" or "!"), else none (not started)
+mode() {
+	if grep -qE '^(ssh-|ecdsa-)' $KEYS/authorized_keys 2>/dev/null; then echo keys
+	elif grep -qE '^root:[^*!:]' /etc/shadow; then echo password
+	else echo none; fi
+}
 
 watch() {
 	baked=
@@ -48,7 +57,9 @@ watch() {
 			if running && [ "$want" != "$(cat $PID.mode 2>/dev/null)" ]; then
 				kill "$(cat $PID)"; rm -f $PID; sleep 1
 			fi
-			if ! running; then
+			if [ "$want" = none ]; then
+				rm -f $PID.mode     # (not started: no key, and no password to add one with)
+			elif ! running; then
 				mkdir -p $KEYS && chmod 700 $KEYS
 				[ -f $HOSTKEY ] || dropbearkey -t ed25519 -f $HOSTKEY >/dev/null 2>&1
 				# -s -g: no password logins at all (with a key); -R not used (the host key's on the apps
@@ -69,6 +80,7 @@ watch() {
 
 case "$1" in
 	start)
+		command -v dropbear >/dev/null || exit 0
 		printf "Starting ssh (developer mode only): "
 		mkdir -p /var/log
 		( watch ) </dev/null >>/var/log/ssh.log 2>&1 &

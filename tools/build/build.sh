@@ -4,7 +4,7 @@
 # between builds instead of in image layers: ~7 GB of disk per kind of build rather than the
 # builder's 100+.
 #
-#   tools/build/build.sh [--wifi] [--app castle|cruise|...] [--fresh]
+#   tools/build/build.sh [--wifi [--ssh-key PATH | --no-ssh-key]] [--app castle|cruise|...] [--fresh]
 #   tools/build/build.sh --board pi0w [--display lcd|hdmi|kippah] [--usb-touch] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
 #   tools/build/build.sh --board rpi3 [--display lcd|hdmi|kippah] [--ssh-key PATH | --no-ssh-key] [--app ...] [--fresh]
 #     --wifi    the WiFi build (ESP32 over SPI, TLS for Python); its own build tree
@@ -14,10 +14,11 @@
 #               (Adafruit's DPI Kippah and its 7" panel; on the Pi Zero W it sets --usb-touch, for its touch)
 #     --usb-touch the Pi Zero W's USB port a host, for a USB touch controller (the TFP401 HDMI board's); its
 #               console is then the header UART (a USB-serial adapter on pins 8 and 10)
-#     --ssh-key the Pi's SSH key, in the image (default: this Mac's ~/.ssh/id_ed25519.pub, else id_rsa.pub,
-#               if there's one): SSH takes it from the first boot, keys only, never the initial password
-#               (S50dropbear; tools/board/ssh_setup.py not needed). --no-ssh-key: none, the password until
-#               ssh_setup.py adds one. (publish.py --base refuses an image with a key in it: it'd let you
+#     --ssh-key the SSH key for the image (a Pi's, or the Nano's with --wifi; default: this Mac's
+#               ~/.ssh/id_ed25519.pub, else id_rsa.pub, if there's one): SSH takes it from the first boot,
+#               keys only, never a password (S50dropbear; tools/board/ssh_setup.py not needed). --no-ssh-key:
+#               none: on a Pi the initial password until ssh_setup.py adds one; on the Nano no SSH until
+#               then (ssh_setup.py over USB). (publish.py --base refuses an image with a key in it: it'd let you
 #               into anyone's board)
 #     --app     the app that starts at first boot (default castle; `app NAME` switches later)
 #     --fresh   start this kind of build over from the base image (e.g. after Buildroot misbehaves)
@@ -89,11 +90,12 @@ $RT run --rm -v "$VOL:/seed" -e BOARD="$BOARD" "$BASE" /bin/sh -c '
 	fi'
 
 mkdir -p "$IMAGES"
-# a Pi's SSH key, for its image (board/pi0w/post-build.sh takes build/ssh/authorized_keys, if it's there:
-# the comment left off, it's often an email address). Only the Pis have an SSH server.
+# the SSH key for the image (board/licheepi_nano/post-build.sh takes build/ssh/authorized_keys, if it's
+# there: the comment left off, it's often an email address). The Pis and the Nano's WiFi build have an SSH
+# server (none without WiFi: the key's left out).
 KEYS_FILE=build/ssh/authorized_keys
 rm -f "$KEYS_FILE"
-if [ "$BOARD" != licheepi-nano ] && [ -n "$SSH_KEY" ]; then
+if { [ "$BOARD" != licheepi-nano ] || [ "$WIFI" = 1 ]; } && [ -n "$SSH_KEY" ]; then
 	if [ "$SSH_KEY" = auto ]; then
 		SSH_KEY=
 		for k in ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [ -f "$k" ] && { SSH_KEY=$k; break; }; done

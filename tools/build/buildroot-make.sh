@@ -48,13 +48,20 @@ if [ "$WIFI" = 1 ]; then
 	echo 'BR2_PACKAGE_BLUEZ5_UTILS=y' >> .config
 	echo 'BR2_PACKAGE_BLUEZ5_UTILS_CLIENT=y' >> .config
 	echo '# BR2_PACKAGE_BLUEZ5_UTILS_PLUGINS_NETWORK is not set' >> .config
+	# SSH for the developer, in developer mode, keys only (S50dropbear in the overlay; the Pis' too)
+	echo 'BR2_PACKAGE_DROPBEAR=y' >> .config
+	echo '# BR2_PACKAGE_DROPBEAR_CLIENT is not set' >> .config
 	make olddefconfig >/dev/null
+	# (installed again each time: a build without WiFi takes its files out of the target below, which
+	# Buildroot's stamps don't see; cheap)
+	rm -f "$OUT"/build/dropbear-*/.stamp_target_installed
 else
 	rm -f "$OUT"/target/etc/init.d/S35wifi
+	# no ssh server without a network (a package turned off leaves its files behind; post-build.sh then
+	# takes out the overlay's S50dropbear)
+	(cd "$OUT/target" && rm -rf etc/dropbear etc/ssh usr/sbin/dropbear usr/bin/dropbearkey \
+		usr/bin/dropbearconvert usr/bin/dbclient usr/bin/scp)
 fi
-# no ssh server on the board (it used to come with WiFi; a package turned off leaves its files behind)
-(cd "$OUT/target" && rm -rf etc/init.d/S50dropbear etc/dropbear usr/sbin/dropbear usr/bin/dropbearkey \
-	usr/bin/dropbearconvert usr/bin/dbclient usr/bin/scp)
 # the apps used to be packages installed into the root filesystem (harmless once they're gone)
 (cd "$OUT/target" && rm -rf etc/init.d/S00splash etc/init.d/S99fbclock etc/init.d/S99vacation \
 	usr/bin/fbclock usr/bin/vacation usr/lib/libvacfx.so etc/fbclock.conf etc/vacation.conf \

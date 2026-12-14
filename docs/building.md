@@ -74,6 +74,11 @@ It finds the one external disk, refuses internal or very large ones, shows the c
 `--all` is needed the first time; `--relayout` when the partition sizes change, the apps kept. The apps
 partition is 8 GB but mostly empty, so only the parts of the image with something in them are written.
 
+The WiFi build puts this Mac's SSH key (`~/.ssh/id_ed25519.pub`, else `id_rsa.pub`; `--ssh-key PATH`)
+in the image, so in developer mode `ssh root@ADDRESS` works from the first boot, keys only (`--no-ssh-key`
+for none; `tools/board/ssh_setup.py` adds one later, over USB). An image with a key in it is for your own
+board: `tools/apps/publish.py --base` refuses it.
+
 Without the card, over USB: `tools/board/deploy.py --base --reboot build/images-wifi`: a signed update
 to the base system, written to the root slot not running and kept once it has started and run a minute
 (else the board goes back by itself; [system](system.md#updates)). Bump `board/licheepi_nano/VERSION`

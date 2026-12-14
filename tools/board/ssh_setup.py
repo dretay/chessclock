@@ -1,12 +1,14 @@
 #!/usr/bin/env -S uv run -q python
-"""Set up SSH to the board (the Pi Zero W's: board/pi0w/rootfs-overlay/etc/init.d/S50dropbear), once: puts
-this Mac's public key in the board's authorized keys (/apps/data/system/ssh, on the apps partition: kept
-across base updates) and says how to use it.
+"""Set up SSH to the board (board/licheepi_nano/rootfs-overlay/etc/init.d/S50dropbear: the Pis', and the
+Nano's WiFi build), once: puts this Mac's public key in the board's authorized keys (/apps/data/system/ssh,
+on the apps partition: kept across base updates) and says how to use it. Not needed for an image built
+with this Mac's key in it (tools/build/build.sh's default).
 
 SSH is on only while the board is in developer mode (Settings > Device > Developer, or `app unlock`).
-Until a key is added, root's initial password ("root") logs in; once one is, keys only: no passwords.
+Until a key is added, a Pi's root's initial password ("root") logs in (the Nano's root has none: its SSH
+waits for a key); once one is, keys only: no passwords.
 
-usage: ssh_setup.py ADDRESS [--key ~/.ssh/id_ed25519.pub]   over the WiFi, with the initial password
+usage: ssh_setup.py ADDRESS [--key ~/.ssh/id_ed25519.pub]   a Pi, over the WiFi, with the initial password
                                                             (the address: Settings > WiFi)
        ssh_setup.py [--key ...]                             over the serial console (USB, the header UART)
 
@@ -77,7 +79,7 @@ def sh(cmd, secs=15):
 
 
 if "dropbear" not in sh("ls /etc/init.d"):
-    sys.exit("this board's system has no SSH (the Pi Zero W's has it: a base update brings it)")
+    sys.exit("this board's system has no SSH (the Pis' and the Nano's WiFi build have it: a base update brings it)")
 sh("mkdir -p %s && chmod 700 %s && touch %s/authorized_keys && chmod 600 %s/authorized_keys" % (D, D, D, D))
 if blob in sh("cat %s/authorized_keys" % D):
     print("this Mac's key (%s) is already allowed" % key)

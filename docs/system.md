@@ -64,13 +64,16 @@ changes (the zones in `BR2_TARGET_TZ_ZONELIST`; the list on the page is `ZONES` 
 `apps/system/vacation_layout.py`). An app started afterwards uses the new zone; the countdown, which
 runs Device settings in its own process, uses it at once.
 
-**Security.** No network logins: the board has no ssh server (not even in the WiFi build), and root has
-no usable password. The consoles (UART0, and the micro-USB port as a USB serial port) give a root shell
+**Security.** No password logins over the network: root has no usable password. The WiFi build has an
+SSH server (dropbear, `S50dropbear`) for the developer, keys only and only in developer mode: it starts
+with a key in `/apps/data/system/ssh/authorized_keys` (the Mac's, built into the image by
+`tools/build/build.sh --wifi`, or added over USB by `tools/board/ssh_setup.py`) and stops when developer
+mode goes off; the build without WiFi has none. The consoles (UART0, and the micro-USB port as a USB serial port) give a root shell
 straight away: whoever can plug a cable into the board can use it, as with any appliance. Apps install
 only through `modinstall` with a trusted signature, or over USB by the developer; developer mode off
 (Settings > Device ›, or `app lock`) goes further and runs only signed apps ([apps](apps.md)).
 The web remote (below) is the exception: anyone on the same network can see the screen and touch it,
-with no login, so whatever a finger can do there they can too (on the Pi, Developer on starts SSH).
+with no login, so whatever a finger can do there they can too.
 `touch /apps/data/system/web-off` turns it off.
 
 **The web remote.** `http://countdown.home/` (or the board's address) in a browser shows the screen, live,

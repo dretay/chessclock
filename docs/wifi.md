@@ -3,7 +3,8 @@
 The Nano has no radio of its own: WiFi comes from an **ESP32 on its SPI bus**, running Espressif's
 [ESP-Hosted-NG](https://github.com/espressif/esp-hosted-linux) firmware, so Linux sees an ordinary
 `wlan0`. Used by the countdown apps (the ships' schedules, ride wait times) and for
-network time. There's no ssh: the board is reached only over USB and its serial console.
+network time, and for SSH in developer mode (keys only: [system](system.md), "Security";
+`CLOCK_SERIAL=ssh://root@ADDRESS` for the board tools).
 
 **Memory:** WiFi costs about 4 MB of the Nano's 32 MB (the network stack and `cfg80211` built into the
 kernel, and the driver's buffers, none of it given back), and a countdown app's own process about
