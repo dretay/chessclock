@@ -14,7 +14,7 @@ mkdir -p "$DEST"
 if [ "$SRC/bodies.py" -nt "$SRC/c/bodies_gen.h" ] && command -v python3 >/dev/null; then python3 "$SRC/c/make_bodies.py"; fi
 ${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/planetarium" \
     "$SRC/c/planetarium.c" "$SRC/c/main_posix.c" "$SRC/fx/kidfx.c" \
-    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lz
+    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lz
 cp "$SRC/app.json" "$DEST/"
 mkdir -p "$DEST/art" && cp "$SRC"/art/index.json "$SRC"/art/*.rgba.gz "$DEST/art/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"

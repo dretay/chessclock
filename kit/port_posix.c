@@ -7,7 +7,10 @@
  *   the screen upside down    device.conf's ROTATE=1: the app turns its picture (kp_rotated), the presses are turned here
  *   the backlight             /sys/class/backlight/<first>, on the chess clock's curve
  *   the boot splash           stopped before the app draws (kp_start)
- *   Device settings, Apps     APP_DEVICE, APP_PICKER, else the system package's (APP_SYSTEM, else /apps/system)
+ *   Device settings, Apps     APP_DEVICE, APP_PICKER, else the system package's (APP_SYSTEM, else /apps/system);
+ *                             APP_PAGES=kit: the kit's own instead (kit/system.c: a microcontroller's), to try them here:
+ *                             the apps PICKER_APPS's (else /apps), the one running PICKER_CURRENT (else /apps/current),
+ *                             one started by APP_SWITCH NAME (else `app NAME`); the clock and zone set in this app only
  *   APP_DATA                  where the app's files are kept (else ./.data); device.conf is beside it */
 #include <errno.h>
 #include <math.h>
@@ -22,14 +25,17 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #ifdef __linux__
-#include <dirent.h>
 #include <linux/i2c-dev.h>
 #include <linux/input.h>
 #endif
+#include <dirent.h>
+#include "kit.h"
 #include "kit_port.h"
 
 double kp_mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
-double kp_utc(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec * 1e-6; }
+static double clock_shift;                               /* (kp_set_utc: the clock set, in this app only) */
+double kp_utc(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec * 1e-6 + clock_shift; }
+void kp_set_utc(double utc) { clock_shift += utc - kp_utc(); }
 
 int kp_utc_offset(double utc)
 {
@@ -38,9 +44,13 @@ int kp_utc_offset(double utc)
     return (int)lt.tm_gmtoff;
 }
 
+static char chosen_zone[64];                             /* (kp_set_zone: in this app only) */
+void kp_set_zone(const char *zone) { snprintf(chosen_zone, sizeof chosen_zone, "%s", zone); setenv("TZ", zone, 1); tzset(); }
+
 const char *kp_zone(void)
 {
     static char zone[128];
+    if (chosen_zone[0]) return chosen_zone;
     char path[512], link[256];
     const char *data = getenv("APP_DATA");
     /* (the board's: the system package's localtime link beside the apps' data; else the machine's) */
@@ -361,7 +371,8 @@ static const char *page_prog(const char *which)
     }
     return !access(p, X_OK) ? p : NULL;
 }
-bool kp_has_page(const char *which) { return page_prog(which) != NULL; }
+static bool kit_pages(void) { const char *p = getenv("APP_PAGES"); return p && !strcmp(p, "kit"); }
+int kp_page(const char *which) { return kit_pages() ? K_PAGE_KIT : page_prog(which) ? K_PAGE_SYSTEM : K_PAGE_NONE; }
 void kp_open_page(const char *which)
 {
     const char *p = page_prog(which);
@@ -418,4 +429,71 @@ void kp_backlight(int percent)
 #else
     (void)percent;
 #endif
+}
+
+/* ---- the kit's pages' apps (APP_PAGES=kit): the folders of PICKER_APPS (else /apps) with an app.json, but runtimes */
+static const char *apps_root(void) { const char *r = getenv("PICKER_APPS"); return r && *r ? r : "/apps"; }
+static int by_name(const void *a, const void *b) { return strcmp(((const kpapp *)a)->name, ((const kpapp *)b)->name); }
+int kp_apps(kpapp *out, int max)
+{
+    DIR *d = opendir(apps_root());
+    if (!d) return 0;
+    int n = 0; struct dirent *e;
+    while (n < max && (e = readdir(d))) {
+        if (e->d_name[0] == '.' || strlen(e->d_name) >= sizeof out->id) continue;
+        char path[600], buf[4096];
+        snprintf(path, sizeof path, "%s/%s/app.json", apps_root(), e->d_name);
+        FILE *f = fopen(path, "rb"); if (!f) continue;
+        size_t len = fread(buf, 1, sizeof buf - 1, f); fclose(f); buf[len] = 0;
+        kjson *j = k_json_parse(buf);
+        if (!j) continue;
+        if (strcmp(k_json_str(k_json_get(j, "kind"), "app"), "runtime")) {
+            snprintf(out[n].id, sizeof out[n].id, "%s", e->d_name);
+            snprintf(out[n].name, sizeof out[n].name, "%s", k_json_str(k_json_get(j, "name"), e->d_name));
+            n++;
+        }
+        k_json_free(j);
+    }
+    closedir(d);
+    qsort(out, (size_t)n, sizeof *out, by_name);
+    return n;
+}
+const char *kp_current_app(void)
+{
+    static char cur[64];
+    const char *c = getenv("PICKER_CURRENT");
+    if (c && *c) return c;
+    char path[600]; snprintf(path, sizeof path, "%s/current", apps_root());
+    FILE *f = fopen(path, "r"); cur[0] = 0;
+    if (f) { if (fgets(cur, sizeof cur, f)) cur[strcspn(cur, "\r\n")] = 0; fclose(f); }
+    return cur;
+}
+bool kp_app_icon(const char *id, uint32_t *px)          /* (its icon.rgb.gz: 240x144 RGB, gzipped) */
+{
+    char path[600], cmd[700];
+    snprintf(path, sizeof path, "%s/%s/icon.rgb.gz", apps_root(), id);
+    if (strchr(id, '\'') || strchr(id, '/') || access(path, R_OK)) return false;
+    snprintf(cmd, sizeof cmd, "gzip -dc '%s'", path);
+    FILE *f = popen(cmd, "r");
+    if (!f) return false;
+    static uint8_t rgb[240 * 144 * 3];
+    size_t got = fread(rgb, 1, sizeof rgb, f);
+    pclose(f);
+    if (got != sizeof rgb) return false;
+    for (int i = 0; i < 240 * 144; i++) px[i] = (uint32_t)rgb[3 * i] << 16 | (uint32_t)rgb[3 * i + 1] << 8 | rgb[3 * i + 2];
+    return true;
+}
+void kp_run_app(const char *id)                         /* (APP_SWITCH NAME, else `app NAME`: it stops this app) */
+{
+    const char *sw = getenv("APP_SWITCH");
+    if (!sw || !*sw) sw = "app";
+    printf("apps: starting %s\n", id); fflush(stdout);
+    pid_t pid = fork();
+    if (pid == 0) {
+        setsid();
+        int fd = open("/dev/null", O_RDWR); if (fd >= 0) { dup2(fd, 0); dup2(fd, 1); dup2(fd, 2); }
+        execlp(sw, sw, id, (char *)NULL); _exit(127);
+    }
+    signal(SIGCHLD, SIG_IGN);
+    for (int i = 0; i < 300; i++) kp_sleep(0.1);
 }

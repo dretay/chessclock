@@ -9,5 +9,5 @@ mkdir -p "$out"
 cc -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-field-initializers \
     -I"$repo/kit" -o "$out/planetarium" \
     "$here/planetarium.c" "$here/main_posix.c" "$here/../fx/kidfx.c" \
-    "$repo/kit/kit.c" "$repo/kit/draw.c" "$repo/kit/text.c" "$repo/kit/json.c" "$repo/kit/port_posix.c" "$repo/kit/fonts/dejavu.c" -lm -lz
+    "$repo/kit/kit.c" "$repo/kit/draw.c" "$repo/kit/text.c" "$repo/kit/json.c" "$repo/kit/system.c" "$repo/kit/port_posix.c" "$repo/kit/fonts/dejavu.c" -lm -lz
 echo "$out/planetarium"

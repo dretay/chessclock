@@ -140,7 +140,16 @@ int k_taps_poll(ktaps *t, int boxes[][4], int n);
    page (drawn into screen) up. True when closed; false when the system's page was opened instead. */
 typedef struct { const char *key; void (*label)(char *buf, int size); void (*tap)(void); } koption;
 bool k_settings(kimg *screen, void (*show)(void), const koption *o, int n, uint32_t accent, uint32_t accent_text);
-extern bool k_settings_close;               /* an option's tap sets it: Settings closes after it (a page of its own, done) */
+extern bool k_settings_close;
+/* the kit's own system pages (kit/system.c), where the platform has none (kp_page: K_PAGE_KIT); Settings opens them */
+void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text);
+void k_apps_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text);
+/* time zones, for a platform without zoneinfo: the frame's 18 (k_zone_name(0..k_zones()-1)), each's label ("US
+   Eastern"), and the offset from UTC at a time (false: not one of them) */
+int k_zones(void);
+const char *k_zone_name(int i);
+const char *k_zone_label(const char *zone);
+bool k_zone_offset(const char *zone, double utc, int *secs);               /* an option's tap sets it: Settings closes after it (a page of its own, done) */
 
 /* appkit.hands_off_loop: frames at fps until *stop (or APP_SIM's seconds): step(dt) each; a press held two seconds:
    on_hold() (Settings); draw_hold(k) as it fills (0..1). The backlight kept to the device's day and night brightness. */

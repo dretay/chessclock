@@ -10,5 +10,5 @@ cc -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-missing-fie
     "$here/cubes.c" "$here/puz.c" "$here/cube.c" "$here/solve3.c" "$here/big.c" "$here/small.c" "$here/more.c" "$here/methods.c" \
     "$here/tables45.c" "$here/tables_small.c" "$here/tables_more.c" "$here/tables_methods.c" "$here/tables_geom.c" \
     "$here/main_posix.c" "$here/../fx/cubefx.c" \
-    "$repo/kit/kit.c" "$repo/kit/draw.c" "$repo/kit/text.c" "$repo/kit/json.c" "$repo/kit/port_posix.c" "$repo/kit/fonts/dejavu.c" -lm -lpthread
+    "$repo/kit/kit.c" "$repo/kit/draw.c" "$repo/kit/text.c" "$repo/kit/json.c" "$repo/kit/system.c" "$repo/kit/port_posix.c" "$repo/kit/fonts/dejavu.c" -lm -lpthread
 echo "$out/cubes"

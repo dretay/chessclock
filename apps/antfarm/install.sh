@@ -14,7 +14,7 @@ mkdir -p "$DEST"
 if [ "$SRC/facts.py" -nt "$SRC/c/facts_gen.h" ] && command -v python3 >/dev/null; then python3 "$SRC/c/make_facts.py"; fi
 ${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/antfarm" \
     "$SRC/c/antfarm.c" "$SRC/c/main_posix.c" "$SRC/fx/antfx.c" \
-    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
+    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"
 [ -f "$SRC/icon.rgb.gz" ] && cp "$SRC/icon.rgb.gz" "$DEST/"

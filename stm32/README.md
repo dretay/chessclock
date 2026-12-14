@@ -207,6 +207,22 @@ Photo background for it: `uv run python tools/make_bg.py [scene.rgb.gz|picture.p
 `tools/load_bg.sh`, which loads it at 0xD0200000. The card digits are Arvo Bold 150 px, from
 `tools/gen_fonts.sh`.
 
+### The kids' apps (`APP=kids`, or one: `APP=cubes`)
+
+```sh
+APP=kids tools/build.sh            # several apps in one firmware (KIDS_APPS: cubes, antfarm, aquarium, origami, marbles)
+APP=kids tools/flash.sh
+APP=kids tools/dump_log.sh
+APP=kids tools/rtt_send.sh "app antfarm"     # switch apps without the screen (the board restarts into it)
+```
+
+The same C as the frame (`apps/APP/c/`, on `kit/`). Settings has the kit's own Device settings (date and time, time
+zone, day and night brightness) and, with more than one app, Apps: picking one saves it and restarts the board into
+it. Each app is linked into one object that shows only its `APP_main`, so the apps' own names never clash, and with
+several apps their variables go in SDRAM (`ld/stm32f746ig.ld`'s `.kids_apps`): together they're more than the 320 KB
+of RAM. That costs nothing measurable (Ant farm runs 12 fps either way). The five apps make 370 KB of the 512 KB.
+The RTC holds UTC; the zone is `device.conf`'s `TIME_ZONE`, its rules the kit's (`k_zone_offset`).
+
 ## Not done
 
 * **Standalone running.** The pack lives in SDRAM and is lost at power-off. Keeping it needs permanent
@@ -216,7 +232,7 @@ Photo background for it: `uv run python tools/make_bg.py [scene.rgb.gz|picture.p
 * **WiFi:** none on this chip. It would take an ESP32 module as a coprocessor. So there's no catalog, no
   updates and no network time.
 * **A coin cell on VBAT,** so the clock survives a power cut.
-* **The non-scene apps** (chess, the kids' apps, Cube school) would each be a C port.
+* **App pictures** on the Apps page (the names only: the 240x144 pictures would take 70 KB of flash each).
 
 ## ESP32: what this means for other microcontrollers
 

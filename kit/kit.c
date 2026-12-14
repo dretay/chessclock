@@ -57,7 +57,7 @@ void k_local(double wall, ktm *t)
     int s = (int)secs;
     t->hour = s / 3600; t->min = s / 60 % 60; t->sec = s % 60;
     t->yday = (int)(days - k_days_from_civil(y, 1, 1));
-    t->wday = (int)((days % 7 + 11) % 7);         /* 0 Monday (Python's tm_wday) */
+    t->wday = (int)((days % 7 + 10) % 7);         /* 0 Monday (Python's tm_wday) */
 }
 
 /* ================================================================ randomness: SplitMix64 */
@@ -246,8 +246,8 @@ bool k_settings(kimg *screen, void (*show)(void), const koption *o, int n, uint3
     for (;;) {
         m = 0;
         for (int i = 0; i < n && m < K_PAGE_MAX - 3; i++) { b[m].key = o[i].key; o[i].label(b[m].label, sizeof b[m].label); keys[m++] = i; }
-        if (kp_has_page("device")) { b[m].key = "device"; snprintf(b[m].label, sizeof b[m].label, "Device settings \xE2\x80\xBA"); keys[m++] = -1; }
-        if (kp_has_page("apps")) { b[m].key = "apps"; snprintf(b[m].label, sizeof b[m].label, "Apps \xE2\x80\xBA"); keys[m++] = -2; }
+        if (kp_page("device")) { b[m].key = "device"; snprintf(b[m].label, sizeof b[m].label, "Device settings \xE2\x80\xBA"); keys[m++] = -1; }
+        if (kp_page("apps")) { b[m].key = "apps"; snprintf(b[m].label, sizeof b[m].label, "Apps \xE2\x80\xBA"); keys[m++] = -2; }
         b[m].key = "close"; snprintf(b[m].label, sizeof b[m].label, "Close"); keys[m++] = -3;
         k_page(screen, "Settings", NULL, b, m, accent, accent_text, 1, boxes);
         show();
@@ -259,7 +259,13 @@ bool k_settings(kimg *screen, void (*show)(void), const koption *o, int n, uint3
             if (k < 0) kp_sleep(0.03);
         }
         if (k < 0 || keys[k] == -3) return true;
-        if (keys[k] < 0) { kp_open_page(keys[k] == -1 ? "device" : "apps"); return false; }   /* (it stops this app) */
+        if (keys[k] < 0) {
+            const char *which = keys[k] == -1 ? "device" : "apps";
+            if (kp_page(which) == K_PAGE_SYSTEM) { kp_open_page(which); return false; }   /* (it stops this app) */
+            if (keys[k] == -1) k_device_page(screen, show, accent, accent_text);            /* (the kit's: then Settings again) */
+            else k_apps_page(screen, show, accent, accent_text);
+            continue;
+        }
         o[keys[k]].tap();
         if (k_settings_close) { k_settings_close = false; return true; }
     }

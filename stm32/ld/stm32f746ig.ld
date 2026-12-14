@@ -48,6 +48,18 @@ SECTIONS
     _edata = .;
   } >RAM AT> FLASH
 
+  /* A kids' firmware's apps' own variables (each app's kidsapp_A.o: CMakeLists.txt): in SDRAM at the heap's start
+   * (src/kids/kids_mem.h), not RAM: several apps' don't fit it together, and only one runs at a time. Zeroed by
+   * src/kids/kids_main.c before the app starts; the heap begins after them. (Here, ahead of .bss, so they go here.) */
+  .kids_apps 0xD00C0000 (NOLOAD) :
+  {
+    . = ALIGN(32);
+    __kids_apps_start = .;
+    *kidsapp_*.o(.bss .bss* COMMON)
+    . = ALIGN(32);
+    __kids_apps_end = .;
+  } >SDRAM
+
   .bss :
   {
     . = ALIGN(4);
@@ -66,7 +78,8 @@ SECTIONS
     . = ALIGN(8);
   } >RAM
 
-  .sdram (NOLOAD) : { . = ALIGN(32); *(.sdram) *(.sdram*) } >SDRAM
+  /* (the clock firmware's framebuffer: at the start of SDRAM, whatever .kids_apps has) */
+  .sdram ORIGIN(SDRAM) (NOLOAD) : { . = ALIGN(32); *(.sdram) *(.sdram*) } >SDRAM
 
   .ARM.attributes 0 : { *(.ARM.attributes) }
 }

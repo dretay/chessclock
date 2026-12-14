@@ -12,7 +12,7 @@ rm -rf "$DEST"
 mkdir -p "$DEST/splash"
 ${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/chess" \
     "$SRC/c/chess.c" "$SRC/c/games.c" "$SRC/c/main_posix.c" "$SRC/fx/chessfx.c" \
-    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
+    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/games.pgn" "$SRC/fbclock.conf" "$SRC/app.json" "$SRC/icon.rgb.gz" "$DEST/"
 cp "$SRC/run" "$SRC/splash.sh" "$DEST/" && chmod 755 "$DEST/run" "$DEST/splash.sh"
 cp "$SRC"/splash/*.raw.gz "$DEST/splash/"

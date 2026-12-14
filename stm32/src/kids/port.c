@@ -4,8 +4,13 @@
  * Files (settings, the farm): in internal flash (src/kids/store.c), saved every 10 minutes (kp_autosave) and
  * whenever Settings opens or closes.
  *
+ * The clock: the RTC holds UTC; the time zone is device.conf's TIME_ZONE (Device settings), else America/New_York, its
+ * rules the kit's (k_zone_offset). Device settings and Apps are the kit's pages (kit/system.c): Apps when the firmware
+ * has more than one app (APP=kids), and picking one saves it ("app") and restarts the board into it.
+ *
  * Commands over RTT (tools/rtt_send.sh; the log: tools/dump_log.sh or log.sh), read each frame:
- *   now YYYY-MM-DD HH:MM   set the clock (local time: America/New_York, with US daylight saving)
+ *   now YYYY-MM-DD HH:MM   set the clock (local time, in the time zone)
+ *   app NAME               start another of the firmware's apps (the board restarts)
  *   hold                   a press held 2.2 s in the middle of the screen (opens Settings)
  *   tap X Y                a tap at X, Y (800x480)
  *   stats                  the frame timings now */
@@ -23,11 +28,12 @@
 #include "hw/hw_rtc.h"
 #include "hw/hw_touch.h"
 #include "kids_mem.h"
+#include "kids_apps.h"
 #include "store.h"
 #include "kit.h"
 #include "kit_port.h"
 
-/* ---- time: the RTC holds local time (as the cruise's: set over RTT, or in its Settings) */
+/* ---- time: the RTC holds UTC; the zone's rules are the kit's */
 double kp_mono(void)
 {
     uint32_t ms, val;
@@ -36,39 +42,44 @@ double kp_mono(void)
     return ms / 1000.0 + (double)(load - 1 - val) / load / 1000.0;
 }
 
-/* US daylight saving: from the second Sunday of March, 2:00 standard (7:00 UTC), to the first Sunday of November,
- * 2:00 daylight (6:00 UTC) */
-static int64_t nth_sunday(int y, int m, int n)
+static char zone[48];
+const char *kp_zone(void)
 {
-    int64_t d = k_days_from_civil(y, m, 1);
-    int wd = (int)((d % 7 + 11) % 7);                         /* 0 Monday */
-    return d + (6 - wd + 7) % 7 + 7 * (n - 1);
+    if (!zone[0]) { kconf c; k_conf_read(&c, "../device.conf"); snprintf(zone, sizeof zone, "%s", k_conf_get(&c, "TIME_ZONE", "America/New_York")); }
+    return zone;
 }
-int kp_utc_offset(double utc)
+void kp_set_zone(const char *z)
 {
-    const int std = -5 * 3600;
-    int64_t day = (int64_t)(utc / 86400);
-    int64_t z = day + 719468, era = (z >= 0 ? z : z - 146096) / 146097;
-    unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153, m = mp < 10 ? mp + 3 : mp - 9;
-    int y = (int)(yoe + era * 400) + (m <= 2);
-    double start = (double)nth_sunday(y, 3, 2) * 86400 + 7 * 3600, end = (double)nth_sunday(y, 11, 1) * 86400 + 6 * 3600;
-    return utc >= start && utc < end ? std + 3600 : std;
+    kconf c; k_conf_read(&c, "../device.conf"); k_conf_set(&c, "../device.conf", "TIME_ZONE", z);
+    snprintf(zone, sizeof zone, "%s", z);
+    printf("%s: the time zone is %s\n", kids_app->id, z);
 }
-const char *kp_zone(void) { return "America/New_York"; }
+int kp_utc_offset(double utc) { int secs; return k_zone_offset(kp_zone(), utc, &secs) ? secs : 0; }
+bool kp_zone_offset(const char *z, double utc, int *secs) { return k_zone_offset(z, utc, secs); }
 
-static double rtc_local0, mono0 = -1;                         /* the RTC's local time (as Unix seconds) at mono0 */
+static double rtc_utc0, mono0 = -1;                           /* the RTC's time (Unix seconds) at mono0 */
 static void rtc_sync(void)
 {
     hw_time_t r; hw_rtc_get(&r);
-    rtc_local0 = (double)k_days_from_civil(r.y, r.mo, r.d) * 86400 + r.h * 3600 + r.mi * 60 + r.s;
+    rtc_utc0 = (double)k_days_from_civil(r.y, r.mo, r.d) * 86400 + r.h * 3600 + r.mi * 60 + r.s;
     mono0 = kp_mono();
 }
 double kp_utc(void)
 {
     if (mono0 < 0 || kp_mono() - mono0 > 60) rtc_sync();      /* (the RTC read again each minute) */
-    double local = rtc_local0 + (kp_mono() - mono0), utc = local + 5 * 3600;
-    return local - kp_utc_offset(utc);
+    return rtc_utc0 + (kp_mono() - mono0);
+}
+void kp_set_utc(double utc)
+{
+    int64_t days = (int64_t)(utc / 86400); int secs = (int)(utc - (double)days * 86400);
+    /* (civil from days, as k_local; in UTC) */
+    int64_t z = days + 719468, era = (z >= 0 ? z : z - 146096) / 146097;
+    unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153, d = doy - (153 * mp + 2) / 5 + 1;
+    unsigned m = mp < 10 ? mp + 3 : mp - 9;
+    const hw_time_t r = { (int)(yoe + era * 400) + (m <= 2), (int)m, (int)d, secs / 3600, secs / 60 % 60, secs % 60 };
+    hw_rtc_set(&r); rtc_sync();
+    printf("%s: the clock set to %04d-%02d-%02d %02d:%02d:%02d UTC\n", kids_app->id, r.y, r.mo, r.d, r.h, r.mi, r.s);
 }
 
 /* ---- the frame: what antfx changes, as RGB565, then stretched onto the panel each frame */
@@ -99,7 +110,7 @@ void kp_present(void)
         const float secs = (now - t_log) / 1000.0f;
         extern uint32_t heap_used(void);
         struct mallinfo mi = mallinfo();                       /* (heap: as far as it's grown, of 6144 KB; in use: of that) */
-        printf(KIDS_APP ": %d.%d fps, busy %d%%, heap %u KB (in use %u KB)\n", (int)(frames / secs), (int)(frames * 10 / secs) % 10,
+        printf("%s: %d.%d fps, busy %d%%, heap %u KB (in use %u KB)\n", kids_app->id, (int)(frames / secs), (int)(frames * 10 / secs) % 10,
                100 - (int)(slept_ms * 100 / (now - t_log)), (unsigned)(heap_used() / 1024), (unsigned)(mi.uordblks / 1024));
         if (frames) printf("  to the panel: %u rows, %u px a frame; waiting for the scan %u us, copying %u us\n", (unsigned)(ps.rows / frames),
                            (unsigned)(ps.px / frames), (unsigned)(ps.wait_us / frames), (unsigned)(ps.copy_us / frames));
@@ -138,11 +149,17 @@ static void commands(void)
         line[n] = 0; n = 0;
         if (!line[0]) continue;
         int Y, M, D, h, m, x, y;
-        if (sscanf(line, "now %d-%d-%d %d:%d", &Y, &M, &D, &h, &m) == 5) { const hw_time_t r = { Y, M, D, h, m, 0 }; hw_rtc_set(&r); rtc_sync(); }
+        char name[32];
+        if (sscanf(line, "now %d-%d-%d %d:%d", &Y, &M, &D, &h, &m) == 5) {    /* (local time: in the zone) */
+            double local = (double)k_days_from_civil(Y, M, D) * 86400 + h * 3600 + m * 60;
+            int off = kp_utc_offset(local); off = kp_utc_offset(local - off);
+            kp_set_utc(local - off);
+        }
+        else if (sscanf(line, "app %31s", name) == 1) kp_run_app(name);
         else if (!strcmp(line, "hold")) { inject_x = SCENE_W / 2; inject_y = SCENE_H / 2; inject_until = (float)kp_mono() + 2.2f; }
         else if (sscanf(line, "tap %d %d", &x, &y) == 2) { inject_x = x; inject_y = y; inject_until = (float)kp_mono() + 0.15f; }
         else if (!strcmp(line, "stats")) force_stats = true;
-        else printf("commands: now YYYY-MM-DD HH:MM, hold, tap X Y, stats\n");
+        else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, stats\n");
         printf("> %s\n", line);
     }
 }
@@ -154,20 +171,44 @@ double kp_autosave(void) { return 600; }      /* (each save is flash written: ev
 void kp_backlight(int percent) { (void)percent; }
 void kp_start(void) {}
 bool kp_rotated(void) { return false; }
-bool kp_zone_offset(const char *zone, double utc, int *secs) { (void)zone; (void)utc; (void)secs; return false; }                               /* (the panel's the right way up) */
-bool kp_has_page(const char *which) { (void)which; return false; }      /* (no system pages on the board yet) */
+
+/* ---- the system's pages: the kit's (kit/system.c). Apps: the firmware's (kids_apps.c), when there's more than one */
+int kp_page(const char *which) { return strcmp(which, "apps") || KIDS_NAPPS > 1 ? K_PAGE_KIT : K_PAGE_NONE; }
 void kp_open_page(const char *which) { (void)which; }
+int kp_apps(kpapp *out, int max)
+{
+    int n = 0;
+    for (; n < KIDS_NAPPS && n < max; n++) {
+        snprintf(out[n].id, sizeof out[n].id, "%s", KIDS_APPS[n].id);
+        snprintf(out[n].name, sizeof out[n].name, "%s", KIDS_APPS[n].name);
+    }
+    return n;
+}
+const char *kp_current_app(void) { return kids_app->id; }
+bool kp_app_icon(const char *id, uint32_t *px) { (void)id; (void)px; return false; }   /* (no pictures: the flash is short) */
+void kp_run_app(const char *id)                       /* (saved, then the board restarts into it: src/kids/kids_main.c) */
+{
+    int i = 0;
+    while (i < KIDS_NAPPS && strcmp(KIDS_APPS[i].id, id)) i++;
+    if (i == KIDS_NAPPS) { printf("%s: no app %s here\n", kids_app->id, id); return; }
+    printf("%s: starting %s (the board restarts)\n", kids_app->id, id);
+    store_save("app", id, (int)strlen(id));
+    HAL_Delay(50);                                    /* (the log out over RTT first) */
+    NVIC_SystemReset();
+}
 
 /* ---- heap: newlib's malloc grows into the SDRAM between the frame and the panel's buffer */
 void *_sbrk(ptrdiff_t incr)
 {
-    static uintptr_t brk = KIDS_HEAP_START;
-    if (incr < 0 ? brk + incr < KIDS_HEAP_START : brk + incr > KIDS_HEAP_END) { errno = ENOMEM; return (void *)-1; }
+    extern char __kids_apps_end[];                   /* (after the apps' variables: ld/stm32f746ig.ld) */
+    static uintptr_t brk;
+    if (!brk) brk = (uintptr_t)__kids_apps_end;
+    if (incr < 0 ? brk + incr < (uintptr_t)__kids_apps_end : brk + incr > KIDS_HEAP_END) { errno = ENOMEM; return (void *)-1; }
     uintptr_t old = brk;
     brk += incr;
     return (void *)old;
 }
-uint32_t heap_used(void) { return (uint32_t)((uintptr_t)_sbrk(0) - KIDS_HEAP_START); }
+uint32_t heap_used(void) { return (uint32_t)((uintptr_t)_sbrk(0) - KIDS_HEAP_START); }   /* (the apps' variables counted in) */
 
 /* ---- printf -> RTT channel 0 */
 int _write(int fd, const char *buf, int len) { (void)fd; SEGGER_RTT_Write(0, buf, (unsigned)len); return len; }

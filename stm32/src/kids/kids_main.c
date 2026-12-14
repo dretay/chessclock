@@ -1,6 +1,8 @@
-/* A kids' app on the STM32F746 board (APP=antfarm, aquarium): the board brought up as the cruise does it (src/cruise/
- * cruise_main.c), then the app's own loop, the same C the Mac's native build runs (apps/APP/c/APP.c, on
- * kit/). Everything it needs is in the firmware: no pack to load. The log and the commands: src/kids/port.c. */
+/* A kids' app on the STM32F746 board (APP=antfarm, aquarium; APP=kids: several, the Apps page switching): the board
+ * brought up as the cruise does it (src/cruise/cruise_main.c), then the app's own loop, the same C the Mac's native
+ * build runs (apps/APP/c/APP.c, on kit/). Everything it needs is in the firmware: no pack to load. The app: the one
+ * the file "app" names (the Apps page's choice, or the `app NAME` command), else the first. The log and the commands:
+ * src/kids/port.c. */
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,8 +14,19 @@
 #include "hw/hw_rtc.h"
 #include "hw/hw_touch.h"
 #include "kids_mem.h"
+#include "kids_apps.h"
+#include "store.h"
 
-int KIDS_MAIN(void);                    /* (the app's: antfarm_main, aquarium_main; CMakeLists.txt names it) */
+const kids_app_t *kids_app;
+extern char __kids_apps_start[], __kids_apps_end[];      /* (the apps' variables, in SDRAM: ld/stm32f746ig.ld) */
+
+static const kids_app_t *chosen(void)
+{
+    char id[32] = { 0 };
+    const int n = store_load("app", id, sizeof id - 1);
+    for (int i = 0; n > 0 && i < KIDS_NAPPS; i++) if (!strcmp(KIDS_APPS[i].id, id)) return &KIDS_APPS[i];
+    return &KIDS_APPS[0];
+}
 static void clock_216mhz(void);
 static void cycles_on(void) { CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; DWT->LAR = 0xC5ACCE55; DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; }
 
@@ -26,23 +39,25 @@ int main(void)
     HAL_Init();
     clock_216mhz();
     cycles_on();
-    printf("\n" KIDS_APP "-f746: %u MHz\n", (unsigned)(HAL_RCC_GetHCLKFreq() / 1000000));
+    kids_app = chosen();
+    printf("\n%s-f746: %u MHz (%d app%s)\n", kids_app->id, (unsigned)(HAL_RCC_GetHCLKFreq() / 1000000), KIDS_NAPPS, KIDS_NAPPS > 1 ? "s" : "");
 
     if (!hw_sdram_init(HW_SDRAM_CACHED_FB_UNCACHED) || !hw_sdram_check(0, KIDS_HEAP_END - SDRAM_BASE)) { printf("SDRAM failed\n"); for (;;) {} }
+    memset(__kids_apps_start, 0, (size_t)(__kids_apps_end - __kids_apps_start));   /* (the apps' variables: zero, as .bss) */
     memset((void *)KIDS_FB, 0, PANEL_W * PANEL_H * 2);
     if (!hw_ltdc_init((void *)KIDS_FB, LTDC_PIXEL_FORMAT_RGB565, 0, 0, PANEL_W, PANEL_H)) { printf("LTDC failed\n"); for (;;) {} }
     hw_touch_init();
     const bool kept = hw_rtc_init();
     if (!kept) {
-        const hw_time_t r = { 2026, 12, 13, 12, 0, 0 }; hw_rtc_set(&r);
-        printf(KIDS_APP ": the clock wasn't set: it starts at 2026-12-13 12:00 (set it: now YYYY-MM-DD HH:MM)\n");
+        const hw_time_t r = { 2026, 12, 13, 17, 0, 0 }; hw_rtc_set(&r);
+        printf("%s: the clock wasn't set: it starts at 2026-12-13 17:00 UTC (set it: now YYYY-MM-DD HH:MM, or Device settings)\n", kids_app->id);
     }
-    { hw_time_t r; hw_rtc_get(&r); printf(KIDS_APP ": clock %04d-%02d-%02d %02d:%02d:%02d%s\n", r.y, r.mo, r.d, r.h, r.mi, r.s, kept ? " (kept)" : ""); }
+    { hw_time_t r; hw_rtc_get(&r); printf("%s: clock %04d-%02d-%02d %02d:%02d:%02d UTC%s\n", kids_app->id, r.y, r.mo, r.d, r.h, r.mi, r.s, kept ? " (kept)" : ""); }
 
     const uint32_t t0 = HAL_GetTick();
-    printf(KIDS_APP ": starting\n");
-    KIDS_MAIN();
-    printf(KIDS_APP ": stopped after %u s\n", (unsigned)((HAL_GetTick() - t0) / 1000));
+    printf("%s: starting\n", kids_app->id);
+    kids_app->main();
+    printf("%s: stopped after %u s\n", kids_app->id, (unsigned)((HAL_GetTick() - t0) / 1000));
     for (;;) {}
 }
 

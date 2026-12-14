@@ -15,7 +15,7 @@ ${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -I"$C" -o "$DEST/c
     "$C/cubes.c" "$C/puz.c" "$C/cube.c" "$C/solve3.c" "$C/big.c" "$C/small.c" "$C/more.c" "$C/methods.c" \
     "$C/tables45.c" "$C/tables_small.c" "$C/tables_more.c" "$C/tables_methods.c" "$C/tables_geom.c" \
     "$C/main_posix.c" "$SRC/fx/cubefx.c" \
-    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lpthread
+    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lpthread
 cp "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"
 [ -f "$SRC/icon.rgb.gz" ] && cp "$SRC/icon.rgb.gz" "$DEST/"

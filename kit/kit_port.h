@@ -25,9 +25,21 @@ void kp_present(void);
 /* a row of the screen changed: n pixels of row y from x (0xRRGGBB). The fx libraries call this when they're built
    for a platform without a framebuffer to map (antfx's AFX_PORT, aquafx's AQ_PORT): the board's port. */
 void kp_row(int y, int x, const uint32_t *px, int n);
-/* the system's own pages, from Settings: "device" (Device settings) or "apps" (the app picker). Whether there's
-   one here; and starting it (it stops this app, as on the frame) */
-bool kp_has_page(const char *which);
+/* the pages Settings opens: "device" (Device settings) or "apps" (the app picker). K_PAGE_SYSTEM: the system's own
+   (the frame's), started by kp_open_page (it stops this app); K_PAGE_KIT: the kit's (kit/system.c), in this app;
+   K_PAGE_NONE: none here */
+enum { K_PAGE_NONE, K_PAGE_SYSTEM, K_PAGE_KIT };
+int kp_page(const char *which);
 void kp_open_page(const char *which);
+/* for the kit's pages: the clock set (Unix time) and the time zone ("America/New_York"); the device's apps (the
+   first max of them: how many), the one running, an app's picture (240x144 0xRRGGBB into px: false, none) and
+   starting one (this app stops: it doesn't return, or not for long) */
+void kp_set_utc(double utc);
+void kp_set_zone(const char *zone);
+typedef struct { char id[24], name[40]; } kpapp;
+int kp_apps(kpapp *out, int max);
+const char *kp_current_app(void);
+bool kp_app_icon(const char *id, uint32_t *px);
+void kp_run_app(const char *id);
 /* the backlight, 0..100 (where there's one) */
 void kp_backlight(int percent);

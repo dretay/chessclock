@@ -12,7 +12,7 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 ${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/earth" \
     "$SRC/c/earth.c" "$SRC/c/main_posix.c" "$SRC/fx/earthfx.c" \
-    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lz -lpthread
+    "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm -lz -lpthread
 cp "$SRC/app.json" "$SRC/earth_day.rgb.gz" "$SRC/earth_night.rgb.gz" "$SRC/countries.idx.gz" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"
 [ -f "$SRC/icon.rgb.gz" ] && cp "$SRC/icon.rgb.gz" "$DEST/"
