@@ -26,7 +26,8 @@ Device settings, Apps). Settings are in `APP_DATA/wacky.conf` (`BUILD=1|2|5`, `F
 
 | File | |
 |---|---|
-| `wacky.py` | the app: making, building, running and packing away machines; the card |
+| `c/wacky.c` | **the app on the frame** (and the STM32): `wacky.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. (`c/parts.c`: the parts and the jobs, `parts.py` and `jobs.py` in C) |
+| `wacky.py` | the reference it was ported from: making, building, running and packing away machines; the card |
 | `parts.py` | a ball's movement, and the parts (each one's fixed bits, its plan, its moving bits); the start and the tube |
 | `jobs.py` | the end of the machine: the switch, and the jobs |
 | `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |

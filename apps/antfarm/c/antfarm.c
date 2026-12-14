@@ -7,10 +7,9 @@
  * Kept in step with antfarm.py by hand: its functions are here under the same names, in the same order.
  * Different on purpose:
  *   - its own random sequence (not Python's), so a farm grows differently from the same seed;
- *   - the farm is saved as farm-c.bin (its own format), not farm.json;
- *   - Settings has no Device settings or Apps (the system package isn't here); after Settings the farm is drawn
- *     again rather than put back;
- *   - the screen isn't turned round (device.conf's ROTATE).
+ *   - the farm is saved as farm-c.bin (its own format), not farm.json; farm.json is read once, the first time
+ *     (the same farm goes on when the frame changes over to this one);
+ *   - after Settings the farm is drawn again rather than put back.
  *
  * Environment (the Mac): as antfarm.py's: ANT_FB, ANT_EVENT_EVERY, ANT_EVENTS, ANT_BROOD_X, APP_SIM, APP_NOW,
  * APP_SEED, APP_DATA, VACATION_TOUCH_PIPE.
@@ -20,12 +19,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "kit.h"
 #include "kit_port.h"
 #include "facts_gen.h"
 
 /* ../fx/antfx.c */
 int afx_open(const char *fbdev);
+void afx_rotate(int on);
 uint32_t *afx_background(void);
 void afx_show(int x, int y, int w, int h);
 void afx_sand(int x0, int y0, int x1, int y1, uint32_t tunnel_rgb, uint32_t rim_rgb);
@@ -421,6 +422,127 @@ static bool farm_load(void)
     for (int i = 0; i < f->nbrood; i++) f->brood[i].carried = f->brood[i].claimed = false;
     f->nfresh = 0;
     settle_surface();
+    return true;
+}
+
+/* The Python app's farm (farm.json: antfarm.py's Farm.save), the first time this one runs where it ran: the same
+   farm goes on. Its layout then (the surface, the frame's x, the ground's points) as antfarm.py's Farm.load reads it. */
+static void farm_reset(void);
+static int name_index(const char *s, const char *const *names, int n)
+{
+    for (int i = 0; i < n; i++) if (!strcasecmp(s, names[i])) return i;
+    return -1;
+}
+static bool farm_import(void)
+{
+    enum { MAXJSON = 1 << 20 };
+    char *text = malloc(MAXJSON + 1);
+    if (!text) return false;
+    int len = kp_load("farm.json", text, MAXJSON);
+    if (len <= 0 || len >= MAXJSON) { free(text); return false; }
+    text[len] = 0;
+    kjson *d = k_json_parse(text);
+    if (!d) { printf("antfarm: farm.json isn't JSON: a new farm\n"); free(text); return false; }
+    farm_reset();
+    Farm *f = F;
+    bool ok = true;
+    f->created = k_json_num(k_json_get(d, "created"), f->created);
+    f->sand_seed = (uint32_t)k_json_num(k_json_get(d, "sand"), f->sand_seed);
+    const float dy = (float)(SURF - k_json_num(k_json_get(d, "surface"), 132));
+    const int gx0 = (int)k_json_num(k_json_get(d, "gx0"), 18), ns = (int)k_json_num(k_json_get(d, "ns"), 75);
+    #define NODE(i) ((i) >= ns ? (i) - ns + NS : surface_node((float)(gx0 + 8 + (i) * SURF_STEP)))
+    const kjson *st = k_json_get(d, "stone");
+    f->has_stone = k_json_len(st) == 2;
+    if (f->has_stone) { f->stone[0] = (float)k_json_num(k_json_at(st, 0), 0); f->stone[1] = (float)k_json_num(k_json_at(st, 1), 0) + dy; }
+    const kjson *nodes = k_json_get(d, "nodes");
+    if (NS + k_json_len(nodes) > MAXN) ok = false;
+    for (const kjson *n = nodes ? nodes->kid : NULL; ok && n; n = n->next)
+        add_node((float)k_json_num(k_json_at(n, 0), 0), (float)k_json_num(k_json_at(n, 1), 0) + dy, (float)k_json_num(k_json_at(n, 2), 0));
+    const kjson *edges = k_json_get(d, "edges");
+    for (const kjson *e = edges ? edges->kid : NULL; ok && e; e = e->next) {
+        int a = NODE((int)k_json_num(k_json_at(e, 0), 0)), b = NODE((int)k_json_num(k_json_at(e, 1), 0));
+        if (a < 0 || a >= f->n || b < 0 || b >= f->n) ok = false; else link_(a, b);
+    }
+    const kjson *ents = k_json_get(d, "entrances");
+    f->nent = 0;
+    for (const kjson *e = ents ? ents->kid : NULL; ok && e && f->nent < 4; e = e->next) {
+        f->ent[f->nent][0] = NODE((int)k_json_num(k_json_at(e, 0), 0)); f->ent[f->nent][1] = NODE((int)k_json_num(k_json_at(e, 1), 0)); f->nent++;
+    }
+    static const char *const PURPOSES[] = { "queen", "nursery", "pantry", "room" };
+    const kjson *rooms = k_json_get(d, "rooms");
+    f->nrooms = 0;
+    for (const kjson *r = rooms ? rooms->kid : NULL; ok && r; r = r->next) {
+        if (f->nrooms == MAXROOMS) { ok = false; break; }
+        Room *m = &f->rooms[f->nrooms++];
+        int p = name_index(k_json_str(k_json_get(r, "purpose"), "room"), PURPOSES, 4);
+        m->node = NODE((int)k_json_num(k_json_get(r, "node"), 0)); m->purpose = p < 0 ? R_ROOM : p;
+        m->rx = (float)k_json_num(k_json_get(r, "rx"), 26); m->ry = (float)k_json_num(k_json_get(r, "ry"), 13); m->k = (float)k_json_num(k_json_get(r, "k"), 1);
+    }
+    const kjson *tips = k_json_get(d, "tips");
+    f->ntips = 0;
+    for (const kjson *t = tips ? tips->kid : NULL; ok && t && f->ntips < MAXTIPS; t = t->next) {
+        Tip *p = tip_new();
+        p->node = NODE((int)k_json_num(k_json_get(t, "node"), 0));
+        p->heading = (float)k_json_num(k_json_get(t, "heading"), 0); p->left = (float)k_json_num(k_json_get(t, "left"), 0);
+        const kjson *aim = k_json_get(t, "aim");
+        p->has_aim = aim != NULL; p->aim = (float)k_json_num(aim, 0);
+        p->then_room = !strcmp(k_json_str(k_json_get(t, "then"), "end"), "room");
+        p->force = k_json_bool(k_json_get(t, "force"), false);
+        p->stuck = (int)k_json_num(k_json_get(t, "stuck"), 0);
+        const kjson *room = k_json_get(t, "room");
+        p->room = room ? (int)k_json_num(room, -1) : -1;
+        if (p->room >= f->nrooms) p->room = -1;
+        const kjson *chain = k_json_get(t, "chain");                 /* (the last MAXCHAIN: as chain_add keeps it) */
+        int nc = k_json_len(chain), from = nc > MAXCHAIN ? nc - MAXCHAIN : 0;
+        for (int i = from; i < nc; i++) p->chain[p->nchain++] = NODE((int)k_json_num(k_json_at(chain, i), 0));
+        if (!p->nchain) p->chain[p->nchain++] = p->node;
+        const kjson *home = k_json_get(t, "home");
+        p->has_home = home != NULL;
+        for (int i = 0; i < k_json_len(home) && p->nhome < MAXHOME; i++) p->home[p->nhome++] = NODE((int)k_json_num(k_json_at(home, i), 0));
+    }
+    const kjson *mound = k_json_get(d, "mound");                     /* (the hill: under the same x as before) */
+    const int shift = (int)lround((double)(gx0 - GX0) / MOUND_CELL);
+    for (int i = 0; i < MOUND_N; i++) { int j = i - shift; f->mound[i] = j >= 0 && j < k_json_len(mound) ? (float)k_json_num(k_json_at(mound, j), 0) : 0; }
+    const kjson *crumbs = k_json_get(d, "crumbs");
+    f->ncrumbs = 0;
+    for (const kjson *c = crumbs ? crumbs->kid : NULL; ok && c && f->ncrumbs < MAXCRUMBS; c = c->next) {
+        int kind = -1; const char *ks = k_json_str(k_json_get(c, "kind"), "");
+        for (int i = 0; i <= STRAWBERRY; i++) if (!strcmp(ks, FOODS[i].kind)) kind = i;
+        if (kind < 0) continue;
+        Crumb *m = &f->crumbs[f->ncrumbs++];
+        m->id = ++f->next_id; m->x = (float)k_json_num(k_json_get(c, "x"), 400); m->kind = kind; m->left = (int)k_json_num(k_json_get(c, "left"), 0);
+        m->found = k_json_bool(k_json_get(c, "found"), true); m->trail = k_json_bool(k_json_get(c, "trail"), true);
+        snprintf(m->finder, sizeof m->finder, "%s", k_json_str(k_json_get(c, "finder"), ""));
+    }
+    const kjson *pantry = k_json_get(d, "pantry");
+    f->npantry = 0;
+    for (const kjson *p = pantry ? pantry->kid : NULL; ok && p && f->npantry < MAXPANTRY; p = p->next) {
+        const kjson *c = k_json_at(p, 2);
+        f->pantry[f->npantry++] = (Food){ (float)k_json_num(k_json_at(p, 0), 0), (float)k_json_num(k_json_at(p, 1), 0) + dy,
+                                          k_rgb((int)k_json_num(k_json_at(c, 0), 0), (int)k_json_num(k_json_at(c, 1), 0), (int)k_json_num(k_json_at(c, 2), 0)) };
+    }
+    static const char *const STAGES[] = { "egg", "larva", "pupa" };
+    const kjson *brood = k_json_get(d, "brood");
+    f->nbrood = 0;
+    for (const kjson *b = brood ? brood->kid : NULL; ok && b && f->nbrood < MAXBROOD; b = b->next) {
+        int stage = name_index(k_json_str(k_json_at(b, 2), "egg"), STAGES, 3);
+        f->brood[f->nbrood++] = (Brood){ ++f->next_id, (float)k_json_num(k_json_at(b, 0), 0), (float)k_json_num(k_json_at(b, 1), 0) + dy,
+                                         stage < 0 ? EGG : stage, (float)k_json_num(k_json_at(b, 3), 0), false, false };
+    }
+    f->workers = (int)k_json_num(k_json_get(d, "workers"), 10);
+    const kjson *crew = k_json_get(d, "crew");
+    f->ncrew = 0;
+    for (const kjson *c = crew ? crew->kid : NULL; ok && c && f->ncrew < MAXCREW; c = c->next) {
+        int role = name_index(k_json_str(k_json_at(c, 1), ""), ROLE_NAMES, 4);
+        if (role < 0) continue;
+        snprintf(f->crew[f->ncrew].name, sizeof f->crew[0].name, "%s", k_json_str(k_json_at(c, 0), "Ant"));
+        f->crew[f->ncrew++].role = role;
+    }
+    #undef NODE
+    k_json_free(d); free(text);
+    if (!ok || f->nent < 1) { printf("antfarm: couldn't read farm.json: a new farm\n"); return false; }
+    settle_surface();
+    printf("antfarm: the farm from farm.json (antfarm.py's): %d points, %d rooms, %d in the crew\n", f->n, f->nrooms, f->ncrew);
     return true;
 }
 
@@ -1598,29 +1720,30 @@ static int choose(const char *title, const char *sub, kbutton *b, int n, double 
     return -1;
 }
 
+static bool restart_;
+static void speed_label(char *b, int n) { snprintf(b, (size_t)n, "Speed: %s", speed_busy() ? "Busy" : "Calm"); }
+static void speed_tap(void) { k_conf_set(&conf, "antfarm.conf", "SPEED", speed_busy() ? "calm" : "busy"); }
+static void facts_label(char *b, int n) { snprintf(b, (size_t)n, "Ant facts: %s", facts_on() ? "On" : "Off"); }
+static void facts_tap(void) { k_conf_set(&conf, "antfarm.conf", "FACTS", facts_on() ? "0" : "1"); }
+static void colors_label(char *b, int n) { snprintf(b, (size_t)n, "Colour-coded ants: %s", colors_on() ? "On" : "Off"); }
+static void colors_tap(void) { k_conf_set(&conf, "antfarm.conf", "COLORS", colors_on() ? "0" : "1"); }
+static void new_label(char *b, int n) { snprintf(b, (size_t)n, "Start a new farm\xE2\x80\xA6"); }
+static void new_tap(void)
+{
+    kbutton c[2] = { { "new", "Yes: a new farm" }, { "close", "No, keep this one" } };
+    if (choose("Start a new farm?", "The tunnels, the hill and every ant but ten go", c, 2, 60) == 0) restart_ = true;
+}
+static void show_settings(void) { afx_show(0, 0, 0, 0); afx_forget(); kp_present(); }
+
 static void settings(void)
 {
+    static const koption opts[] = { { "speed", speed_label, speed_tap }, { "facts", facts_label, facts_tap },
+                                    { "colors", colors_label, colors_tap }, { "new", new_label, new_tap } };
     farm_save();
-    bool restart = false;
-    for (;;) {
-        kbutton b[5];
-        b[0].key = "speed"; snprintf(b[0].label, sizeof b[0].label, "Speed: %s", speed_busy() ? "Busy" : "Calm");
-        b[1].key = "facts"; snprintf(b[1].label, sizeof b[1].label, "Ant facts: %s", facts_on() ? "On" : "Off");
-        b[2].key = "colors"; snprintf(b[2].label, sizeof b[2].label, "Colour-coded ants: %s", colors_on() ? "On" : "Off");
-        b[3].key = "new"; snprintf(b[3].label, sizeof b[3].label, "Start a new farm\xE2\x80\xA6");
-        b[4].key = "close"; snprintf(b[4].label, sizeof b[4].label, "Close");
-        int k = choose("Settings", NULL, b, 5, 60);
-        if (k < 0 || k == 4) break;
-        if (k == 0) k_conf_set(&conf, "antfarm.conf", "SPEED", speed_busy() ? "calm" : "busy");
-        else if (k == 1) k_conf_set(&conf, "antfarm.conf", "FACTS", facts_on() ? "0" : "1");
-        else if (k == 2) k_conf_set(&conf, "antfarm.conf", "COLORS", colors_on() ? "0" : "1");
-        else if (k == 3) {
-            kbutton c[2] = { { "new", "Yes: a new farm" }, { "close", "No, keep this one" } };
-            if (choose("Start a new farm?", "The tunnels, the hill and every ant but ten go", c, 2, 60) == 0) { restart = true; break; }
-        }
-    }
+    restart_ = false;
+    k_settings(&screen, show_settings, opts, 4, GOLD, GOLD_TEXT);
     hold_shown = -1;
-    if (restart) new_farm(true);
+    if (restart_) new_farm(true);
     else draw_all();
 }
 
@@ -1699,6 +1822,7 @@ static int event_kind(const char *s)
 int antfarm_main(void)
 {
     const char *e;
+    kp_start();
     if ((e = getenv("APP_SIM")) && *e) k_sim = atof(e);
     if ((e = getenv("ANT_EVENT_EVERY")) && *e) sscanf(e, "%lf,%lf", &EVENT_EVERY[0], &EVENT_EVERY[1]);
     if (k_sim > 0 && (e = getenv("ANT_BROOD_X")) && *e) BROOD_X = atof(e);
@@ -1713,6 +1837,7 @@ int antfarm_main(void)
     if (!F) { printf("antfarm: no memory for the farm\n"); return 1; }
     afx_limit(GY1);                                             /* (the ants: never over the bar) */
     if (afx_open((e = getenv("ANT_FB")) && *e ? e : "/dev/fb0") != 0) { printf("antfarm: couldn't open the screen\n"); return 1; }
+    afx_rotate(kp_rotated());                                   /* (the screen upside down: Device settings > Display) */
     screen = k_view(afx_background(), W, H, W);
     afx_sand(GX0, SURF, GX1, GY1, TUNNEL, RIM);
     fact_i = rr(0, NFACTS); fact_at = now_();
@@ -1723,7 +1848,9 @@ int antfarm_main(void)
     food_kind = rr(0, 8);
     food_at = now_() + uni(FOOD_SOON[0], FOOD_SOON[1]);
     saved_at = now_();
-    if (!farm_load()) new_farm(false);
+    if (farm_load()) {}
+    else if (farm_import()) farm_save();                       /* (farm.json stays: antfarm.py could still read it) */
+    else new_farm(false);
     draw_all();
     make_ants();
 

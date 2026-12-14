@@ -1,15 +1,16 @@
-/* The kit's platform (kit/kit_port.h) on the STM32F746 board, and antfx's screen (afx_port_row): time from the RTC,
+/* The kit's platform (kit/kit_port.h) on the STM32F746 board, and the fx libraries' screen (kp_row): time from the RTC,
  * touch from the panel, frames stretched onto it, the heap in SDRAM, the log over RTT.
  *
  * Files (settings, the farm): in internal flash (src/kids/store.c), saved every 10 minutes (kp_autosave) and
  * whenever Settings opens or closes.
  *
- * Commands over RTT (tools/log.sh, APP=antfarm), read each frame:
+ * Commands over RTT (tools/rtt_send.sh; the log: tools/dump_log.sh or log.sh), read each frame:
  *   now YYYY-MM-DD HH:MM   set the clock (local time: America/New_York, with US daylight saving)
  *   hold                   a press held 2.2 s in the middle of the screen (opens Settings)
  *   tap X Y                a tap at X, Y (800x480)
  *   stats                  the frame timings now */
 #include <errno.h>
+#include <malloc.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +72,7 @@ double kp_utc(void)
 }
 
 /* ---- the frame: what antfx changes, as RGB565, then stretched onto the panel each frame */
-void afx_port_row(int y, int x, const uint32_t *s, int n)
+void kp_row(int y, int x, const uint32_t *s, int n)
 {
     if (y < 0 || y >= SCENE_H || x < 0) return;
     if (x + n > SCENE_W) n = SCENE_W - x;
@@ -81,7 +82,7 @@ void afx_port_row(int y, int x, const uint32_t *s, int n)
     hw_present_span(y, x, x + n - 1);
 }
 
-static present_stats_t ps;
+static present_stats_t ps; static uint32_t underruns;
 static uint32_t frames, t_log, slept_ms;
 static float inject_until; static int inject_x, inject_y; static bool force_stats;
 static void commands(void);
@@ -90,17 +91,22 @@ void kp_present(void)
 {
     hw_present((const uint16_t *)KIDS_OUT, KIDS_FB, &ps);
     frames++;
+    if (LTDC->ISR & LTDC_ISR_FUIF) { LTDC->ICR = LTDC_ICR_CFUIF; underruns++; }   /* (the LTDC short of pixels: a line torn) */
     commands();
     const uint32_t now = HAL_GetTick();
     if (now - t_log >= 10000 || (force_stats && now > t_log)) {
         force_stats = false;
         const float secs = (now - t_log) / 1000.0f;
         extern uint32_t heap_used(void);
-        printf("antfarm: %d.%d fps, busy %d%%, heap %u KB\n", (int)(frames / secs), (int)(frames * 10 / secs) % 10,
-               100 - (int)(slept_ms * 100 / (now - t_log)), (unsigned)(heap_used() / 1024));
+        struct mallinfo mi = mallinfo();                       /* (heap: as far as it's grown, of 6144 KB; in use: of that) */
+        printf(KIDS_APP ": %d.%d fps, busy %d%%, heap %u KB (in use %u KB)\n", (int)(frames / secs), (int)(frames * 10 / secs) % 10,
+               100 - (int)(slept_ms * 100 / (now - t_log)), (unsigned)(heap_used() / 1024), (unsigned)(mi.uordblks / 1024));
         if (frames) printf("  to the panel: %u rows, %u px a frame; waiting for the scan %u us, copying %u us\n", (unsigned)(ps.rows / frames),
                            (unsigned)(ps.px / frames), (unsigned)(ps.wait_us / frames), (unsigned)(ps.copy_us / frames));
-        memset(&ps, 0, sizeof ps); frames = 0; slept_ms = 0; t_log = now;
+        if (ps.tears) printf("  TORN: %u present(s); the last rows %u-%u, copied in %u us\n", (unsigned)ps.tears, (unsigned)ps.tear_y0,
+                             (unsigned)ps.tear_y1, (unsigned)ps.tear_us);
+        if (underruns) printf("  LTDC UNDERRUNS: %u (the panel short of pixels: lines torn)\n", (unsigned)underruns);
+        memset(&ps, 0, sizeof ps); frames = 0; slept_ms = 0; t_log = now; underruns = 0;
     }
 }
 
@@ -146,6 +152,11 @@ int kp_load(const char *name, void *buf, int max) { return store_load(name, buf,
 bool kp_save(const char *name, const void *buf, int len) { return store_save(name, buf, len); }
 double kp_autosave(void) { return 600; }      /* (each save is flash written: every 10 minutes, not each minute) */
 void kp_backlight(int percent) { (void)percent; }
+void kp_start(void) {}
+bool kp_rotated(void) { return false; }
+bool kp_zone_offset(const char *zone, double utc, int *secs) { (void)zone; (void)utc; (void)secs; return false; }                               /* (the panel's the right way up) */
+bool kp_has_page(const char *which) { (void)which; return false; }      /* (no system pages on the board yet) */
+void kp_open_page(const char *which) { (void)which; }
 
 /* ---- heap: newlib's malloc grows into the SDRAM between the frame and the panel's buffer */
 void *_sbrk(ptrdiff_t incr)

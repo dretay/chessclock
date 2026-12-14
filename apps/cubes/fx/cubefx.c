@@ -15,20 +15,24 @@
  * across), in fixed point. Only the box the puzzle covers (this frame's and the last's) is redrawn,
  * from a copy of the background, and copied to the screen.
  *
- * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file, for the previewer).
+ * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file, for the previewer). Built
+ * with CFX_PORT (a microcontroller) there's no screen here: what changes goes to kp_row (kit/kit_port.h).
+ * The C app (c/cubes.c) draws its own parts into cfx_background() and puts them up with cfx_show.
  */
+#ifndef CFX_PORT
 #include <fcntl.h>
 #ifdef __linux__
 #include <linux/fb.h>
+#endif
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #define W 800
 #define H 480
@@ -40,17 +44,24 @@ typedef struct { int nv; float v[MAXV][3]; uint32_t rgb; uint8_t sticker, outer;
 /* (outer: on the puzzle's outside (a sticker, or the body round one); n: its unit normal at rest, out of the piece) */
 typedef struct { float c[3]; int nf; Face f[MAXF]; float m[9]; uint8_t moving; } Piece;
 
-static Piece pc[MAXP]; static int np;
+static Piece *pc; static int np;                  /* (MAXP of them, from cfx_open: the heap, the STM32's SDRAM) */
+#ifndef CFX_PORT
 static uint32_t *fb; static size_t fb_len; static int fb_stride = W; static int fb_fd = -1;
+#endif
 /* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
    drawn goes out turned round, so the app draws as always. cfx_rotate(1) before drawing anything. */
 static int rot;
+#ifdef CFX_PORT
+void kp_row(int y, int x, const uint32_t *s, int n);
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) kp_row(y, x, s, n); }
+#else
 static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
 static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
     if (n <= 0) return;
     if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
     uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
 }
+#endif
 void cfx_rotate(int on) { rot = !!on; }
 static uint32_t *bg, *out;
 static float yaw = -0.62f, pitch = 0.5f, scale = 60, dist = 16; static int ox = 240, oy = 236;
@@ -93,6 +104,16 @@ static void update_view(void) {
 }
 
 /* ------------------------------------------------------------------ screen */
+uint32_t *cfx_background(void) { return bg; }
+#ifdef CFX_PORT
+int cfx_open(const char *fbdev) {
+    (void)fbdev; (void)rot;
+    bg = calloc(W * H, 4); out = calloc(W * H, 4); pc = calloc(MAXP, sizeof *pc);
+    if (!bg || !out || !pc) { fprintf(stderr, "cubefx: out of memory\n"); return -1; }
+    update_view();
+    return 0;
+}
+#else
 int cfx_open(const char *fbdev) {
     fb_fd = open(fbdev, O_RDWR | O_CREAT, 0644);
     if (fb_fd < 0) { perror(fbdev); return -1; }
@@ -107,8 +128,8 @@ int cfx_open(const char *fbdev) {
     { fb_len = W * H * 4; if (ftruncate(fb_fd, (off_t)fb_len)) { perror("ftruncate"); return -1; } }
     fb = mmap(NULL, fb_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb_fd, 0);
     if (fb == MAP_FAILED) { perror("mmap"); return -1; }
-    bg = calloc(W * H, 4); out = calloc(W * H, 4);
-    if (!bg || !out) { fprintf(stderr, "cubefx: out of memory\n"); return -1; }
+    bg = calloc(W * H, 4); out = calloc(W * H, 4); pc = calloc(MAXP, sizeof *pc);
+    if (!bg || !out || !pc) { fprintf(stderr, "cubefx: out of memory\n"); return -1; }
     update_view();
     return 0;
 }
@@ -127,6 +148,7 @@ void cfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
         }
     }
 }
+#endif
 
 /* The puzzle's area (it's clipped to it), and the view. */
 void cfx_region(int x0, int y0, int x1, int y1) { rx0 = x0; ry0 = y0; rx1 = x1; ry1 = y1; }
@@ -242,7 +264,7 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
     int32_t slope[MAXV];                                     /* dx/dy per edge, 16.16 */
     for (int k = 0; k < n; k++) {
         int j = (k + 1) % n; int32_t dy = ys[j] - ys[k];
-        slope[k] = dy ? (int32_t)(((int64_t)(xs[j] - xs[k]) << 16) / dy) : 0;
+        slope[k] = dy ? (int32_t)((int64_t)(xs[j] - xs[k]) * 65536 / dy) : 0;
     }
     for (int row = r0; row < r1; row++) {
         int32_t lx[SUB], rxs[SUB]; int any = 0;

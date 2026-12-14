@@ -15,6 +15,7 @@ settings, Apps). Settings are in `APP_DATA/build.conf` (`PACE=hour|day`, `FACTS=
 
 | File | |
 |---|---|
-| `build.py` | the app: the plan (jobs), the schedule, each job as it happens (the digger's arm, trucks, the mixer, the crane), the building's picture (Pillow) |
+| `c/build.c` | **the app on the frame** (and the STM32): `build.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. |
+| `build.py` | the reference it was ported from: the plan (jobs), the schedule, each job as it happens (the digger's arm, trucks, the mixer, the crane), the building's picture (Pillow) |
 | `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |
 | `tools/snap.py` | pictures of it on a desktop (`BUILD_AT=0.6 BUILD_KIND=4`: that far through building 0..4) |

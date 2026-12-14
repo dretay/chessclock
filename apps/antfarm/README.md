@@ -39,12 +39,13 @@ facts, colours, a new farm; Device settings, Apps). Settings are in `APP_DATA/an
 
 | File | |
 |---|---|
-| `antfarm.py` | the app: the colony (the tunnels as a graph the ants walk), digging, foraging and scent trails, the brood, events, the sky and hill, the bar, Settings |
+| `c/antfarm.c` | **the app on the frame** (and the STM32): `antfarm.py` in C, on the kit (`kit/`), one program. `install.sh` builds it; it reads a frame's `farm.json` once, so the farm goes on |
+| `antfarm.py` | the reference it was ported from: the colony (the tunnels as a graph the ants walk), digging, foraging and scent trails, the brood, events, the sky and hill, the bar, Settings |
 | `facts.py` | ant facts; the jobs and their colours; the foods; the ants' names |
 | `astro.py` | where the sun and the moon are (the same file in `sky`) |
 | `appkit.py` | what the kids' apps share (the same file in `sky`, `origami` and `aquarium`) |
 | `fx/antfx.c` | the per-frame drawing (ctypes): ants (legs stepping, a pale rim, their job's colour), eggs, larvae, pupae and food, scent, rings, sparkles, rain, the beetle; the sky's words kept over the ants; tunnels carved into the sand |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time (`ANT_BROOD_X=20`: the brood grows faster) |
 
-On a Mac: `tools/preview/preview.py antfarm`, or `python3 apps/antfarm/tools/snap.py OUT 5 600` for PNGs
+On a Mac: `tools/preview/preview.py antfarm --native` (the C app; without `--native`, antfarm.py), or `python3 apps/antfarm/tools/snap.py OUT 5 600` for PNGs
 (the farm is kept in OUT/data between runs: run it again for the next hour).

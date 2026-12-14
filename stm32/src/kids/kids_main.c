@@ -1,5 +1,5 @@
-/* A kids' app on the STM32F746 board (APP=antfarm): the board brought up as the cruise does it (src/cruise/
- * cruise_main.c), then the app's own loop, the same C the Mac's native build runs (apps/antfarm/c/antfarm.c, on
+/* A kids' app on the STM32F746 board (APP=antfarm, aquarium): the board brought up as the cruise does it (src/cruise/
+ * cruise_main.c), then the app's own loop, the same C the Mac's native build runs (apps/APP/c/APP.c, on
  * kit/). Everything it needs is in the firmware: no pack to load. The log and the commands: src/kids/port.c. */
 #include <stdbool.h>
 #include <stdio.h>
@@ -13,7 +13,7 @@
 #include "hw/hw_touch.h"
 #include "kids_mem.h"
 
-int antfarm_main(void);
+int KIDS_MAIN(void);                    /* (the app's: antfarm_main, aquarium_main; CMakeLists.txt names it) */
 static void clock_216mhz(void);
 static void cycles_on(void) { CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; DWT->LAR = 0xC5ACCE55; DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk; }
 
@@ -26,7 +26,7 @@ int main(void)
     HAL_Init();
     clock_216mhz();
     cycles_on();
-    printf("\nantfarm-f746: %u MHz\n", (unsigned)(HAL_RCC_GetHCLKFreq() / 1000000));
+    printf("\n" KIDS_APP "-f746: %u MHz\n", (unsigned)(HAL_RCC_GetHCLKFreq() / 1000000));
 
     if (!hw_sdram_init(HW_SDRAM_CACHED_FB_UNCACHED) || !hw_sdram_check(0, KIDS_HEAP_END - SDRAM_BASE)) { printf("SDRAM failed\n"); for (;;) {} }
     memset((void *)KIDS_FB, 0, PANEL_W * PANEL_H * 2);
@@ -35,14 +35,14 @@ int main(void)
     const bool kept = hw_rtc_init();
     if (!kept) {
         const hw_time_t r = { 2026, 12, 13, 12, 0, 0 }; hw_rtc_set(&r);
-        printf("antfarm: the clock wasn't set: it starts at 2026-12-13 12:00 (set it: now YYYY-MM-DD HH:MM)\n");
+        printf(KIDS_APP ": the clock wasn't set: it starts at 2026-12-13 12:00 (set it: now YYYY-MM-DD HH:MM)\n");
     }
-    { hw_time_t r; hw_rtc_get(&r); printf("antfarm: clock %04d-%02d-%02d %02d:%02d:%02d%s\n", r.y, r.mo, r.d, r.h, r.mi, r.s, kept ? " (kept)" : ""); }
+    { hw_time_t r; hw_rtc_get(&r); printf(KIDS_APP ": clock %04d-%02d-%02d %02d:%02d:%02d%s\n", r.y, r.mo, r.d, r.h, r.mi, r.s, kept ? " (kept)" : ""); }
 
     const uint32_t t0 = HAL_GetTick();
-    printf("antfarm: starting\n");
-    antfarm_main();
-    printf("antfarm: stopped after %u s\n", (unsigned)((HAL_GetTick() - t0) / 1000));
+    printf(KIDS_APP ": starting\n");
+    KIDS_MAIN();
+    printf(KIDS_APP ": stopped after %u s\n", (unsigned)((HAL_GetTick() - t0) / 1000));
     for (;;) {}
 }
 

@@ -1,8 +1,11 @@
 #!/bin/sh
 # Starts the chess clock; /etc/init.d/S99app runs this (in this folder, with APP_DATA set to where
-# its settings, drawings cache and log live) and starts it again if it exits.
+# its settings and log live) and starts it again if it exits.
 [ -f "$APP_DATA/fbclock.conf" ] || cp fbclock.conf "$APP_DATA/fbclock.conf"
-exec python3 -u -c '
-import sys, fbclock
-try: fbclock.main()
-except KeyboardInterrupt: sys.exit(0)'
+# the touch chip's calibration is the device's (device.conf, as every app reads it); a board with the chip
+# (/dev/i2c-0) and none there yet gets the one measured for its panel, in fbclock.conf
+DEV=${APP_DATA%/*}/device.conf
+if [ -e /dev/i2c-0 ] && ! grep -qs '^TOUCH_X_MIN=' "$DEV"; then
+	grep '^TOUCH_' "$APP_DATA/fbclock.conf" >> "$DEV"
+fi
+exec ./chess

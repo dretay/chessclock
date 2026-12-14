@@ -13,9 +13,10 @@ Settings are in `APP_DATA/aquarium.conf` (`LIGHT=auto|on`, `FACTS=1|0`).
 
 | File | |
 |---|---|
-| `aquarium.py` | the app: the tank's picture (Pillow), the fish (wandering, schooling, feeding), the crab, bubbles, touch, Settings |
+| `c/aquarium.c` | **the app on the frame** (and the STM32): `aquarium.py` in C, on the kit (`kit/`), one program. `install.sh` builds it |
+| `aquarium.py` | the reference it was ported from: the tank's picture (Pillow), the fish (wandering, schooling, feeding), the crab, bubbles, touch, Settings |
 | `appkit.py` | what the kids' apps share (the same file in `sky`, `antfarm` and `origami`) |
 | `fx/aquafx.c` | the per-frame drawing (ctypes): each kind of fish from ellipses and polygons, turning, tails wagging; plants swaying; the crab; bubbles and food |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time |
 
-On a Mac: `tools/preview/preview.py aquarium`, or `python3 apps/aquarium/tools/snap.py OUT 5 30` for PNGs.
+On a Mac: `tools/preview/preview.py aquarium --native` (the C app; without `--native`, aquarium.py), or `python3 apps/aquarium/tools/snap.py OUT 5 30` for PNGs.

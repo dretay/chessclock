@@ -9,20 +9,24 @@
  * background, then every star is drawn (added on, so overlapping glows add up), then those boxes
  * go to the screen.
  *
- * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file).
+ * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file). Built with SFX_PORT (the
+ * C app, apps/sky/c/, on a microcontroller) there's no screen here: what changes goes to kp_row
+ * (kit/kit_port.h), the platform's. The C app draws the background straight into sfx_background().
  */
+#ifndef SFX_PORT
 #include <fcntl.h>
 #ifdef __linux__
 #include <linux/fb.h>
+#endif
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #define W 800
 #define H 480
@@ -32,13 +36,24 @@ static uint32_t *fb, *bg, *tw; static size_t fb_len; static int fb_stride = W;
 /* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
    drawn goes out turned round, so the app draws as always. sfx_rotate(1) before drawing anything. */
 static int rot;
+void sfx_rotate(int on) { rot = !!on; }
+#ifdef SFX_PORT
+void kp_row(int y, int x, const uint32_t *s, int n);              /* the platform's (kit/kit_port.h): n pixels of row y from x */
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) kp_row(y, x, s, n); }
+#define FB_PUT(x, y, p) do { uint32_t p_ = (p); kp_row((y), (x), &p_, 1); } while (0)
+int sfx_open(const char *fbdev) {
+    (void)fbdev; (void)fb; (void)fb_len; (void)fb_stride;
+    bg = calloc(W * H, 4); tw = calloc(W * H, 4);
+    return bg && tw ? 0 : -1;
+}
+#else
 static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
 static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
     if (n <= 0) return;
     if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
     uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
 }
-void sfx_rotate(int on) { rot = !!on; }
+#define FB_PUT(x, y, p) (*fbp((x), (y)) = (p))
 
 int sfx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -57,6 +72,8 @@ int sfx_open(const char *fbdev) {
     bg = calloc(W * H, 4); tw = calloc(W * H, 4);              /* (tw: the stars drawn off the screen first) */
     return bg && tw ? 0 : -1;
 }
+#endif
+uint32_t *sfx_background(void) { return bg; }                  /* (the C app draws the background into it) */
 
 /* A picture (RGB, packed) into the background at x, y; and onto the screen too if to_screen. */
 void sfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
@@ -67,7 +84,7 @@ void sfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) *fbp(xx, yy) = p;
+            if (to_screen) FB_PUT(xx, yy, p);
         }
     }
 }
@@ -129,7 +146,7 @@ void sfx_line(float x0, float y0, float x1, float y1, float width, uint32_t rgb,
         if (cov > 1) cov = 1;
         int a = (int)(cov * alpha * 256);
         bg[y * W + x] = mix(bg[y * W + x], rgb, a);
-        if (to_screen) *fbp(x, y) = bg[y * W + x];
+        if (to_screen) FB_PUT(x, y, bg[y * W + x]);
     }
 }
 

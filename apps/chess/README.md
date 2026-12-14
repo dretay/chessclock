@@ -18,31 +18,23 @@ full-screen clock for the Lichee Pi Nano's 5" 800x480 touch screen.
 * **Press and hold the screen** for two seconds for Settings - the plunger
   sinks while you hold, and Settings opens when it reaches the bottom, so a
   passing tap (or a curious child) can't change anything. A quick tap shows
-  the game's name and players again. In Settings: set the time, adjust daytime and
-  night-time brightness (live preview while dragging), or turn the display
-  upside down. Brightness eases between the day and night levels over three
-  minutes, like a lamp dimming.
+  the game's name and players again. Settings has Device settings (the time,
+  daytime and night-time brightness, turning the display upside down) and
+  Apps, the system's. Brightness eases between the day and night levels over
+  three minutes, like a lamp dimming.
 
-It is a single Python program drawing with Pillow straight to the Linux
-framebuffer (`/dev/fb0`) - no X11, Wayland or SDL. The board has 32MB of RAM,
-so it never holds a full-screen image: board squares and parts of the clock
-case are drawn and written separately, and animation frames are prepared in
-advance and written as small changed strips. Animations run at up to 30
-frames a second.
-
-Starting up is kept short (about 5 seconds) by installing the program
-pre-compiled, and by saving the drawn chess pieces and the Settings screen to
-the SD card (`/apps/data/chess/cache`) the first time they are drawn. The
-first start after flashing takes a few seconds longer while it fills the
-cache; the cache clears itself whenever the program changes.
+It is one C program (`c/chess.c`, on the kit: `kit/`) drawing straight to the Linux framebuffer
+(`/dev/fb0`) - no X11, Wayland or SDL - the same C that runs on the STM32 board (`stm32/`, `APP=chess`).
+It starts in well under a second, and animations run at up to 30 frames a second. `fbclock.py` is the
+Python it was ported from: the reference for how it should look, and what makes the boot splash.
 
 ## First boot
 
 The image starts the chess clock unless it was built with `--app castle` (say; `app chess` on the board
 switches to it). A chess knight splash appears within a few seconds, then the clock. **Set the
 time:** press and hold the screen until Settings opens (two seconds: the clock's plunger sinks as you
-hold, so a passing tap can't change anything; a quick tap shows the game's name instead), use the
-arrows, and press **Save**. Adjust the brightness there too (night runs 9 PM to 7 AM, with a gentle
+hold, so a passing tap can't change anything; a quick tap shows the game's name instead), then
+**Device settings**. Adjust the brightness there too (night runs 9 PM to 7 AM, with a gentle
 fade between them), or turn the display upside down. Settings are kept on the SD card, so they
 survive power cuts; the time itself doesn't (the board has no clock battery; a DS3231 module on the
 touch chip's I2C bus would fix that).
@@ -52,23 +44,26 @@ touch chip's I2C bus would fix that).
 ## Files
 
 The clock is an app ([docs/apps.md](../../docs/apps.md)) called `chess`:
-`install.sh` lays it out in `/apps/chess` on the board, and its settings,
-cache and log are in `/apps/data/chess`.
+`install.sh` lays it out in `/apps/chess` on the board (compiling the C with `$CC`), and its settings
+and log are in `/apps/data/chess`.
 
 | In this folder | | |
 |---|---|---|
-| `fbclock.py` | | the clock (pre-compiled when the image is built) |
+| `c/chess.c` | `chess` | **the clock**: the board, the games, the clock case and its animations, touch, Settings. `c/build.sh` builds it for this machine (`build/native/chess`) |
+| `fx/chessfx.c` | | its screen: the framebuffer (on a desktop a plain file, `CHESS_FB`), or the STM32's panel |
+| `c/games.c` | | `games.pgn` built in, for a board without files (the STM32); made by `tools/make_games_c.py` |
+| `fbclock.py` | | the Python clock it was ported from (not installed): the reference, and `--make-splash` |
 | `run` | | starts it (`/etc/init.d/S99app` runs it, and restarts it if it ever exits) |
-| `games.pgn` | | the games it replays (standard PGN; add your own) |
+| `games.pgn` | `games.pgn` | the games it replays (standard PGN; add your own: read at every start. After changing it run `tools/make_games_c.py` for the built-in copy) |
 | `splash/*.raw.gz` | | boot splash, ready-made in the screen's pixel format, one per orientation |
 | `splash.sh` | | shows the splash early in boot, at a dimmed brightness |
-| `fbclock.conf` | `/apps/data/chess/fbclock.conf` | default settings and touch calibration (copied the first time it runs) |
+| `fbclock.conf` | `/apps/data/chess/fbclock.conf` | the touch calibration measured for the Lichee's panel (copied the first time it runs; `run` gives it to `device.conf` when that has none) |
 
 ## Settings
 
-Settings live in `/apps/data/chess/fbclock.conf` as `KEY=VALUE` lines. The Settings screen
-writes `ROTATE`, `DAY_BRIGHTNESS` and `NIGHT_BRIGHTNESS` there itself (safely:
-a power cut mid-save can't corrupt it); the rest can be edited by hand.
+The settings the clock uses are the device's, in `/apps/data/device.conf` as `KEY=VALUE` lines (Device
+settings writes them); a `DAY_BRIGHTNESS` or `NIGHT_BRIGHTNESS` left in `/apps/data/chess/fbclock.conf`
+from the Python clock still counts when the device has none.
 
 | Key | Default | |
 |---|---|---|
@@ -86,22 +81,17 @@ power-up (and counts as night) until it is set in Settings.
 ## Logs and troubleshooting
 
 The clock logs to `/apps/data/chess/chess.log` on the SD card, with the
-previous run's log in `chess.log.1`. Every accepted touch is logged with its
-screen position, every rejected one (noise) with its readings, and if the
-clock ever exits the log says so before it is restarted.
+previous run's log in `chess.log.1`: how many games it read, which touch screen it found, and any game
+move it couldn't play (the rest of that game is skipped).
 
 ```sh
 app stop|start|restart
-cd /apps/chess && python3 fbclock.py --touch-debug   # (stopped) print raw and screen touch positions
 ```
 
-To try a changed `fbclock.py` on the board without reflashing,
-`tools/board/deploy.py chess` copies the changed files over the serial console
-and restarts the clock. `apps/chess/tools/simulate.py` checks the
-animations and touch handling on a desktop first.
+To try a changed clock on the board without reflashing, `tools/board/deploy.py chess` builds it for the
+board, copies it over and restarts it.
 
-To recalibrate the touch screen: stop the clock, run `--touch-debug`, tap near
-each corner, and put the raw readings into `fbclock.conf`.
+To recalibrate the touch screen: Device settings > Display > Calibrate touch.
 
 ## Hardware notes
 
@@ -117,16 +107,17 @@ each corner, and put the raw readings into `fbclock.conf`.
 
 ## Trying it on a desktop
 
-The program can render a single frame to a PNG, which is how most of its
-look was developed. It needs Pillow and the DejaVu fonts:
+`sh apps/chess/c/build.sh` builds it for this machine; then
+`CHESS_FB=screen.raw APP_SIM=SECS APP_NOW=EPOCH build/native/chess` runs SECS of simulated time as fast as
+it goes and leaves the screen in `screen.raw` (800x480, BGRX). `CHESS_GAME=N` replays game N (from 0) and
+`CHESS_PLY=20` starts it 20 moves in (the caption only under 6 moves, as `fbclock.py`'s preview).
+
+The Python clock still renders a frame to a PNG (it needs Pillow and the DejaVu fonts):
 
 ```sh
 FBCLOCK_FONTS=/path/to/dejavu/ttf FBCLOCK_GAMES=apps/chess/games.pgn \
 FBCLOCK_PREVIEW=preview.png python3 apps/chess/fbclock.py
 ```
-
-Add `FBCLOCK_PLY=20` to show a game 20 moves in, or `FBCLOCK_PREVIEW_SETTER=1`
-for the Settings screen.
 
 The splash images are regenerated with
 `python3 apps/chess/fbclock.py --make-splash apps/chess/splash 800x480x32` (on the board,

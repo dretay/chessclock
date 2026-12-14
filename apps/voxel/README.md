@@ -17,7 +17,10 @@ The recipe data follows the Minecraft Wiki's [crafting guide] and material pages
 including [planks], [stone bricks], [blocks of copper], and [sea lanterns]. All
 artwork and build plans are generated locally. The app works offline.
 
-Run the desktop preview with `tools/preview/preview.py voxel`. The app ID on
+The app on the frame is C: `c/voxel.c`, on the kit (`kit/`), one program, which `install.sh` builds; `voxel.py` is the
+reference it was ported from. `c/make_projects.py` makes `c/projects_gen.h` (the build plans) from `projects.py`.
+
+Run the desktop preview with `tools/preview/preview.py voxel --native` (the C app; without `--native`, voxel.py). The app ID on
 the board is `voxel`.
 
 [planks]: https://minecraft.wiki/w/Planks#Crafting

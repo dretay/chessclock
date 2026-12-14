@@ -14,8 +14,10 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.dirname(HERE)
 REPO = os.path.dirname(KIT)
-# ASCII, and the punctuation the apps' words use (· between things, › on a button that opens a page, … cut short)
-CHARS = [c for c in range(0x20, 0x7F)] + [0xB0, 0xB7, 0xE9, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x203A]
+# ASCII, and the punctuation the apps' words use (· between things, › on a button that opens a page, … cut short);
+# and the chess pieces (U+2654..265F: the chess clock draws its pieces from them)
+CHARS = [c for c in range(0x20, 0x7F)] + [0xB0, 0xB7, 0xBC, 0xBD, 0xD7, 0xE9, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2005, 0x2026, 0x203A, 0x263A] \
+    + list(range(0x2654, 0x2660))
 
 
 def cut(path):

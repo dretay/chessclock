@@ -115,6 +115,11 @@ def main():
     with open(os.path.join(APP, "earthdata.py"), "w") as fh:
         fh.write('"""Made by tools/make_earthdata.py from Natural Earth (public domain): the countries, in countries.idx.gz\'s order."""\n')
         fh.write("COUNTRIES = %r\n" % (names,))
+    with open(os.path.join(APP, "c", "countries_gen.h"), "w") as fh:          # (the same, for the C app)
+        fh.write("/* made from earthdata.py (tools/make_earthdata.py): the countries, in countries.idx.gz's order */\n")
+        fh.write("static const char *const COUNTRIES[] = {\n")
+        for n in names: fh.write('    "%s",\n' % n.replace("\\", "\\\\").replace('"', '\\"'))
+        fh.write("};\n#define NCOUNTRIES %d\n" % len(names))
     print("wrote", len(names), "countries;", ", ".join(n for n in ("earth_day.rgb.gz", "earth_night.rgb.gz", "countries.idx.gz")),
           [os.path.getsize(os.path.join(APP, n)) for n in ("earth_day.rgb.gz", "earth_night.rgb.gz", "countries.idx.gz")])
     day.save(os.path.join(CACHE, "day.png")); night.save(os.path.join(CACHE, "night.png"))

@@ -22,7 +22,8 @@ Settings are in `APP_DATA/planetarium.conf` (`SPEED=slow|normal|fast`, `CARD=sho
 
 | File | |
 |---|---|
-| `planetarium.py` | the app: the solar system and the close-ups (redrawn each frame with `fx/kidfx.c`), the card, Settings |
+| `c/planetarium.c` | **the app on the frame** (and the STM32): `planetarium.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. It reads `art/` (`index.json` and the `.rgba.gz` pictures); `c/make_bodies.py` makes `c/bodies_gen.h` from `bodies.py` |
+| `planetarium.py` | the reference it was ported from: the solar system and the close-ups (redrawn each frame with `fx/kidfx.c`), the card, Settings |
 | `orbits.py` | where the planets are: JPL's orbital elements (1800-2050), and comet Encke's |
 | `bodies.py` | the tour: each card's words and facts, the close-ups' moons (their real order and periods, sped up) |
 | `art/` | the pictures: the planets close up, their moons, the little planets lit from 12 directions (made by `tools/make_art.py`) |
@@ -30,4 +31,4 @@ Settings are in `APP_DATA/planetarium.conf` (`SPEED=slow|normal|fast`, `CARD=sho
 | `tools/make_art.py` | makes `art/` on a desktop (numpy): the textures are made up, except the Earth's ([apps/earth](../earth/README.md)'s map) |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time (`APP_NOW=` for a given day) |
 
-On a Mac: `tools/preview/preview.py planetarium`, or `python3 apps/planetarium/tools/snap.py OUT 5 20` for PNGs.
+On a Mac: `tools/preview/preview.py planetarium --native` (the C app; without `--native`, planetarium.py), or `python3 apps/planetarium/tools/snap.py OUT 5 20` for PNGs.

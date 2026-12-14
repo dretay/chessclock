@@ -50,6 +50,18 @@ static void sdram_mpu(enum hw_sdram_cache cache)
         mpu_region_sub(MPU_REGION_NUMBER1, SDRAM_BASE + SDRAM_SIZE - 0x200000, MPU_REGION_SIZE_2MB, MPU_TEX_LEVEL1,
                        MPU_ACCESS_NOT_CACHEABLE, MPU_ACCESS_NOT_BUFFERABLE, 0x07);
     }
+    /* the FMC's unused banks, no access (strongly ordered, so never read speculatively): 0x60000000-0x7FFFFFFF (NOR/SRAM,
+       NAND) and 0xC0000000 (SDRAM bank 1; ours is bank 2). By default they're normal memory, and the M7 reads ahead
+       into them now and then on a stray address; the FMC then waits out bank 1's slow reset timings, the LTDC gets no
+       SDRAM meanwhile, and its FIFO runs dry: a line of the screen torn (ST's AN4861, "special recommendations for
+       Cortex-M7") */
+    MPU_Region_InitTypeDef r = { .Enable = MPU_REGION_ENABLE, .Number = MPU_REGION_NUMBER2, .BaseAddress = 0x60000000u,
+                                 .Size = MPU_REGION_SIZE_512MB, .AccessPermission = MPU_REGION_NO_ACCESS, .TypeExtField = MPU_TEX_LEVEL0,
+                                 .IsCacheable = MPU_ACCESS_NOT_CACHEABLE, .IsBufferable = MPU_ACCESS_NOT_BUFFERABLE,
+                                 .IsShareable = MPU_ACCESS_SHAREABLE, .DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE };
+    HAL_MPU_ConfigRegion(&r);
+    r.Number = MPU_REGION_NUMBER3; r.BaseAddress = 0xC0000000u; r.Size = MPU_REGION_SIZE_256MB;
+    HAL_MPU_ConfigRegion(&r);
     HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
 }
 

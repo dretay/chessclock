@@ -15,7 +15,8 @@ Settings are in `APP_DATA/butterfly.conf` (`SPEED=quick|normal|slow`, `FACTS=1|0
 
 | File | |
 |---|---|
-| `butterfly.py` | the app: the garden's pictures (Pillow, by day and night), life (eggs, caterpillars, chrysalises, butterflies), flying, the card |
+| `c/butterfly.c` | **the app on the frame** (and the STM32): `butterfly.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. |
+| `butterfly.py` | the reference it was ported from: the garden's pictures (Pillow, by day and night), life (eggs, caterpillars, chrysalises, butterflies), flying, the card |
 | `appkit.py` | what the kids' apps share (the same file in each) |
 | `fx/kidfx.c` | the per-frame drawing the kids' apps share (the same file in each): what moves, drawn off the screen, only its boxes copied |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time (`BUTTERFLY_X=200`: life 200 times faster) |

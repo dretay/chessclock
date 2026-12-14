@@ -11,20 +11,25 @@
  * copies only those boxes to the screen. Nothing is ever wiped on the screen itself: no blinking. A change
  * to the background reaches the screen the same way (kfx_blit, then kfx_dirty: at the next frame).
  *
- * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file).
+ * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file). Built with KFX_PORT (an app's
+ * C version, on a microcontroller) there's no screen here: what changes goes to kp_row (kit/kit_port.h), the
+ * platform's. The C apps (apps/NAME/c/, kit/kfx.h) draw their pictures straight into kfx_background() and show
+ * them with kfx_show or kfx_dirty.
  */
+#ifndef KFX_PORT
 #include <fcntl.h>
 #ifdef __linux__
 #include <linux/fb.h>
+#endif
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #define W 800
 #define H 480
@@ -35,16 +40,37 @@
 #define MAXSPR 160
 
 static uint32_t *fb, *bg, *out; static size_t fb_len; static int fb_stride = W;
+/* where the frame's put together: out holds rows out_y0..out_y1 (the whole screen; on a microcontroller a band of
+   KFX_BAND_ROWS at a time: see kfx_frame) */
+#if defined(KFX_PORT) && !defined(KFX_BAND_ROWS)
+#define KFX_BAND_ROWS 48
+#endif
+static int out_y0 = 0, out_y1 = H;
+#define OUT(x, y) (out + ((y) - out_y0) * W + (x))
 /* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
    drawn goes out turned round, so the app draws as always. kfx_rotate(1) before drawing anything. */
 static int rot;
+void kfx_rotate(int on) { rot = !!on; }
+#ifdef KFX_PORT
+void kp_row(int y, int x, const uint32_t *s, int n);              /* the platform's (kit/kit_port.h): n pixels of row y from x */
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) kp_row(y, x, s, n); }
+#define FB_PUT(x, y, p) do { uint32_t p_ = (p); kp_row((y), (x), &p_, 1); } while (0)
+#define FB_GET(x, y) bg[(y) * W + (x)]
+static int kfx_big(void);
+int kfx_open(const char *fbdev) {
+    (void)fbdev; (void)fb; (void)fb_len; (void)fb_stride; (void)rot;
+    bg = calloc(W * H, 4); out = calloc(W * KFX_BAND_ROWS, 4);
+    return bg && out && kfx_big() == 0 ? 0 : -1;
+}
+#else
 static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
 static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
     if (n <= 0) return;
     if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
     uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
 }
-void kfx_rotate(int on) { rot = !!on; }
+#define FB_PUT(x, y, p) (*fbp((x), (y)) = (p))
+#define FB_GET(x, y) (*fbp((x), (y)))
 
 int kfx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
@@ -63,6 +89,13 @@ int kfx_open(const char *fbdev) {
     bg = calloc(W * H, 4); out = calloc(W * H, 4);
     return bg && out ? 0 : -1;
 }
+#endif
+uint32_t *kfx_background(void) { return bg; }                   /* (the C apps draw into it) */
+/* part of the background to the screen at once (w <= 0: all of it): a page, a whole new screen */
+void kfx_show(int x, int y, int w, int h) {
+    if (w <= 0) { x = 0; y = 0; w = W; h = H; }
+    for (int j = y; j < y + h && j < H; j++) fb_row(j, x, bg + j * W + x, w);
+}
 
 /* A picture (RGB, packed) into the background at x, y; onto the screen at once too if to_screen (only
    for a whole new screen: else kfx_dirty, so it goes with the next frame). */
@@ -74,7 +107,7 @@ void kfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) *fbp(xx, yy) = p;
+            if (to_screen) FB_PUT(xx, yy, p);
         }
     }
 }
@@ -82,7 +115,7 @@ void kfx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
 /* The screen as it is (RGB, packed) into rgb: a page put back after Settings. */
 void kfx_read(int x, int y, int w, int h, uint8_t *rgb) {
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
-        uint32_t p = *fbp(x + i, y + j); uint8_t *d = rgb + ((size_t)j * w + i) * 3;
+        uint32_t p = FB_GET(x + i, y + j); uint8_t *d = rgb + ((size_t)j * w + i) * 3;
         d[0] = p >> 16; d[1] = p >> 8; d[2] = p;
     }
 }
@@ -109,8 +142,8 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
     int32_t ymin = ys[0], ymax = ys[0];
     for (int k = 1; k < n; k++) { if (ys[k] < ymin) ymin = ys[k]; if (ys[k] > ymax) ymax = ys[k]; }
     int r0 = ymin >> 8, r1 = (ymax + 255) >> 8;
-    if (r0 < 0) r0 = 0;
-    if (r1 > H) r1 = H;
+    if (r0 < out_y0) r0 = out_y0;
+    if (r1 > out_y1) r1 = out_y1;
     int32_t slope[MAXV];
     for (int k = 0; k < n; k++) {
         int j = (k + 1) % n; int32_t dy = ys[j] - ys[k];
@@ -140,7 +173,7 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
             if (r > outr) outr = r;
         }
         if (!any) continue;
-        uint32_t *o = out + row * W;
+        uint32_t *o = OUT(0, row);
         int a0 = outl >> 8, a1 = (outr + 255) >> 8, b0, b1;
         if (inl == INT32_MAX || inl >= inr) { b0 = a1; b1 = a1; }
         else { b0 = (inl + 255) >> 8; b1 = inr >> 8; if (b1 < b0) b1 = b0; }
@@ -170,11 +203,11 @@ static void ell(float cx, float cy, float a, float b, float ang, uint32_t c, int
         for (int x = bx[0]; x < bx[2]; x++) {
             float dx = x + 0.5f - cx, u = (dx * cs + dy * sn) * ia, v = (-dx * sn + dy * cs) * ib, d2 = u * u + v * v;
             if (d2 > outr) continue;
-            if (d2 < in) { PUT(out + y * W + x, c, alpha); continue; }
+            if (d2 < in) { PUT(OUT(x, y), c, alpha); continue; }
             float cv = 0.5f - (sqrtf(d2) - 1) * m;
             if (cv <= 0) continue;
             if (cv > 1) cv = 1;
-            int k = (int)(cv * alpha); PUT(out + y * W + x, c, k);
+            int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
         }
     }
 }
@@ -188,7 +221,7 @@ static void line(float x0, float y0, float x1, float y1, float w, uint32_t c, in
         if (e2 > lim) continue;
         float cv = hw + 0.5f - sqrtf(e2);
         if (cv > 1) cv = 1;
-        int k = (int)(cv * alpha); PUT(out + y * W + x, c, k);
+        int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
     }
 }
 
@@ -198,7 +231,7 @@ static void ring(float cx, float cy, float r, float w, uint32_t c, int alpha, co
         float cv = w / 2 + 0.5f - d;
         if (cv <= 0) continue;
         if (cv > 1) cv = 1;
-        int k = (int)(cv * alpha); PUT(out + y * W + x, c, k);
+        int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
     }
 }
 
@@ -215,6 +248,13 @@ int kfx_sprite(int id, int w, int h, const uint8_t *rgba) {
     for (int i = 0; i < w * h; i++) { s->px[i] = ((uint32_t)rgba[4 * i] << 16) | ((uint32_t)rgba[4 * i + 1] << 8) | rgba[4 * i + 2]; s->a[i] = rgba[4 * i + 3]; }
     return 0;
 }
+/* Sprite id: w x h pixels and their alpha, as they are (no copy: the sprite's now, freed with it; NULL px: none) */
+int kfx_sprite_own(int id, int w, int h, uint32_t *px, uint8_t *a) {
+    if (id < 0 || id >= MAXSPR) { free(px); free(a); return -1; }
+    Sprite *s = &spr[id]; free(s->px); free(s->a);
+    s->px = px; s->a = a; s->w = w; s->h = h;
+    return px && a ? 0 : -1;
+}
 static void sprite(int id, int x0, int y0, int flip, int alpha, int l, const int *bx) {
     if (id < 0 || id >= MAXSPR || !spr[id].px) return;
     Sprite *s = &spr[id];
@@ -226,7 +266,7 @@ static void sprite(int id, int x0, int y0, int flip, int alpha, int l, const int
             int a = s->a[sy * s->w + sx]; if (!a) continue;
             a = (a + (a >> 7)) * alpha >> 8;
             uint32_t c = lit(s->px[sy * s->w + sx], l);
-            PUT(out + y * W + x, c, a);
+            PUT(OUT(x, y), c, a);
         }
     }
 }
@@ -234,8 +274,14 @@ static void sprite(int id, int x0, int y0, int flip, int alpha, int l, const int
 /* ------------------------------------------------------------------ the frame's list */
 enum { O_ELL, O_LINE, O_POLY, O_RING, O_SPR, O_CUSTOM };
 typedef struct { int type, g, alpha, light, n, pool; float p[8]; uint32_t rgb; int box[4]; } Op;
+#ifdef KFX_PORT                                    /* (on a microcontroller: from the heap, in its SDRAM: too big for its RAM) */
+static Op *ops; static int nop;
+static float *pool; static int npool;
+static int kfx_big(void) { ops = calloc(MAXOP, sizeof *ops); pool = calloc(POOL, sizeof *pool); return ops && pool ? 0 : -1; }
+#else
 static Op ops[MAXOP]; static int nop;
 static float pool[POOL]; static int npool;
+#endif
 static int gbox[MAXG][4], ng;                     /* this frame's groups' boxes */
 static int last[MAXG][4], nlast;                  /* last frame's */
 static int extra[64][4], nextra;                  /* background changed: to the screen with the next frame */
@@ -321,7 +367,11 @@ void kfx_dirty(int x, int y, int w, int h) {
 }
 void kfx_forget(void) { nlast = 0; nextra = 0; }      /* (a new whole screen: nothing of last frame's to put back) */
 
-static void draw(const Op *o) {
+static void draw(const Op *op) {
+    Op clipped = *op; const Op *o = &clipped;                    /* (its box: only the rows being put together) */
+    if (clipped.box[1] < out_y0) clipped.box[1] = out_y0;
+    if (clipped.box[3] > out_y1) clipped.box[3] = out_y1;
+    if (clipped.box[1] >= clipped.box[3]) return;
     uint32_t c = lit(o->rgb, o->light);
     switch (o->type) {
     case O_ELL: ell(o->p[0], o->p[1], o->p[2], o->p[3], o->p[4], c, o->alpha, o->box); break;
@@ -338,9 +388,11 @@ static void draw(const Op *o) {
     }
 }
 
+#ifndef KFX_BAND_ROWS
 static void copy_box(uint32_t *dst, int ds, const uint32_t *src, const int *b) {
     for (int y = b[1]; y < b[3]; y++) memcpy(dst + y * ds + b[0], src + y * W + b[0], (size_t)(b[2] - b[0]) * 4);
 }
+#endif
 
 void kfx_frame(void) {
     static int u[2 * MAXG + 64][4]; int nu = 0;
@@ -357,8 +409,26 @@ void kfx_frame(void) {
         else if (had) memcpy(u[nu++], last[i], sizeof gbox[0]);
     }
     for (int i = 0; i < nextra; i++) memcpy(u[nu++], extra[i], sizeof extra[0]);
+#ifdef KFX_BAND_ROWS
+    for (int y0 = 0; y0 < H; y0 += KFX_BAND_ROWS) {                /* (a band at a time: all of it doesn't fit) */
+        out_y0 = y0; out_y1 = y0 + KFX_BAND_ROWS < H ? y0 + KFX_BAND_ROWS : H;
+        int any = 0;
+        for (int k = 0; k < nu; k++) {
+            int a = u[k][1] > out_y0 ? u[k][1] : out_y0, b = u[k][3] < out_y1 ? u[k][3] : out_y1;
+            for (int y = a; y < b; y++) { memcpy(OUT(u[k][0], y), bg + y * W + u[k][0], (size_t)(u[k][2] - u[k][0]) * 4); any = 1; }
+        }
+        if (!any) continue;
+        for (int i = 0; i < nop; i++) if (ops[i].box[1] < out_y1 && ops[i].box[3] > out_y0) draw(&ops[i]);
+        for (int k = 0; k < nu; k++) {
+            int a = u[k][1] > out_y0 ? u[k][1] : out_y0, b = u[k][3] < out_y1 ? u[k][3] : out_y1;
+            for (int y = a; y < b; y++) fb_row(y, u[k][0], OUT(u[k][0], y), u[k][2] - u[k][0]);
+        }
+    }
+    out_y0 = 0; out_y1 = H;
+#else
     for (int k = 0; k < nu; k++) copy_box(out, W, bg, u[k]);
     for (int i = 0; i < nop; i++) draw(&ops[i]);
-    for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) fb_row(y, u[k][0], out + y * W + u[k][0], u[k][2] - u[k][0]);
+    for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) fb_row(y, u[k][0], OUT(u[k][0], y), u[k][2] - u[k][0]);
+#endif
     memcpy(last, gbox, sizeof(int) * 4 * (size_t)ng); nlast = ng; nextra = 0;
 }

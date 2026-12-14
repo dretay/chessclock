@@ -9,7 +9,7 @@
  * screen. Nothing else of the screen is touched in a frame.
  *
  * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file). Built with AFX_PORT (the
- * C app on a microcontroller: apps/antfarm/c/), there's no screen here: what changes goes to afx_port_row, the
+ * C app on a microcontroller: apps/antfarm/c/), there's no screen here: what changes goes to kp_row (kit/kit_port.h), the
  * platform's, row by row. AFX_OV_ROWS: the words drawn over the ants only ever in the top this many rows (the
  * sky): their buffers that tall, not the screen's (memory, on a microcontroller).
  */
@@ -42,9 +42,9 @@ static int limit = H;                                            /* nothing's dr
    drawn goes out turned round, so the app draws as always. afx_rotate(1) before drawing anything. */
 static int rot;
 #ifdef AFX_PORT
-void afx_port_row(int y, int x, const uint32_t *s, int n);       /* the platform's: n pixels of row y from x, to the screen */
-static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) afx_port_row(y, x, s, n); }
-#define FB_PUT(x, y, p) do { uint32_t p_ = (p); afx_port_row((y), (x), &p_, 1); } while (0)
+void kp_row(int y, int x, const uint32_t *s, int n);              /* the platform's (kit/kit_port.h): n pixels of row y from x */
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) kp_row(y, x, s, n); }
+#define FB_PUT(x, y, p) do { uint32_t p_ = (p); kp_row((y), (x), &p_, 1); } while (0)
 void afx_rotate(int on) { rot = !!on; }                           /* (the platform turns the screen round, if it does) */
 
 int afx_open(const char *fbdev) {

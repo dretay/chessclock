@@ -6,20 +6,24 @@
  * (this frame's and the last's) is redrawn, from the background, and copied to the screen.
  * (The polygon filler is Cube school's, fx/cubefx.c.)
  *
- * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file).
+ * The screen: XRGB8888, 800x480 (the Linux framebuffer; on a desktop a plain file). Built with OFX_PORT (the
+ * C app, apps/origami/c/, on a microcontroller) there's no screen here: what changes goes to kp_row
+ * (kit/kit_port.h), the platform's. The C app draws the mat and the panel straight into ofx_background().
  */
+#ifndef OFX_PORT
 #include <fcntl.h>
 #ifdef __linux__
 #include <linux/fb.h>
+#endif
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
 #endif
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <unistd.h>
 
 #define W 800
 #define H 480
@@ -30,18 +34,32 @@ static uint32_t *fb, *bg, *out; static size_t fb_len; static int fb_stride = W;
 /* the screen upside down (the device's ROTATE, device.conf: Device settings > Display > Rotate screen): what's
    drawn goes out turned round, so the app draws as always. ofx_rotate(1) before drawing anything. */
 static int rot;
+void ofx_rotate(int on) { rot = !!on; }
+#ifdef OFX_PORT
+void kp_row(int y, int x, const uint32_t *s, int n);              /* the platform's (kit/kit_port.h): n pixels of row y from x */
+static void fb_row(int y, int x, const uint32_t *s, int n) { if (n > 0) kp_row(y, x, s, n); }
+#define FB_PUT(x, y, p) do { uint32_t p_ = (p); kp_row((y), (x), &p_, 1); } while (0)
+#else
 static inline uint32_t *fbp(int x, int y) { return rot ? fb + (H - 1 - y) * fb_stride + (W - 1 - x) : fb + y * fb_stride + x; }
 static void fb_row(int y, int x, const uint32_t *s, int n) {      /* n pixels of row y from x, to the screen */
     if (n <= 0) return;
     if (!rot) { memcpy(fb + y * fb_stride + x, s, (size_t)n * 4); return; }
     uint32_t *d = fbp(x, y); for (int i = 0; i < n; i++) *d-- = s[i];
 }
-void ofx_rotate(int on) { rot = !!on; }
+#define FB_PUT(x, y, p) (*fbp((x), (y)) = (p))
+#endif
 static float yaw = 0.0f, pitch = 0.0f, scale = 100, dist = 12; static int ox = 240, oy = 240;
 static float vm[9];
 static int rx0 = 0, ry0 = 0, rx1 = W, ry1 = H;
 static int px0 = 1, py0 = 1, px1 = 0, py1 = 0;
 
+#ifdef OFX_PORT
+int ofx_open(const char *fbdev) {
+    (void)fbdev; (void)fb; (void)fb_len; (void)fb_stride;
+    bg = calloc(W * H, 4); out = calloc(W * H, 4);
+    return bg && out ? 0 : -1;
+}
+#else
 int ofx_open(const char *fbdev) {
     int fd = open(fbdev, O_RDWR | O_CREAT, 0644);
     if (fd < 0) { perror(fbdev); return -1; }
@@ -59,6 +77,8 @@ int ofx_open(const char *fbdev) {
     bg = calloc(W * H, 4); out = calloc(W * H, 4);
     return bg && out ? 0 : -1;
 }
+#endif
+uint32_t *ofx_background(void) { return bg; }                   /* (the mat and the panel: the C app draws into it) */
 
 void ofx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
     for (int j = 0; j < h; j++) {
@@ -68,7 +88,7 @@ void ofx_blit(int x, int y, int w, int h, const uint8_t *rgb, int to_screen) {
             int xx = x + i; if (xx < 0 || xx >= W) continue;
             uint32_t p = ((uint32_t)s[0] << 16) | ((uint32_t)s[1] << 8) | s[2];
             bg[yy * W + xx] = p;
-            if (to_screen) *fbp(xx, yy) = p;
+            if (to_screen) FB_PUT(xx, yy, p);
         }
     }
 }
@@ -119,7 +139,7 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
     int32_t slope[MAXV];                                     /* dx/dy per edge, 16.16 */
     for (int k = 0; k < n; k++) {
         int j = (k + 1) % n; int32_t dy = ys[j] - ys[k];
-        slope[k] = dy ? (int32_t)(((int64_t)(xs[j] - xs[k]) << 16) / dy) : 0;
+        slope[k] = dy ? (int32_t)(((int64_t)(xs[j] - xs[k]) * 65536) / dy) : 0;
     }
     for (int row = r0; row < r1; row++) {
         int32_t lx[SUB], rxs[SUB]; int any = 0;
@@ -169,11 +189,13 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
 
 /* ------------------------------------------------------------------ the paper */
 typedef struct { int n; float v[MAXV][3]; uint32_t rgb, edge; int shadow; } Poly;
-static Poly pl[MAXP]; static int npl;
+static Poly *pl; static int npl;                            /* (on the heap: a microcontroller's RAM is small) */
+static float (*sx)[MAXV], (*sy)[MAXV];
 
 void ofx_clear(void) { npl = 0; }
 /* A polygon (n corners, x y z each), its colour, its edges' colour, and whether it casts a shadow. */
 void ofx_poly(int n, const float *xyz, uint32_t rgb, uint32_t edge, int shadow) {
+    if (!pl) { pl = malloc(sizeof(Poly) * MAXP); sx = malloc(sizeof(*sx) * MAXP); sy = malloc(sizeof(*sy) * MAXP); if (!pl || !sx || !sy) return; }
     if (npl >= MAXP || n < 3) return;
     Poly *p = &pl[npl++]; if (n > MAXV) n = MAXV;
     p->n = n; p->rgb = rgb; p->edge = edge; p->shadow = shadow;
@@ -207,7 +229,7 @@ static void line(float x0, float y0, float x1, float y1, float w, uint32_t rgb, 
 
 /* The paper as it is now (ofx_poly's, in their order) onto the screen. */
 void ofx_draw(void) {
-    static float sx[MAXP][MAXV], sy[MAXP][MAXV];
+    if (!pl) npl = 0;
     int bx0 = W, by0 = H, bx1 = 0, by1 = 0;
     for (int i = 0; i < npl; i++) for (int k = 0; k < pl[i].n; k++) {
         project(pl[i].v[k], &sx[i][k], &sy[i][k]);

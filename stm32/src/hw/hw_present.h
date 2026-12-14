@@ -9,7 +9,10 @@
 #define PANEL_W 1024          /* = LCD_W, LCD_H: the frame stretched to fill the panel */
 #define PANEL_H 600
 
-typedef struct { uint32_t wait_us, copy_us, rows, px, across_us, dma_wait_us; } present_stats_t;
+typedef struct {
+    uint32_t wait_us, copy_us, rows, px, across_us, dma_wait_us;
+    uint32_t tears, tear_y0, tear_y1, tear_us;   /* presents the scan overtook (it showed rows not yet copied): the last one's rows, time */
+} present_stats_t;
 
 void hw_present_span(int y, int x0, int x1);                /* row y changed from x0 to x1 inclusive */
 /* What changed (hw_present_span) of src, onto the panel's buffer at panel; timings added into acc (may be NULL) */

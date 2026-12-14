@@ -159,7 +159,7 @@ static void kfx_custom_draw(int kind, const float *p, const int *box) {
         if (gg > 255) gg = 255;
         if (bb2 > 255) bb2 = 255;
         uint32_t c = ((uint32_t)rr << 16) | ((uint32_t)gg << 8) | (uint32_t)bb2;
-        int a = (int)(cov * 256); PUT(out + y * W + x, c, a);
+        int a = (int)(cov * 256); PUT(OUT(x, y), c, a);
     }
 }
 

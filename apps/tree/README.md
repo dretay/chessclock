@@ -14,6 +14,7 @@ plant a new seed; Device settings, Apps). Settings are in `APP_DATA/tree.conf` (
 
 | File | |
 |---|---|
-| `tree.py` | the app: the tree's shape (branches, leaves, roots that appear as it grows), its picture (Pillow, redrawn every few minutes), the sky and soil, what moves |
+| `c/tree.c` | **the app on the frame** (and the STM32): `tree.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. It keeps the tree in `tree.json`, as tree.py does |
+| `tree.py` | the reference it was ported from: the tree's shape (branches, leaves, roots that appear as it grows), its picture (Pillow, redrawn every few minutes), the sky and soil, what moves |
 | `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |
 | `tools/snap.py` | pictures of it on a desktop (`TREE_AGE=0.7`: that far through its life) |

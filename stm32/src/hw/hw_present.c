@@ -120,10 +120,14 @@ void hw_present(const uint16_t *src, uint32_t panel, present_stats_t *acc)
     if (Y0 < 0) Y0 = 0;
     if (Y1 > PANEL_H - 1) Y1 = PANEL_H - 1;
     for (int k = 0; k < RING; k++) ring_row[k] = -1;     /* (the frame changed since) */
-    uint32_t px = 0;
+    uint32_t px = 0; bool torn = false;
 
-    const uint32_t c0 = DWT->CYCCNT;
-    for (int row = hw_ltdc_scan_row(); row >= Y0 - LEAD_ROWS && row <= Y1; row = hw_ltdc_scan_row()) {}
+    /* The scan clear of the box (or far enough above it): the copy outruns it, top down. The scan in the box (or just
+       above it): the copy follows it down instead, each row once the scan's past it. Either way no refresh shows part
+       old, part new: the rows the scan has passed show the new frame from the next refresh, the rest still the old. */
+    const int s0 = hw_ltdc_scan_row();
+    const bool chase = s0 >= Y0 - LEAD_ROWS && s0 <= Y1;
+    uint32_t wait_cyc = 0;
     const uint32_t c1 = DWT->CYCCNT;
     DMA2D->FGOR = 0; DMA2D->BGOR = 0; DMA2D->OOR = 0;
     DMA2D->OPFCCR = DMA2D_OUTPUT_RGB565;
@@ -132,6 +136,11 @@ void hw_present(const uint16_t *src, uint32_t panel, present_stats_t *acc)
         int X0, X1;
         changed(sy, yw[y] ? sy + 1 : sy, &X0, &X1);
         if (X0 > X1) continue;
+        if (chase) {                                     /* (until the scan's past row y, or on to the next refresh) */
+            const uint32_t w0 = DWT->CYCCNT;
+            for (int r = hw_ltdc_scan_row(); r <= y && r >= s0; r = hw_ltdc_scan_row()) {}
+            wait_cyc += DWT->CYCCNT - w0;
+        }
         const uint16_t *top = across(sy), *bot = yw[y] ? across(sy + 1) : top;
         dma2d_wait();
         DMA2D->NLR = (uint32_t)(X1 - X0 + 1) << 16 | 1u;
@@ -149,13 +158,15 @@ void hw_present(const uint16_t *src, uint32_t panel, present_stats_t *acc)
         DMA2D->OMAR = panel + ((uint32_t)y * PANEL_W + X0) * 2;
         DMA2D->CR |= DMA2D_CR_START;
         px += (uint32_t)(X1 - X0 + 1);
+        if (!chase) { const int sr = hw_ltdc_scan_row(); if (sr > y && sr <= Y1) torn = true; }   /* (the scan caught the copy) */
         /* the next row's source row across while this one goes down (a ring slot it isn't reading) */
         if (y < Y1) { const int n = ys[y + 1] + 1; if (n != sy && n != sy + 1 && n < SCENE_H) across(n); }
     }
     dma2d_wait();
     const uint32_t c2 = DWT->CYCCNT, mhz = SystemCoreClock / 1000000;
-    if (acc) { acc->wait_us += (c1 - c0) / mhz; acc->copy_us += (c2 - c1) / mhz; acc->rows += (uint32_t)(Y1 - Y0 + 1); acc->px += px;
-               acc->across_us += across_cyc / mhz; acc->dma_wait_us += dmawait_cyc / mhz; }
+    if (acc) { acc->wait_us += wait_cyc / mhz; acc->copy_us += (c2 - c1 - wait_cyc) / mhz; acc->rows += (uint32_t)(Y1 - Y0 + 1); acc->px += px;
+               acc->across_us += across_cyc / mhz; acc->dma_wait_us += dmawait_cyc / mhz;
+               if (torn) { acc->tears++; acc->tear_y0 = (uint32_t)Y0; acc->tear_y1 = (uint32_t)Y1; acc->tear_us = (c2 - c1) / mhz; } }
     across_cyc = dmawait_cyc = 0;
     for (int r = dy0; r <= dy1; r++) { rlo[r] = SCENE_W; rhi[r] = -1; }
     dy0 = SCENE_H; dy1 = -1;

@@ -16,7 +16,8 @@ home, home, the Space Station, facts; Device settings, Apps). Settings are in `A
 
 | File | |
 |---|---|
-| `earth.py` | the app: the Sun and Moon, the Space Station (its orbit), the home pin, the panel |
+| `c/earth.c` | **the app on the frame** (and the STM32): `earth.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. It fetches the Space Station with `curl`, `wget` or `openssl` (whichever the board has), and reads the maps with zlib |
+| `earth.py` | the reference it was ported from: the Sun and Moon, the Space Station (its orbit), the home pin, the panel |
 | `fx/earthfx.c` | the globe: the maps on a sphere, lit by the Sun (drawn into the background five times a second); it includes `kidfx.c` |
 | `earth_day.rgb.gz`, `earth_night.rgb.gz`, `countries.idx.gz`, `earthdata.py` | the maps and the countries' names, made by `tools/make_earthdata.py` from [Natural Earth](https://www.naturalearthdata.com/) (public domain) |
 | `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |

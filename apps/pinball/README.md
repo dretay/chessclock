@@ -19,7 +19,7 @@ The cabinet keeps local time and shows the current goal.
 ## Themes
 
 Each theme has its own printed art, part colors, featured shot, goal, and celebration when the goal
-is made. A theme is one `Theme` record in `pinball.py` (`THEMES`); the goals are the four below.
+is made. A theme is one `Theme` record in `c/pinball.c` (`THEMES`; `pinball.py` has the same); the goals are the four below.
 
 | Theme | Goal | Featured shot | Celebration |
 |---|---|---|---|
@@ -40,8 +40,18 @@ a quarter of the time.
 
 Hold the screen for two seconds to open Settings, with access to Device settings and Apps.
 
-Preview with `tools/preview/preview.py pinball` or install with `tools/board/deploy.py pinball`.
-Set `APP_SEED` when previewing to reproduce a sequence of tables, `APP_THEME` (a theme's name) to
-play only that theme, and `APP_NOW` (a Unix time) to pretend it's another date. `tools/snap.py OUT 12 30`
-saves pictures of the screen at those seconds, without the board. The package includes the marble
-run's C collision solver and its own copy of `appkit.py`.
+## Files
+
+| File | What it is |
+|---|---|
+| `c/pinball.c` | **the app on the frame** (and the STM32): `pinball.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. `c/build.sh` builds it for this machine (`build/native/pinball`). |
+| `fx/pinballfx.c` | the ball, the flippers, the goals, and what's drawn each frame (on the marble run's `fx/marblefx.c`) |
+| `pinball.py` | the reference it was ported from: the tables, their pictures, the panel (its themes and tables are the C version's; its random numbers aren't, so other tables) |
+
+Preview with `tools/preview/preview.py pinball --native` (the C version; without `--native`,
+`pinball.py`) or install with `tools/board/deploy.py pinball`. Or run the C version with `c/build.sh`, then
+`PINBALL_FB=FILE APP_SIM=SECS build/native/pinball` (the screen at the end in FILE, BGRX). Set
+`APP_SEED` to reproduce a sequence of tables, `APP_THEME` (a theme's name) to play only that theme,
+and `APP_NOW` (a Unix time) to pretend it's another date. `tools/snap.py OUT 12 30` saves pictures of
+`pinball.py`'s screen at those seconds, without the board. The log says which table was chosen and
+how long choosing it took.

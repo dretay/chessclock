@@ -237,6 +237,92 @@ int k_taps_poll(ktaps *t, int boxes[][4], int n)
     return out;
 }
 
+/* Settings (appkit.settings_loop): the app's options, then Device settings and Apps (where the system has them),
+   then Close. The page drawn again after each tap; closed by Close or a minute untouched. */
+bool k_settings_close;
+bool k_settings(kimg *screen, void (*show)(void), const koption *o, int n, uint32_t accent, uint32_t accent_text)
+{
+    kbutton b[K_PAGE_MAX]; int boxes[K_PAGE_MAX][4], keys[K_PAGE_MAX], m;
+    for (;;) {
+        m = 0;
+        for (int i = 0; i < n && m < K_PAGE_MAX - 3; i++) { b[m].key = o[i].key; o[i].label(b[m].label, sizeof b[m].label); keys[m++] = i; }
+        if (kp_has_page("device")) { b[m].key = "device"; snprintf(b[m].label, sizeof b[m].label, "Device settings \xE2\x80\xBA"); keys[m++] = -1; }
+        if (kp_has_page("apps")) { b[m].key = "apps"; snprintf(b[m].label, sizeof b[m].label, "Apps \xE2\x80\xBA"); keys[m++] = -2; }
+        b[m].key = "close"; snprintf(b[m].label, sizeof b[m].label, "Close"); keys[m++] = -3;
+        k_page(screen, "Settings", NULL, b, m, accent, accent_text, 1, boxes);
+        show();
+        double opened = k_now(); ktaps t; k_taps_start(&t);
+        int k = -1;
+        while (k < 0 && k_now() - opened < 60) {
+            if (k_sim > 0) return true;
+            k = k_taps_poll(&t, boxes, m);
+            if (k < 0) kp_sleep(0.03);
+        }
+        if (k < 0 || keys[k] == -3) return true;
+        if (keys[k] < 0) { kp_open_page(keys[k] == -1 ? "device" : "apps"); return false; }   /* (it stops this app) */
+        o[keys[k]].tap();
+        if (k_settings_close) { k_settings_close = false; return true; }
+    }
+}
+
+void k_shuffle_init(kshuffle *s, int n, krng *r)
+{
+    s->n = n; s->nbag = 0; s->last = -1; s->r = r;
+    s->bag = malloc(sizeof(int) * (size_t)(n > 0 ? n : 1));
+}
+
+int k_shuffle_next(kshuffle *s)
+{
+    if (!s->bag || s->n <= 0) return 0;
+    if (!s->nbag) {
+        for (int i = 0; i < s->n; i++) s->bag[i] = i;
+        for (int i = s->n - 1; i > 0; i--) { int j = k_randrange(s->r, 0, i + 1), t = s->bag[i]; s->bag[i] = s->bag[j]; s->bag[j] = t; }
+        s->nbag = s->n;
+        if (s->n > 1 && s->bag[s->n - 1] == s->last) { int t = s->bag[0]; s->bag[0] = s->bag[s->n - 1]; s->bag[s->n - 1] = t; }
+    }
+    s->last = s->bag[--s->nbag];
+    return s->last;
+}
+
+double k_daylight(double wall)
+{
+    ktm lt; k_local(wall, &lt);
+    double h = lt.hour + lt.min / 60.0 + lt.sec / 3600.0;
+    double shift = cos((lt.yday + 1 - 172) / 365.25 * 2 * M_PI);   /* (+1 h at midsummer, -1 h at midwinter: northern) */
+    double up = 6.0 - shift * 0.5, down = 18.0 + shift;
+    if (h < up || h > down + 1.5) return 0.0;
+    if (h < up + 1.5) return (h - up) / 1.5;
+    if (h > down) return 1 - (h - down) / 1.5;
+    return 1.0;
+}
+
+void k_hands_off(int fps, void (*step)(float dt), void (*on_hold)(void), void (*draw_hold)(float k), volatile int *stop)
+{
+    const float frame = 1.0f / fps;
+    kpresses pr = { 0 };
+    kconf device;
+    double light_at = -1e9;
+    while (!*stop) {
+        double t0 = k_now();
+        if (k_sim > 0 && t0 >= k_sim) break;
+        kpress ev[4]; int nev = k_presses(&pr, ev, 4);
+        bool hold = false;
+        for (int i = 0; i < nev; i++) if (ev[i].kind == K_HOLD) hold = true;
+        if (hold) { draw_hold(0); on_hold(); continue; }
+        draw_hold(k_hold_frac(&pr));
+        step(frame);
+        kp_present();
+        if (k_sim <= 0 && k_now() - light_at >= 60) {        /* (the backlight: the device's day and night brightness) */
+            light_at = k_now();
+            k_conf_read(&device, "../device.conf");
+            bool dim = k_is_night(&device, k_wall());
+            kp_backlight(atoi(k_conf_get(&device, dim ? "NIGHT_BRIGHTNESS" : "DAY_BRIGHTNESS", dim ? "30" : "100")));
+        }
+        if (k_sim > 0) k_advance(frame);
+        else kp_sleep(frame - (k_now() - t0));
+    }
+}
+
 /* ================================================================ the sky (astro.py) */
 #define RAD (M_PI / 180)
 #define OBLIQUITY (23.43928 * RAD)

@@ -1,6 +1,6 @@
-/* Where a kids' app (APP=antfarm) keeps things: the cruise's layout (src/cruise/cruise_mem.h), with the pack's
+/* Where a kids' app (APP=antfarm, aquarium) keeps things: the cruise's layout (src/cruise/cruise_mem.h), with the pack's
  * room given to the heap. SDRAM (8 MB):
- *   0xD0000000  bank 0    the app's frame, 800x480 RGB565 (750 KB) - cached; afx_port_row writes what changed here
+ *   0xD0000000  bank 0    the app's frame, 800x480 RGB565 (750 KB) - cached; kp_row writes what changed here
  *   0xD00C0000  bank 0-3  heap (malloc via _sbrk), 6 MB             - the app's background and work pictures (antfx's
  *                                                                     bg, out: 1.5 MB each), the sky strip, the farm
  *   0xD06D4000  bank 3    panel buffer, 1024x600 RGB565 (1.2 MB)     - uncached (MPU: from 0xD06C0000); hw_present

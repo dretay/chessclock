@@ -12,7 +12,8 @@ Device settings, Apps). Settings are in `APP_DATA/marbles.conf` (`EVERY=3|5|10`,
 
 | File | |
 |---|---|
-| `marbles.py` | the app: making tracks, their pictures, the rebuilding, the card |
+| `c/marbles.c` | **the app on the frame** (and the STM32): `marbles.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. (with `fx/marblefx.c`, the physics) |
+| `marbles.py` | the reference it was ported from: making tracks, their pictures, the rebuilding, the card |
 | `fx/marblefx.c` | the physics (marbles falling, rolling and bouncing off rails, pins and each other; the lift; the test run) and the marbles' drawing; it includes `kidfx.c` |
 | `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |
 | `tools/snap.py` | pictures of it on a desktop |

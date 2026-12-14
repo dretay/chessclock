@@ -10,6 +10,13 @@ kimg k_new(int w, int h)
     return im;
 }
 
+kimg k_new_layer(int w, int h)
+{
+    kimg im = { w, h, w, calloc((size_t)w * h, 4), calloc((size_t)w * h, 1) };
+    if (!im.px || !im.a) k_free(&im);
+    return im;
+}
+
 kimg k_new_mask(int w, int h)
 {
     kimg im = { w, h, w, NULL, calloc((size_t)w * h, 1) };
@@ -44,22 +51,26 @@ uint32_t k_mix(uint32_t a, uint32_t b, float t)
 /* a run of pixels on row y, x0..x1-1, in colour c (a value, for a mask) */
 static inline void span(kimg *im, int y, int x0, int x1, uint32_t c)
 {
+    y -= im->oy;                                                  /* (a strip: its own rows) */
     if (y < 0 || y >= im->h) return;
     if (x0 < 0) x0 = 0;
     if (x1 > im->w) x1 = im->w;
     if (x0 >= x1) return;
-    if (im->px) { uint32_t *p = im->px + (size_t)y * im->stride; for (int x = x0; x < x1; x++) p[x] = c; }
-    else memset(im->a + (size_t)y * im->stride + x0, (int)(c & 255), (size_t)(x1 - x0));
+    if (im->px) {
+        uint32_t *p = im->px + (size_t)y * im->stride; for (int x = x0; x < x1; x++) p[x] = c;
+        if (im->a) memset(im->a + (size_t)y * im->stride + x0, 255, (size_t)(x1 - x0));   /* (a layer: opaque there now) */
+    } else memset(im->a + (size_t)y * im->stride + x0, (int)(c & 255), (size_t)(x1 - x0));
 }
 
 static inline void plot(kimg *im, int x, int y, uint32_t c)
 {
+    y -= im->oy;
     if (x < 0 || y < 0 || x >= im->w || y >= im->h) return;
-    if (im->px) im->px[(size_t)y * im->stride + x] = c;
+    if (im->px) { im->px[(size_t)y * im->stride + x] = c; if (im->a) im->a[(size_t)y * im->stride + x] = 255; }
     else im->a[(size_t)y * im->stride + x] = (uint8_t)c;
 }
 
-void k_fill(kimg *im, uint32_t c) { for (int y = 0; y < im->h; y++) span(im, y, 0, im->w, c); }
+void k_fill(kimg *im, uint32_t c) { for (int y = 0; y < im->h; y++) span(im, im->oy + y, 0, im->w, c); }
 
 void k_vgradient(kimg *im, uint32_t top, uint32_t low)
 {
@@ -72,7 +83,7 @@ void k_vgradient(kimg *im, uint32_t top, uint32_t low)
         float t0 = r0 / 31.0f, t1 = (r0 < 31 ? r0 + 1 : 31) / 31.0f, t = t0 + (t1 - t0) * f;
         uint32_t c = k_rgb((int)(k_r(top) + (k_r(low) - k_r(top)) * t), (int)(k_g(top) + (k_g(low) - k_g(top)) * t),
                            (int)(k_b(top) + (k_b(low) - k_b(top)) * t));
-        span(im, y, 0, im->w, c);
+        span(im, im->oy + y, 0, im->w, c);
     }
 }
 
@@ -90,8 +101,8 @@ void k_poly(kimg *im, const float *xy, int n, uint32_t c)
     float ymin = xy[1], ymax = xy[1];
     for (int i = 1; i < n; i++) { if (xy[2 * i + 1] < ymin) ymin = xy[2 * i + 1]; if (xy[2 * i + 1] > ymax) ymax = xy[2 * i + 1]; }
     int y0 = (int)floorf(ymin), y1 = (int)ceilf(ymax);
-    if (y0 < 0) y0 = 0;
-    if (y1 > im->h - 1) y1 = im->h - 1;
+    if (y0 < im->oy) y0 = im->oy;
+    if (y1 > im->oy + im->h - 1) y1 = im->oy + im->h - 1;
     for (int y = y0; y <= y1; y++) {
         float sy = y + 0.5f, xs[MAXX]; int m = 0;
         for (int i = 0; i < n && m < MAXX; i++) {
@@ -181,12 +192,13 @@ static void rrect(kimg *im, float x0, float y0, float x1, float y1, float r, uin
     /* (in pixel edges: the box's corners are pixels inside) */
     float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++) {
-        if (y < 0 || y >= im->h) continue;
+        int ly = y - im->oy;                                      /* (a strip: its own rows) */
+        if (ly < 0 || ly >= im->h) continue;
         for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
             if (x < 0 || x >= im->w || !in_rrect(x + 0.5f, y + 0.5f, ex0, ey0, ex1, ey1, r)) continue;
             if (alpha >= 255) { plot(im, x, y, c); continue; }
-            if (im->px) { uint32_t *p = &im->px[(size_t)y * im->stride + x]; *p = k_mix(*p, c, alpha / 255.0f); }
-            else { uint8_t *p = &im->a[(size_t)y * im->stride + x]; *p = (uint8_t)(*p + ((int)(c & 255) - *p) * alpha / 255); }
+            if (im->px) { uint32_t *p = &im->px[(size_t)ly * im->stride + x]; *p = k_mix(*p, c, alpha / 255.0f); }
+            else { uint8_t *p = &im->a[(size_t)ly * im->stride + x]; *p = (uint8_t)(*p + ((int)(c & 255) - *p) * alpha / 255); }
         }
     }
 }
@@ -208,6 +220,27 @@ void k_toward(kimg *im, uint32_t c, float t)
 
 void k_half(const kimg *src, kimg *dst)
 {
+    if (!src->px && !dst->px) {                           /* (a mask: averaged) */
+        for (int y = 0; y < dst->h && 2 * y + 1 < src->h; y++) for (int x = 0; x < dst->w && 2 * x + 1 < src->w; x++) {
+            const uint8_t *p = src->a + (size_t)(2 * y) * src->stride + 2 * x;
+            dst->a[(size_t)y * dst->stride + x] = (uint8_t)((p[0] + p[1] + p[src->stride] + p[src->stride + 1] + 2) >> 2);
+        }
+        return;
+    }
+    if (src->a && dst->a) {                               /* (a layer: averaged premultiplied, as Pillow resizes RGBA) */
+        for (int y = 0; y < dst->h && 2 * y + 1 < src->h; y++) for (int x = 0; x < dst->w && 2 * x + 1 < src->w; x++) {
+            int r = 0, g = 0, b = 0, a = 0;
+            for (int k = 0; k < 4; k++) {
+                size_t i = (size_t)(2 * y + (k >> 1)) * src->stride + 2 * x + (k & 1);
+                int al = src->a[i]; uint32_t p = src->px[i];
+                r += k_r(p) * al; g += k_g(p) * al; b += k_b(p) * al; a += al;
+            }
+            size_t o = (size_t)y * dst->stride + x;
+            dst->a[o] = (uint8_t)((a + 2) >> 2);
+            dst->px[o] = a ? k_rgb((r + a / 2) / a, (g + a / 2) / a, (b + a / 2) / a) : 0;
+        }
+        return;
+    }
     for (int y = 0; y < dst->h && 2 * y + 1 < src->h; y++) {
         const uint32_t *a = src->px + (size_t)(2 * y) * src->stride, *b = a + src->stride;
         uint32_t *d = dst->px + (size_t)y * dst->stride;
@@ -222,10 +255,183 @@ void k_half(const kimg *src, kimg *dst)
 void k_paste(kimg *dst, const kimg *src, int x, int y)
 {
     for (int j = 0; j < src->h; j++) {
-        int yy = y + j; if (yy < 0 || yy >= dst->h) continue;
+        int yy = y + j - dst->oy; if (yy < 0 || yy >= dst->h) continue;
         for (int i = 0; i < src->w; i++) {
             int xx = x + i; if (xx < 0 || xx >= dst->w) continue;
             dst->px[(size_t)yy * dst->stride + xx] = src->px[(size_t)j * src->stride + i];
         }
     }
+}
+
+/* Pillow's pieslice: the wedge of the ellipse in the box from angle a0 to a1 (degrees, clockwise from 3 o'clock) */
+void k_pieslice(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c)
+{
+    float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, xy[2 * 64];
+    int n = 0;
+    xy[n++] = cx; xy[n++] = cy;
+    for (int i = 0; i <= 30; i++) {
+        float a = (a0 + (a1 - a0) * i / 30) * 3.14159265f / 180;
+        xy[n++] = cx + rx * cosf(a); xy[n++] = cy + ry * sinf(a);
+    }
+    k_poly(im, xy, n / 2, c);
+}
+
+void k_chord(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c)
+{
+    float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, xy[2 * 31];
+    while (a1 < a0) a1 += 360;
+    for (int i = 0; i <= 30; i++) {
+        float a = (a0 + (a1 - a0) * i / 30) * 3.14159265f / 180;
+        xy[2 * i] = cx + rx * cosf(a); xy[2 * i + 1] = cy + ry * sinf(a);
+    }
+    k_poly(im, xy, 31, c);
+}
+
+/* Pillow's arc: the ellipse's edge, width wide inside it, from a0 to a1 degrees (clockwise from 3 o'clock) */
+void k_arc(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c, int width)
+{
+    float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
+    while (a1 < a0) a1 += 360;
+    float span = a1 - a0;
+    if (span >= 360) { k_ellipse_outline(im, x0, y0, x1, y1, c, width); return; }
+    a0 = fmodf(a0, 360); if (a0 < 0) a0 += 360;
+    for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
+        for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
+            float px = x + 0.5f, py = y + 0.5f;
+            if (!in_ellipse(px, py, cx, cy, rx, ry) || in_ellipse(px, py, cx, cy, rx - width, ry - width)) continue;
+            float d = atan2f(py - cy, px - cx) * 180 / 3.14159265f - a0;   /* (from a0, clockwise: y is down) */
+            while (d < 0) d += 360;
+            if (d <= span) plot(im, x, y, c);
+        }
+}
+
+void k_rrect_outline(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int width)
+{
+    float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1, ri = r - width > 0 ? r - width : 0;
+    for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
+        for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
+            float px = x + 0.5f, py = y + 0.5f;
+            if (in_rrect(px, py, ex0, ey0, ex1, ey1, r) && !in_rrect(px, py, ex0 + width, ey0 + width, ex1 - width, ey1 - width, ri)) plot(im, x, y, c);
+        }
+}
+
+/* Pillow's GaussianBlur(radius) on a mask: three box blurs each way, the box's width a fraction (as Pillow's
+   _gaussian_blur_radius), the edges carried on */
+static void box_line(const uint8_t *src, int step, int n, float r, float *tmp, uint8_t *dst)
+{
+    const int l = (int)r; const float a = r - l, norm = 1 / (2 * r + 1);
+    #define AT(i) (float)src[(size_t)((i) < 0 ? 0 : (i) >= n ? n - 1 : (i)) * step]
+    float sum = 0;
+    for (int i = -l; i <= l; i++) sum += AT(i);
+    for (int i = 0; i < n; i++) {
+        tmp[i] = (sum + a * (AT(i - l - 1) + AT(i + l + 1))) * norm;
+        sum += AT(i + l + 1) - AT(i - l);
+    }
+    #undef AT
+    for (int i = 0; i < n; i++) dst[(size_t)i * step] = (uint8_t)(tmp[i] + 0.5f);
+}
+void k_blur(kimg *m, float radius)
+{
+    if (!m->a || radius <= 0) return;
+    const float s2 = radius * radius / 3, L = sqrtf(s2 * 12 + 1), l = floorf((L - 1) / 2);
+    const float r = l + (2 * l + 1) * (l * (l + 1) - 3 * s2) / (6 * (s2 - (l + 1) * (l + 1)));
+    const int big = m->w > m->h ? m->w : m->h;
+    float *tmp = malloc(sizeof(float) * (size_t)big); uint8_t *line = malloc((size_t)big);
+    if (!tmp || !line) { free(tmp); free(line); return; }
+    for (int pass = 0; pass < 3; pass++)
+        for (int y = 0; y < m->h; y++) { memcpy(line, m->a + (size_t)y * m->stride, (size_t)m->w); box_line(line, 1, m->w, r, tmp, m->a + (size_t)y * m->stride); }
+    for (int pass = 0; pass < 3; pass++)
+        for (int x = 0; x < m->w; x++) {
+            for (int y = 0; y < m->h; y++) line[y] = m->a[(size_t)y * m->stride + x];
+            box_line(line, 1, m->h, r, tmp, line);
+            for (int y = 0; y < m->h; y++) m->a[(size_t)y * m->stride + x] = line[y];
+        }
+    free(tmp); free(line);
+}
+
+/* Image.paste(colour, (x, y), mask): each pixel mask/255 of the way to c */
+void k_paste_color(kimg *dst, uint32_t c, const kimg *mask, int x, int y)
+{
+    for (int j = 0; j < mask->h; j++) {
+        int yy = y + j - dst->oy; if (yy < 0 || yy >= dst->h) continue;
+        const uint8_t *m = mask->a + (size_t)j * mask->stride;
+        uint32_t *d = dst->px + (size_t)yy * dst->stride;
+        for (int i = 0; i < mask->w; i++) {
+            int xx = x + i, k = m[i]; if (xx < 0 || xx >= dst->w || !k) continue;
+            uint32_t p = d[xx];
+            #define CH(s) ((((p >> s) & 255) * (255 - k) + ((c >> s) & 255) * k + 127) / 255)
+            d[xx] = (CH(16) << 16) | (CH(8) << 8) | CH(0);
+            #undef CH
+        }
+    }
+}
+
+/* Image.blend(a, b, t): a to b, t of the way, every pixel (the same size; dst may be either) */
+void k_blend(kimg *dst, const kimg *a, const kimg *b, float t)
+{
+    int k = (int)(t * 256 + 0.5f);
+    for (int y = 0; y < dst->h; y++) {
+        const uint32_t *p = a->px + (size_t)y * a->stride, *q = b->px + (size_t)y * b->stride;
+        uint32_t *d = dst->px + (size_t)y * dst->stride;
+        for (int x = 0; x < dst->w; x++) {
+            uint32_t u = p[x], v = q[x];
+            d[x] = k_rgb(k_r(u) + ((k_r(v) - k_r(u)) * k >> 8), k_g(u) + ((k_g(v) - k_g(u)) * k >> 8), k_b(u) + ((k_b(v) - k_b(u)) * k >> 8));
+        }
+    }
+}
+
+/* appkit.hold_bar: the hold bar k filled over im's box (box: x0, y0, x1, y1; at most 4 rows of 200 px), what was
+   under it kept the first time. Whether it changed (then show the box). */
+bool k_hold_bar(kimg *im, const int box[4], float k, khold *h)
+{
+    const int x0 = box[0], y0 = box[1], w = box[2] - box[0], hh = box[3] - box[1];
+    int fill = k > 0 ? (int)lroundf(w * k) : -1;
+    if (h->shown == 0 && !h->kept && fill < 0) { h->shown = -1; return false; }   /* (zeroed: nothing shown) */
+    if (fill == h->shown || w > 200 || hh > 4) return false;
+    if (!h->kept) { for (int y = 0; y < hh; y++) memcpy(h->under + y * w, im->px + (size_t)(y0 + y) * im->stride + x0, (size_t)w * 4); h->kept = true; }
+    h->shown = fill;
+    for (int y = 0; y < hh; y++) for (int x = 0; x < w; x++) {
+        uint32_t p = h->under[y * w + x];
+        if (fill >= 0) p = x < fill ? 0xf4eedeu : k_rgb(k_r(p) * 140 >> 8, k_g(p) * 140 >> 8, k_b(p) * 140 >> 8);
+        im->px[(size_t)(y0 + y) * im->stride + x0 + x] = p;
+    }
+    if (fill < 0) h->kept = false;
+    return true;
+}
+
+/* paste(layer, (x, y), layer): the layer's pixels over dst's, through its alpha */
+void k_paste_layer(kimg *dst, const kimg *src, int x, int y)
+{
+    for (int j = 0; j < src->h; j++) {
+        int yy = y + j - dst->oy; if (yy < 0 || yy >= dst->h) continue;
+        for (int i = 0; i < src->w; i++) {
+            int xx = x + i; if (xx < 0 || xx >= dst->w) continue;
+            int a = src->a[(size_t)j * src->stride + i];
+            if (!a) continue;
+            uint32_t *d = &dst->px[(size_t)yy * dst->stride + xx], v = src->px[(size_t)j * src->stride + i];
+            if (a == 255) { *d = v; continue; }
+            *d = k_rgb(k_r(*d) + ((k_r(v) - k_r(*d)) * a + 127) / 255, k_g(*d) + ((k_g(v) - k_g(*d)) * a + 127) / 255, k_b(*d) + ((k_b(v) - k_b(*d)) * a + 127) / 255);
+        }
+    }
+}
+
+bool k_draw_half(kimg *dst, void (*draw)(kimg *big, void *ctx), void *ctx)
+{
+#ifndef KIT_STRIP_ROWS
+#define KIT_STRIP_ROWS 0
+#endif
+    int rows = KIT_STRIP_ROWS > 0 && KIT_STRIP_ROWS < dst->h ? KIT_STRIP_ROWS : dst->h;
+    kimg big = !dst->px ? k_new_mask(dst->w * 2, rows * 2) : dst->a ? k_new_layer(dst->w * 2, rows * 2) : k_new(dst->w * 2, rows * 2);
+    if (!(big.px || big.a)) return false;
+    for (int y = 0; y < dst->h; y += rows) {
+        int n = rows < dst->h - y ? rows : dst->h - y;
+        big.h = n * 2; big.oy = (dst->oy + y) * 2;
+        if (big.px) memset(big.px, 0, sizeof *big.px * (size_t)big.stride * big.h);    /* (as new: black, clear) */
+        if (big.a) memset(big.a, 0, (size_t)big.stride * big.h);
+        draw(&big, ctx);
+        kimg d = k_sub(dst, 0, y, dst->w, n);
+        k_half(&big, &d);
+    }
+    big.h = rows * 2; k_free(&big);
+    return true;
 }

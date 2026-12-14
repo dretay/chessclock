@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the firmware. APP=clock (default: the LVGL flip clock, in build/), APP=cruise (build-cruise/) or
-# APP=antfarm (build-antfarm/: a kids' app in C, apps/antfarm/c/).
+# APP=antfarm, aquarium, butterfly, tree, build, marbles, voxel, wacky, pinball, origami, sky, chess or cubes (build-APP/: a kids' app in C, apps/APP/c/).
 # Extra args go to cmake, e.g. tools/build.sh -DWITH_DISPLAY=ON
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)

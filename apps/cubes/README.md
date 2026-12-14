@@ -26,9 +26,26 @@ of all 170 shapes), corners apart, edges apart, corners, edges with the middle, 
 slots follow the standard notation, so published algorithms work; (a,b) is shown as the top's turn then
 the bottom's. The time is top left, as a speedcube timer's display (Settings: 12- or 24-hour).
 
+It is one C program (`c/cubes.c`, on the kit: `kit/`) drawing straight to the Linux framebuffer, the
+puzzle with `fx/cubefx.c`. The Python beside it (`cubes.py`, the solvers) is what it was ported from, and
+still the reference: every solver in `c/` gives the Python's lessons turn for turn (`tools/check_solve.c`
+against `tools/check_solve.py`, on any number of scrambles). The tables the Python solvers load are made
+into C by `tools/make_cubes_c.py`. The distance tables (`cfop_cross.bin`, `yau_cross.bin`, `roux.bin`) are
+not embedded: the C builds them the first time it needs them, in well under a second. The next lesson is
+worked out while this one plays, on a thread.
+
+The STM32 board (`stm32/`, `APP=cubes`) runs the 3x3 beginner method only: built with `CUBES_ONLY3`, which
+leaves out the other puzzles' code and tables (they don't fit its flash: it's there to check the port runs on
+a microcontroller). 179 KB of flash, about 5 MB of its SDRAM; 20-30 frames a second.
+
 | File | |
 |---|---|
-| `cubes.py` | the app: the lesson's timeline, the panel (Pillow), touch, Settings |
+| `c/cubes.c` | **the app**: the lesson's timeline, the panel, the clock, touch, Settings, the wizard. `c/build.sh` builds it for this machine (`build/native/cubes`) |
+| `c/puz.c` | the puzzles as the app sees them: turns for the drawing, in words, the way home, pieces for drawing, scrambles, lessons |
+| `c/cube.c`, `c/solve3.c`, `c/big.c`, `c/small.c`, `c/more.c`, `c/methods.c` | the solvers, ported: the n-cube and the 3x3/2x2 beginner methods; the 4x4, 5x5 and Yau; the Pyraminx and Skewb; the Megaminx, FTO and Square-1; CFOP, Roux and Ortega |
+| `c/tables*.c` | their tables, and the Megaminx's and FTO's pieces (generated from the Python's: `tools/make_cubes_c.py`) |
+| `tools/check_solve.py`, `tools/check_solve.c` | the same scrambles solved by both: their output must be the same |
+| `cubes.py` | the Python app it was ported from: the reference |
 | `puzzle.py` | puzzles as geometry: stickers, moves in standard notation, the pieces for drawing |
 | `solve3.py` | the 3x3's beginner method, solved the way a learner does it (`python3 solve3.py 500` tries 500 scrambles) |
 | `solve2.py` | the 2x2's: solve3's corner steps, around a reference corner (`python3 solve2.py 500`) |
@@ -52,11 +69,13 @@ the bottom's. The time is top left, as a speedcube timer's display (Settings: 12
 | `cfop_tables.py`, `cfop_cross.bin` | CFOP's OLL/PLL cases and cross distances (generated: `tools/make_cfop.py`, ~1 s) |
 | `solve5.py` | the 5x5's: centres round the fixed middles, wings paired to their middle edge piece, the parity fix, then solve3 (`python3 solve5.py 300`) |
 | `tables5.py` | the 5x5's 3-cycles (generated: `tools/make_tables5.py`, ~20 s) |
-| `fx/cubefx.c` | the per-frame drawing (ctypes): pieces as convex solids, a turn about any axis, antialiased fill |
+| `fx/cubefx.c` | the per-frame drawing: pieces as convex solids, a turn about any axis, antialiased fill (the C app's; cubes.py loads it with ctypes) |
 | `tools/make_cross_table.py` | makes solve3.py's white-cross table (a search too slow for the board) |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time |
 
-On a Mac: `tools/preview/preview.py cubes`, or `python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
+On a Mac: `sh apps/cubes/c/build.sh`, then `CUBES_FB=fb.raw APP_SIM=60 build/native/cubes` runs a minute of it on
+simulated time (the screen in fb.raw: 800x480 XRGB). The Python: `tools/preview/preview.py cubes`, or
+`python3 apps/cubes/tools/snap.py OUT 10 60` for PNGs.
 Settings > Wizard: pick one puzzle (and, for the 2x2, 3x3 and 4x4, a method), then a speed (for this solve only), watch it solved, then Again
 or Done (a minute; nothing picked on a wizard page for 30 s: back to the usual loop).
 
