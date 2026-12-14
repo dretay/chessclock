@@ -4,7 +4,7 @@
  * of each file is copied across first: an erase (a second or two, the CPU waiting on the flash: the panel keeps
  * showing) only every few dozen saves, so the flash (10,000 erases) lasts. A save cut short by a power cut fails
  * its checksum and is passed over: the one before it is loaded instead. A file saved empty is deleted.
- * (These sectors are the cruise's flash pack: going back to the cruise wants tools/load_pack.sh again.) */
+ * (A countdown app's firmware keeps its files here too; its flash pack is in sector 5, below.) */
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -129,10 +129,11 @@ int store_load(const char *name, void *buf, int max)
 {
     if (!ready) scan();
     const rec_t *r = find(name);
-    if (!r || !r->len || (int)r->len > max) return -1;           /* (saved empty: deleted) */
-    memcpy(buf, r + 1, r->len);
-    printf("store: %s, %u bytes loaded (save %u)\n", name, (unsigned)r->len, (unsigned)r->seq);
-    return (int)r->len;
+    if (!r || !r->len || max < 0) return -1;                     /* (saved empty: deleted) */
+    const int n = (int)r->len < max ? (int)r->len : max;          /* (a longer file: its first max bytes, as kit_port.h) */
+    memcpy(buf, r + 1, (size_t)n);
+    printf("store: %s, %d bytes loaded (save %u)\n", name, n, (unsigned)r->seq);
+    return n;
 }
 
 bool store_save(const char *name, const void *buf, int len)

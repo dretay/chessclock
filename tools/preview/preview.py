@@ -3,7 +3,7 @@
 screen, and a window (App Preview, tools/preview/viewer.swift) shows that screen and turns the mouse
 into the touchscreen.
 
-    tools/preview/preview.py [APP] [--browser] [--port 8800] [--native]
+    tools/preview/preview.py [APP] [--browser] [--port 8800] [--native] [--python]
     (APP: castle, cruise, chess, cubes, pinball, or another app; default castle)
 
 The window: menus App (the apps, ⌘1..; Restart ⌘R), Time (time of day; Pretend It's… ⌘D), Data (the
@@ -19,8 +19,11 @@ http://localhost:8800 (the same controls).
 - The page: pick the app; freeze the time of day or pretend it's another date; run the app's
   background job (its live data: ride waits, the ships' schedules) with the Mac's network; the app's log.
 - Settings > Apps opens the real app picker, and starts the app picked, here.
+- The countdown apps run the countdown in C, as the frame does (apps/countdown/c/, on kit/), built with its
+  c/build.sh each start; a change to it, to kit/ or to the drawing library restarts it (a build error: in the log).
+  --python: the Python countdown instead (vacation.py: the reference the C is checked against; not on the frame).
 - --native: the kids' apps that have one run their C version instead (apps/APP/c/, on kit/: what runs on a
-  microcontroller), built with its c/build.sh each start; a change to it or to kit/ restarts it too.
+  microcontroller), built the same way.
 
 The chess clock draws with the DejaVu fonts, as on the board: they're copied once from the board's
 build tree (tools/build/build.sh's licheepi-out volume), or FBCLOCK_FONTS names a folder with them.
@@ -53,11 +56,16 @@ KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "ant
              "pinball": ("pinball.py", "pinballfx.c", "PINBALL"), "planetarium": ("planetarium.py", "kidfx.c", "PLANET")}
 SHARED_SOURCES = {"pinball": ("marbles",)}
 KIT = os.path.join(REPO, "kit")
-NATIVE = False                                 # (--native: the C versions of the apps that have one)
+NATIVE = False                                 # (--native: the kids' apps' C versions, where they have one)
+PYTHON = False                                 # (--python: the countdown apps on the Python reference, vacation.py)
 
 
 def native_build(app):
-    """The app's C version's build script (apps/APP/c/build.sh), when --native and it has one."""
+    """The app's C version's build script, when it runs its C here: a countdown app, the runtime's (apps/countdown/c/,
+    unless --python); a kids' app, its own (apps/APP/c/build.sh), with --native."""
+    if manifest(app).get("runtime") == "countdown":
+        script = os.path.join(RUNTIME, "c", "build.sh")
+        return script if not PYTHON and os.path.exists(script) else None
     script = os.path.join(APPS, app, "c", "build.sh")
     return script if NATIVE and os.path.exists(script) else None
 
@@ -201,6 +209,10 @@ class Preview:
             e.update(VACATION_APP=os.path.join(APPS, app), VACATION_LIB=LIB, VACATION_FB=FB, VACATION_TOUCH_PIPE=PIPE)
             # (the time of day: live.json, which the app follows as it runs)
             if self.now: e["VACATION_NOW"] = self.now
+            if native_build(app):                  # (the C countdown, as on the frame; --python: vacation.py)
+                r = subprocess.run(["sh", native_build(app)], capture_output=True, text=True)
+                if r.returncode: self.say("building the countdown's C version failed:\n" + (r.stderr or r.stdout)[-1500:]); return None
+                return [r.stdout.split()[-1]], dict(e, COUNTDOWN_DIR=RUNTIME, VACATION_UI_DIR=os.path.join(SYSTEM, "ui"))
             return [sys.executable, os.path.join(RUNTIME, "vacation.py")], e
         if app == "chess":
             if not self.fonts(): return None
@@ -1009,9 +1021,10 @@ def main():
     port = int(a[a.index("--port") + 1]) if "--port" in a else 8800
     if "--port" in a: i = a.index("--port"); del a[i:i + 2]
     browser = "--browser" in a
-    global NATIVE
+    global NATIVE, PYTHON
     NATIVE = "--native" in a
-    a = [x for x in a if x not in ("--browser", "--native")]
+    PYTHON = "--python" in a
+    a = [x for x in a if x not in ("--browser", "--native", "--python")]
     if any(x.startswith("-") for x in a): sys.exit(__doc__)
     app = a[0] if a else "castle"
     if app not in dict(apps()): sys.exit("no app %s to preview (%s)" % (app, ", ".join(x for x, _ in apps())))

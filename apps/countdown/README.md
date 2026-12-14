@@ -17,16 +17,19 @@ How a countdown app is put together: [docs/countdown.md](../../docs/countdown.md
 
 ## How it's built
 
-The board's ARM9 is far too slow for this in Python (Pillow manages about 5 frames a second of sea
-and runs out of memory with the images loaded), so the drawing is a small C library, `fx/vacfx.c`,
-that `vacation.py` loads with ctypes. The library owns the images and redraws only what changes each
-frame. Measured on the Lichee Pi Nano: about 25 frames a second, with the CPU busy 92% of the time at
-the stock 408 MHz and 71% at 600 MHz.
+The countdown is C (`c/`, on the kit, `kit/`: the same code runs on the frame, the Mac and a microcontroller), built
+on the board by `install.sh`. The drawing is the system's engine, `apps/system/fx/vacfx.c`, which owns the images and
+redraws only what changes each frame. Measured on the Lichee Pi Nano: about 24 frames a second, the CPU busy about
+half the time, in 8 MB.
 
-`vacation.py` decides what to show: the number of days, the time of day, when fireworks go off, which
-of the app's screens is next. It doesn't use Pillow at all, to leave the memory for the images: even
-the Settings pages are drawn by the C library, from text pre-drawn on a desktop (`ui/ui.bin.gz`, made
-by `tools/themegen/build_ui.py`), so Settings opens in about half a second.
+`c/countdown.c` decides what to show: the number of days, the time of day, when fireworks go off, which of the app's
+screens is next (`c/screens.c`: the wait times, the weather, the fleet map). Settings (`c/settings.c`) is drawn by
+the engine too, from text pre-drawn on a desktop (`ui/ui.bin.gz`, made by `tools/themegen/build_ui.py`), so it opens
+in about half a second. The screens' data comes from fetchers in Python (`parks/waits.py`, `weather/fetch.py`,
+`ships/fetch.py`), run now and then by the app's service (`screens.sh`).
+
+`vacation.py` and the Python screens are the countdown as it was before the C, kept as the reference (not installed):
+the C draws the same frames, pixel for pixel, and `tools/test/check.py` still runs them.
 
 The panel shows 18-bit colour (6 bits a channel), which bands smooth gradients like the sky;
 everything sent to the screen is dithered first (a fixed 2x2 pattern, so still areas stay still).
@@ -38,9 +41,12 @@ no `run`, and isn't in the app picker. A countdown app's `run` is `exec /apps/co
 
 | In this folder | | |
 |---|---|---|
-| `launch` | | starts the countdown for the app it's run from (its folder, its `APP_DATA`) |
-| `vacation.py` | | the countdown, and the app's screens in turn with it |
-| `apps.py` | | the app: its app.json, scene and screens, and its settings file (made the first time) |
+| `launch` | | starts the countdown for the app it's run from (its folder, its `APP_DATA`): `countdown` |
+| `c/` | | the countdown in C: the loop, Settings, the screens, and its port (`cd_port.h`; `cd_posix.c` here) |
+| `screens.sh`, `screens.py` | | the app's service: the fetchers its screens need, from the plan the countdown writes |
+| `parks/`, `weather/`, `ships/` | | the fetchers (Python), and the Python screens (reference) |
+| `magicband.py` | | MagicBand+ cues over Bluetooth, started by the countdown |
+| `vacation.py`, `apps.py` | | the Python countdown (reference, not installed) |
 | `API` | | the app api this runtime provides (`2`): modinstall checks an app against it |
 | `countdown.conf` | | the settings every countdown app starts with (and the app's own `defaults.conf`) |
 | `native/bench_water.c` | | the speed test the design came from (not installed) |
@@ -86,10 +92,19 @@ The apps' own: [docs/countdown.md](../../docs/countdown.md).
 
 ## Trying it on a desktop
 
-The library builds on macOS or Linux and draws into a plain file instead of the screen:
+`tools/preview/preview.py cruise` runs it in a window (`--python`: the Python reference instead). By hand: `c/build.sh` builds it for the Mac
+(`build/native/countdown`), which draws into a plain file instead of the screen:
 
 ```sh
-clang -O2 -shared -fPIC -o /tmp/libvacfx.dylib apps/countdown/fx/vacfx.c -lz
+apps/countdown/c/build.sh
+(cd apps/castle && VACATION_FB=/tmp/fb.raw APP_DATA=/tmp/castle-data COUNTDOWN_DIR=../countdown VACATION_HOUR=22 \
+  VACATION_FIREWORKS=1 VACATION_FRAMES=100 ../../build/native/countdown)
+```
+
+The Python reference, the same way:
+
+```sh
+clang -O2 -shared -fPIC -o /tmp/libvacfx.dylib apps/system/fx/vacfx.c -lz
 cat apps/countdown/countdown.conf apps/castle/defaults.conf > /tmp/castle.conf
 VACATION_APP=apps/castle VACATION_LIB=/tmp/libvacfx.dylib VACATION_FB=/tmp/fb.raw APP_DATA=/tmp/castle-data \
 VACATION_CONF=/tmp/castle.conf VACATION_HOUR=22 VACATION_FIREWORKS=1 VACATION_FRAMES=100 python3 apps/countdown/vacation.py

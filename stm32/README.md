@@ -7,11 +7,11 @@ RAM. That chip is older and slower than an H7, so whatever runs well here runs w
 Two firmwares:
 
 * **`APP=clock`:** the first stage, one flip-clock screen redone in C with LVGL, to measure the drawing cost.
-* **`APP=cruise`:** the real thing. The countdown apps' own drawing engine (`apps/system/fx/vacfx.c`, the
-  same file the Pi runs) is built for the microcontroller, with vacation.py's countdown loop ported to C. It
-  covers:
+* **`APP=cruise`** (or any countdown app: castle, epcot...): the real thing. The frame's own countdown, the same C
+  the frame runs (`apps/countdown/c/`, on `kit/`, drawing with `apps/system/fx/vacfx.c`), on the kids' firmware
+  (`src/kids/`). It covers:
   * the living scene, the flip cards and fireworks;
-  * touch, and Settings (press and hold for 2 s);
+  * touch, and Settings (press and hold for 2 s), the frame's pages;
   * the chip's real-time clock, and settings saved in flash.
 
   Any app whose picture is a scene can be loaded: cruise, castle, epcot, universal, new-york-city and
@@ -46,29 +46,30 @@ All commands run from `stm32/`. Wire the J-Link to the board and power both, the
 
 ```sh
 # 1. the firmware: build, then write it to the chip's flash (it stays there)
-APP=cruise tools/build.sh                 # -> build-cruise/cruise.bin (must stay under 128 KB: checked)
+APP=cruise tools/build.sh                 # -> build-cruise/cruise.bin (must stay under 256 KB: checked)
 APP=cruise tools/flash.sh                 # J-Link: load, verify, reset, run
 
 # 2. the scene: make the app's scene pack, then load it
-uv run python tools/make_scene_pack.py ../apps/cruise build-cruise/cruise.pack
+uv run python tools/make_scene_pack.py ../apps/cruise build-cruise/cruise.pack   # (from the repository's top: no path needed)
 tools/load_pack.sh build-cruise/cruise.pack
 ```
 
 After step 1 the panel stays black, and the log says "waiting for the scene pack" until step 2 loads it.
 `load_pack.sh` does two things, then restarts the chip:
 
-* it writes the biggest pictures that fit (`cruise-flash.bin`, up to 768 KB) into the chip's flash, where
-  they stay;
-* it writes the rest (`cruise.pack`, up to 3.9 MB) into SDRAM.
+* it writes the biggest read-only files that fit (`cruise-flash.bin`, up to 256 KB: the Settings text) into the
+  chip's flash, where they stay;
+* it writes the rest (`cruise.pack`, up to 4.1 MB: the pictures) into SDRAM.
 
 The countdown starts a moment after the restart.
 
-**Another app.** Make its pack and load it. The firmware is the same for every app, so it doesn't need
-flashing again:
+**Another app.** Build its firmware (`APP=epcot`: the same code, with its name), flash it, then make its pack
+and load it:
 
 ```sh
-uv run python tools/make_scene_pack.py ../apps/epcot build-cruise/epcot.pack
-tools/load_pack.sh build-cruise/epcot.pack
+APP=epcot tools/build.sh && APP=epcot tools/flash.sh
+uv run python tools/make_scene_pack.py ../apps/epcot build-epcot/epcot.pack
+tools/load_pack.sh build-epcot/epcot.pack
 ```
 
 **After a power cut,** SDRAM is empty: reload the pack. `FLASH=0` skips rewriting the part that is still in
@@ -80,22 +81,23 @@ FLASH=0 tools/load_pack.sh build-cruise/cruise.pack
 
 **Re-flashing the firmware** (step 1) leaves the pack's flash part and the saved settings alone, because
 they're in other flash sectors. It does restart the chip, which reads the SDRAM pack again; that pack is
-still there unless the power went off.
+still there unless the power went off. A kids' firmware is bigger, and writes over the flash part: load the pack
+again after one.
 
 ### Using it
 
 * **Press and hold the screen for 2 s.** A bar fills under the cards, then Settings opens. It has:
   * **the trip's date;**
   * **Device ›:** today's date and time, which sets the clock;
-  * **Fireworks ›:** random bursts, a nightly show, both or off; how often; the show's time; "Demo show on
-    exit";
+  * **Fireworks ›:** random bursts, a nightly show, both or off; how often; the show's time; "Demo show";
+    MagicBand+ (its page shows, but nothing here can reach a band);
   * **Theme ›:** the app's own setting: the ship to follow, or the rides.
 
   **Save** keeps the changes in flash. Settings cancels by itself after 90 s untouched.
-* **The clock** starts at 2026-12-08 12:00 if it was never set or lost power. Set the real time in
-  Settings › Device after every power cut.
-* **Saved settings belong to the board, not to the app.** After switching apps, set the date and theme
-  again.
+* **The clock** (UTC on the RTC; the zone is `device.conf`'s, else America/New_York) starts at 2026-12-13 17:00
+  if it was never set or lost power. Set the real time in Settings › Device after every power cut.
+* **Saved settings belong to the board, not to the app** (the same flash store as the kids' apps). After switching
+  apps, set the date and theme again.
 
 ### The log, and commands
 
@@ -104,40 +106,34 @@ APP=cruise tools/log.sh        # the live log (RTT through the J-Link); type com
 APP=cruise tools/dump_log.sh   # what's new in the log, read from RAM: a fallback when log.sh shows nothing
 ```
 
-Every 10 s the log shows frames per second, how busy the drawing is, the hour, and the time spent copying to
-the panel. Commands typed into `log.sh`:
+Every 10 s the log shows frames per second, how busy the CPU is, the heap, and the time spent copying to the panel;
+every minute the countdown's own line (its frames, the days to go, the engine's self-check). Commands
+(`tools/rtt_send.sh "LINE"`, or typed into `log.sh`; the kids' firmware's, `src/kids/port.c`):
 
 | Command | Does |
 |---|---|
-| `fw`, `show` | some fireworks, or the nightly show |
-| `birds`, `dolphins` | the scene's birds or dolphins |
-| `settings` | opens Settings, as a press and hold does |
-| `hour 21.5` | holds the picture at that hour |
-| `lapse 240` | a whole day in 240 s, for a demo; `lapse 0` returns to real time |
-| `now 2027-02-15 15:50` | sets the clock |
-| `trip 2027-02-16` | the trip's date, until the next start (Settings saves it) |
-| `redraw`, `stats` | resend the whole picture to the panel; the engine's timing |
+| `now 2027-02-15 15:50` | sets the clock (local time) |
+| `hold` | a press held 2.2 s in the middle: opens Settings |
+| `tap 400 240` | a tap at that point (800x480) |
+| `stats` | the timings now |
 
 ### Where things are
 
 | Memory | Holds |
 |---|---|
-| flash `0x08000000` | the firmware, at most 128 KB (sectors 0-3) |
-| flash `0x08020000` | the saved settings (sector 4; Save erases and rewrites it) |
-| flash `0x08040000` | the scene pack's flash part, up to 768 KB (sectors 5-7) |
-| SDRAM `0xD0000000` | the engine's 800x480 frame (bank 0), then its heap: the blended scene, the cards (~1.6 MB) |
-| SDRAM `0xD0300000` | the scene pack, up to 3.9 MB |
+| flash `0x08000000` | the firmware, at most 256 KB (sectors 0-4) |
+| flash `0x08040000` | the scene pack's flash part, up to 256 KB (sector 5) |
+| flash `0x08080000` | the saved files: settings, device.conf (sectors 6 and 7, used in turn: `src/kids/store.c`) |
+| SDRAM `0xD0000000` | the 800x480 frame (bank 0), then the heap: the blended scene, the engine's work (~1.6 MB of 2) |
+| SDRAM `0xD02C0000` | the scene pack, up to 4.1 MB |
 | SDRAM `0xD06D4000` | the panel's 1024x600 RGB565 buffer (uncached) |
 
 A pack (format `VPK1`) holds the day, dusk and night pictures as RGB565, the water and mask, the window lights,
-and the cards pre-scaled. With them come:
+and the cards pre-scaled. With them come the app's own files, as on the frame: `app.json`, the scene's
+`theme.json`, `defaults.conf` and the runtime's `countdown.conf`; and `ui.bin.gz`, the system's pre-drawn text cut
+to every font's characters and the countdown's own words (225 KB; the rest is drawn a character at a time).
 
-* `setup.bin`: the engine calls that vacation.py makes from the theme;
-* `countdown.bin`: the app's labels, its time of day and its default settings;
-* `theme.txt`: the options for the Theme page;
-* `ui.bin.gz`: the Settings text, cut down to what these pages use (190 KB).
-
-## How the cruise port works
+## How the countdown port works
 
 * **The engine is unchanged in what it draws.** Builds with `VACFX_MCU` and `VFX_PIX16` change only three
   things:
@@ -147,8 +143,10 @@ and the cards pre-scaled. With them come:
 
   The Linux build stays 32-bit and draws byte for byte as before; `tools/test/check.py` compares all the
   renders.
-* **`src/cruise/port.c`** is everything chip-specific that the engine needs: the pack lookup, `malloc` in
-  SDRAM, the log, the time, and the copy to the panel.
+* **The countdown is the frame's** (`apps/countdown/c/`): what differs by platform is behind its port
+  (`cd_port.h`). Here that's `src/countdown/port.c`: the pack lookup (files by name), the engine's frame, and no
+  screens between countdowns, MagicBand+ or live controls. The rest (clock, touch, the flash store, the log, the
+  copy to the panel, `malloc` in SDRAM) is the kids' firmware's (`src/kids/`).
 * **No tearing.** The engine draws into its own frame. Each frame, only the changed rows are copied to the
   panel buffer, and only once the panel's scan-out is clear of them.
 * **800x480 stretched to 1024x600** during that copy:
@@ -161,12 +159,12 @@ and the cards pre-scaled. With them come:
   after its interrupt fires; reading at other times returns garbage.
 * **The clock:** the RTC on the 32.768 kHz crystal, started only if it isn't already running.
 
-Source: `src/cruise/` (`cruise_main.c` is the loop, `settings.c` the Settings pages, `port.c` the port
-layer), and `src/hw/` (display, touch, RTC).
+Source: `apps/countdown/c/` (the countdown, Settings, the screens), `src/countdown/` (the pack and the port),
+`src/kids/` (the firmware) and `src/hw/` (display, touch, RTC).
 
 ## Results
 
-The cruise on the panel, 8 Dec 2026:
+The cruise on the panel, 8 Dec 2026 (its own C port, before the frame's countdown replaced it):
 
 | | |
 |---|---|
@@ -175,6 +173,9 @@ The cruise on the panel, 8 Dec 2026:
 | copy to the panel | about 9 ms a frame: 380 rows, 190k pixels |
 | firmware | 115 KB of the 128 KB allowed |
 | SDRAM | full: the frame, a 1.6 MB heap, the 3.3 MB pack and the 1.2 MB panel buffer |
+
+The frame's countdown on the kids' firmware, 14 Dec 2026, night: 22-25 fps, 76-78% busy; firmware 196 KB, RAM 209
+KB; heap 1.6 MB of 2; packs 3.8 MB in SDRAM and 228 KB in flash.
 
 The clock experiment, 7 Dec 2026 (LVGL; panel at 32 MHz, 37.5 Hz):
 
@@ -227,8 +228,8 @@ The RTC holds UTC; the zone is `device.conf`'s `TIME_ZONE`, its rules the kit's 
 
 * **Standalone running.** The pack lives in SDRAM and is lost at power-off. Keeping it needs permanent
   storage: a QSPI flash chip (16 MB, about $1) or a microSD card.
-* **The screens between countdowns:** the ship map, ride waits and weather. Their drawing would work (it's
-  the same `vfx_ui_*` code Settings uses), but they need WiFi for their data and room for their pictures.
+* **The screens between countdowns:** the ship map, ride waits and weather. They're in the countdown's C
+  (`screens.c`), switched off here (`cdp_screens`): they need WiFi for their data, and the map room for its pictures.
 * **WiFi:** none on this chip. It would take an ESP32 module as a coprocessor. So there's no catalog, no
   updates and no network time.
 * **A coin cell on VBAT,** so the clock survives a power cut.

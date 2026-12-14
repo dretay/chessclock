@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 #   cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake [-DWITH_DISPLAY=ON]
 project(countdown_f746 C ASM)
 
-set(APP clock CACHE STRING "clock: the LVGL flip clock (src/); cruise: the cruise countdown on vacfx (src/cruise/)")
+set(APP clock CACHE STRING "clock: the LVGL flip clock (src/); a kids' app, kids (several), or a countdown app (cruise, castle...)")
 option(WITH_DISPLAY "clock: drive SDRAM + LTDC (else render only)" OFF)
 option(USE_DMA2D "Let LVGL use the DMA2D accelerator" ON)
 
@@ -30,29 +30,6 @@ list(FILTER HAL_SRC EXCLUDE REGEX "_template\\.c$")
 add_library(hal STATIC ${HAL_SRC})
 target_compile_options(hal PRIVATE -w)
 
-if(APP STREQUAL "cruise")
-    # the cruise: the Linux app's drawing engine, built for the MCU, and a C port of its countdown loop
-    set(VACFX ${CMAKE_SOURCE_DIR}/../apps/system/fx/vacfx.c)
-    file(GLOB CRUISE_SRC src/cruise/*.c)
-    add_executable(cruise.elf ${CRUISE_SRC} ${VACFX} src/hw/hw_display.c src/hw/hw_present.c src/hw/hw_touch.c
-        src/hw/hw_rtc.c board/open746i_c.c
-        ${TP}/cmsis-f7/Source/Templates/gcc/startup_stm32f746xx.s
-        ${TP}/cmsis-f7/Source/Templates/system_stm32f7xx.c
-        ${TP}/rtt/RTT/SEGGER_RTT.c ${TP}/rtt/RTT/SEGGER_RTT_printf.c
-        ${TP}/rtt/RTT/SEGGER_RTT_ASM_ARMv7M.S)
-    set_source_files_properties(${VACFX} PROPERTIES COMPILE_OPTIONS "-O3;-Wno-unused-function;-Wno-unused-variable")
-    target_compile_definitions(cruise.elf PRIVATE VACFX_MCU VFX_PIX16)
-    target_include_directories(cruise.elf PRIVATE src/cruise src)
-    target_link_libraries(cruise.elf hal m)
-    target_link_options(cruise.elf PRIVATE ${CPU} -T${CMAKE_SOURCE_DIR}/ld/stm32f746ig.ld -u _printf_float
-        -Wl,--gc-sections -Wl,-Map=cruise.map -Wl,--print-memory-usage --specs=nano.specs --specs=nosys.specs)
-    add_custom_command(TARGET cruise.elf POST_BUILD
-        COMMAND ${CMAKE_OBJCOPY} -O binary cruise.elf cruise.bin
-        COMMAND ${CMAKE_SIZE} cruise.elf
-        # flash above 128 KB holds the cards (src/cruise/cruise_mem.h)
-        COMMAND sh ${CMAKE_SOURCE_DIR}/tools/check_size.sh cruise.bin 131072)
-    return()
-endif()
 
 set(KIDFX_APPS butterfly tree build marbles voxel wacky pinball)   # (the kids' apps on fx/kidfx.c, the per-frame drawing they share)
 set(KIDS_ALL antfarm aquarium origami sky chess cubes ${KIDFX_APPS})
@@ -62,6 +39,15 @@ if(APP STREQUAL "kids")
     set(KAPPS ${KIDS_APPS})
 elseif(APP IN_LIST KIDS_ALL)
     set(KAPPS ${APP})
+elseif(EXISTS ${CMAKE_SOURCE_DIR}/../apps/${APP}/app.json)
+    # a countdown app (app.json "runtime": "countdown"): the frame's countdown (apps/countdown/c/) on this firmware, its
+    # scene in packs (src/countdown/; tools/make_scene_pack.py, load_pack.sh)
+    file(READ ${CMAKE_SOURCE_DIR}/../apps/${APP}/app.json MANIFEST)
+    string(JSON RUNTIME ERROR_VARIABLE NO_RUNTIME GET "${MANIFEST}" runtime)
+    if(RUNTIME STREQUAL "countdown")
+        set(KAPPS ${APP})
+        set(COUNTDOWN_APP ${APP})
+    endif()
 endif()
 if(KAPPS)
     # Each app: its C version (apps/A/c/) and its per-frame drawing (apps/A/fx/, built with its port flag: the rows that
@@ -120,29 +106,50 @@ if(KAPPS)
             # (the 3x3 only, CUBES_ONLY3: the other puzzles' tables don't fit the flash; this board checks the port)
             set(KAPP_EXTRA ${KAPP}/c/puz.c ${KAPP}/c/cube.c ${KAPP}/c/solve3.c)
         endif()
-        add_library(kidsapp_${A}_src OBJECT ${KAPP}/c/${A}.c ${KAPP_EXTRA} ${KFX})
+        set(KMAIN ${A}_main)
+        set(KSRC ${KAPP}/c/${A}.c)
+        set(KINC ${KAPP}/c ${KAPP}/fx)
+        if(A STREQUAL COUNTDOWN_APP)            # (the countdown runtime's C, and the drawing engine for a microcontroller)
+            set(CD ${CMAKE_SOURCE_DIR}/../apps/countdown/c)
+            set(KSRC ${CD}/countdown.c ${CD}/settings.c ${CD}/screens.c ${CD}/ui.c)
+            set(KFX ${CMAKE_SOURCE_DIR}/../apps/system/fx/vacfx.c)
+            set(KFX_DEFS "")
+            set(KINC ${CD} ${CMAKE_SOURCE_DIR}/../apps/system/fx src/countdown)
+            set(KMAIN countdown_main)
+        endif()
+        add_library(kidsapp_${A}_src OBJECT ${KSRC} ${KAPP_EXTRA} ${KFX})
         set_source_files_properties(${KFX} TARGET_DIRECTORY kidsapp_${A}_src PROPERTIES COMPILE_OPTIONS "-O3" COMPILE_DEFINITIONS "${KFX_DEFS}")
         # (KIT_STRIP_ROWS: pictures drawn twice the size a strip at a time, kit/draw.c's k_draw_half: a whole one doesn't fit)
         target_compile_definitions(kidsapp_${A}_src PRIVATE KIDS_APP="${A}" KIT_STRIP_ROWS=24)
         if(A STREQUAL "cubes")
             target_compile_definitions(kidsapp_${A}_src PRIVATE CUBES_ONLY3)
         endif()
-        target_include_directories(kidsapp_${A}_src PRIVATE src/kids src ${KIT} ${KAPP}/c ${KAPP}/fx)
+        if(A STREQUAL COUNTDOWN_APP)
+            target_compile_definitions(kidsapp_${A}_src PRIVATE VACFX_MCU VFX_PIX16 KIDS_PACK)
+            set_source_files_properties(${KFX} TARGET_DIRECTORY kidsapp_${A}_src PROPERTIES COMPILE_OPTIONS "-O3;-Wno-unused-function;-Wno-unused-variable")
+        endif()
+        target_include_directories(kidsapp_${A}_src PRIVATE src/kids src ${KIT} ${KINC})
         target_link_libraries(kidsapp_${A}_src PRIVATE hal)
         add_custom_command(OUTPUT ${OBJ}_${A}.o
             COMMAND ${CMAKE_C_COMPILER} ${CPU} -nostdlib -r -o ${OBJ}_${A}.o $<TARGET_OBJECTS:kidsapp_${A}_src>
-            COMMAND ${CMAKE_OBJCOPY} --keep-global-symbol=${A}_main ${OBJ}_${A}.o
+            COMMAND ${CMAKE_OBJCOPY} --keep-global-symbol=${KMAIN} ${OBJ}_${A}.o
             DEPENDS kidsapp_${A}_src $<TARGET_OBJECTS:kidsapp_${A}_src> COMMAND_EXPAND_LISTS VERBATIM)
         list(APPEND APP_OBJS ${CMAKE_CURRENT_BINARY_DIR}/${OBJ}_${A}.o)
         file(READ ${KAPP}/app.json MANIFEST)
         string(JSON NAME GET "${MANIFEST}" name)
-        string(APPEND TABLE_DECL "int ${A}_main(void);\n")
-        string(APPEND TABLE_ROWS "    { \"${A}\", \"${NAME}\", ${A}_main },\n")
+        if(A STREQUAL COUNTDOWN_APP)
+            set(KMAIN countdown_app_main)         # (src/countdown/port.c: the pack, then countdown_main)
+        endif()
+        string(APPEND TABLE_DECL "int ${KMAIN}(void);\n")
+        string(APPEND TABLE_ROWS "    { \"${A}\", \"${NAME}\", ${KMAIN} },\n")
     endforeach()
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/kids_apps.c.new "/* the apps in this firmware (CMakeLists.txt writes it) */\n#include \"kids_apps.h\"\n${TABLE_DECL}const kids_app_t KIDS_APPS[] = {\n${TABLE_ROWS}};\nconst int KIDS_NAPPS = ${NAPPS};\n")
     configure_file(${CMAKE_CURRENT_BINARY_DIR}/kids_apps.c.new ${CMAKE_CURRENT_BINARY_DIR}/kids_apps.c COPYONLY)
     set_source_files_properties(${APP_OBJS} PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
     file(GLOB KIDS_SRC src/kids/*.c)
+    if(COUNTDOWN_APP)
+        list(APPEND KIDS_SRC src/countdown/port.c)
+    endif()
     add_executable(${APP}.elf ${KIDS_SRC} ${CMAKE_CURRENT_BINARY_DIR}/kids_apps.c ${APP_OBJS}
         ${KIT}/kit.c ${KIT}/draw.c ${KIT}/text.c ${KIT}/json.c ${KIT}/system.c ${KIT}/fonts/dejavu.c
         src/hw/hw_display.c src/hw/hw_present.c src/hw/hw_touch.c src/hw/hw_rtc.c board/open746i_c.c
@@ -153,14 +160,19 @@ if(KAPPS)
     set_source_files_properties(${KIT}/draw.c PROPERTIES COMPILE_OPTIONS "-O3")
     target_compile_definitions(${APP}.elf PRIVATE KIT_STRIP_ROWS=24)
     target_include_directories(${APP}.elf PRIVATE src/kids src ${KIT})
+    set(FW_MAX 524288)                           # (the apps' files are in the flash from 512 KB: src/kids/kids_mem.h)
+    if(COUNTDOWN_APP)
+        target_compile_definitions(${APP}.elf PRIVATE KIDS_PACK)
+        target_include_directories(${APP}.elf PRIVATE src/countdown ${CMAKE_SOURCE_DIR}/../apps/countdown/c)
+        set(FW_MAX 262144)                       # (and a countdown app's flash pack from 256 KB)
+    endif()
     target_link_libraries(${APP}.elf hal m)
     target_link_options(${APP}.elf PRIVATE ${CPU} -T${CMAKE_SOURCE_DIR}/ld/stm32f746ig.ld -u _printf_float
         -Wl,--gc-sections -Wl,-Map=${APP}.map -Wl,--print-memory-usage --specs=nano.specs --specs=nosys.specs)
     add_custom_command(TARGET ${APP}.elf POST_BUILD
         COMMAND ${CMAKE_OBJCOPY} -O binary ${APP}.elf ${APP}.bin
         COMMAND ${CMAKE_SIZE} ${APP}.elf
-        # (the apps' files are in the flash from 512 KB: src/kids/kids_mem.h)
-        COMMAND sh ${CMAKE_SOURCE_DIR}/tools/check_size.sh ${APP}.bin 524288)
+        COMMAND sh ${CMAKE_SOURCE_DIR}/tools/check_size.sh ${APP}.bin ${FW_MAX})
     return()
 endif()
 

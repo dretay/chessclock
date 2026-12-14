@@ -1,4 +1,4 @@
-/* SDRAM + LTDC bring-up for the Open746I-C, shared by the LVGL clock (src/) and the cruise (src/cruise/). */
+/* SDRAM + LTDC bring-up for the Open746I-C, shared by the LVGL clock (src/) and the kids' firmware (src/kids/). */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -1,6 +1,6 @@
 /* The app's frame (800x480 RGB565, in SDRAM) stretched onto the panel (1024x600 RGB565): only what changed, and
- * only once the panel's scan-out is clear of it. Shared by the cruise (src/cruise/) and the kids' apps (src/kids/).
- * Moved here unchanged from src/cruise/port.c. */
+ * only once the panel's scan-out is clear of it. Shared by the kids' firmware (src/kids/), countdown apps included.
+ */
 #pragma once
 #include <stdint.h>
 

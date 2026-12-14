@@ -45,12 +45,12 @@ double kp_mono(void)
 static char zone[48];
 const char *kp_zone(void)
 {
-    if (!zone[0]) { kconf c; k_conf_read(&c, "../device.conf"); snprintf(zone, sizeof zone, "%s", k_conf_get(&c, "TIME_ZONE", "America/New_York")); }
+    if (!zone[0]) { static kconf c; k_conf_read(&c, "../device.conf"); snprintf(zone, sizeof zone, "%s", k_conf_get(&c, "TIME_ZONE", "America/New_York")); }
     return zone;
 }
 void kp_set_zone(const char *z)
 {
-    kconf c; k_conf_read(&c, "../device.conf"); k_conf_set(&c, "../device.conf", "TIME_ZONE", z);
+    static kconf c; k_conf_read(&c, "../device.conf"); k_conf_set(&c, "../device.conf", "TIME_ZONE", z);
     snprintf(zone, sizeof zone, "%s", z);
     printf("%s: the time zone is %s\n", kids_app->id, z);
 }
@@ -169,6 +169,7 @@ int kp_load(const char *name, void *buf, int max) { return store_load(name, buf,
 bool kp_save(const char *name, const void *buf, int len) { return store_save(name, buf, len); }
 double kp_autosave(void) { return 600; }      /* (each save is flash written: every 10 minutes, not each minute) */
 void kp_backlight(int percent) { (void)percent; }
+bool kp_has_backlight(void) { return false; }
 void kp_start(void) {}
 bool kp_rotated(void) { return false; }
 

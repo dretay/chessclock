@@ -75,42 +75,74 @@ int k_randrange(krng *r, int a, int b) { return b <= a ? a : a + (int)(k_random(
 int k_randint(krng *r, int a, int b) { return k_randrange(r, a, b + 1); }
 
 /* ================================================================ settings files */
+#define KCONF_FILE 4096
+/* text into the pool: its place (0, an empty string, if it's full) */
+static uint16_t conf_text(kconf *c, const char *s)
+{
+    const size_t n = strlen(s) + 1;
+    if (c->used == 0) { c->pool[0] = 0; c->used = 1; }               /* (place 0: "") */
+    if ((size_t)c->used + n > sizeof c->pool) return 0;
+    memcpy(c->pool + c->used, s, n);
+    const uint16_t at = (uint16_t)c->used; c->used += (int)n;
+    return at;
+}
+void k_conf_put(kconf *c, const char *key, const char *val)
+{
+    int i = 0;
+    while (i < c->n && strcmp(c->pool + c->key[i], key)) i++;
+    if (i == c->n) { if (c->n == KCONF_MAX) return; c->key[i] = conf_text(c, key); c->n++; }
+    if (!strcmp(c->pool + c->val[i], val)) return;
+    c->val[i] = conf_text(c, val);                                   /* (the old value's room isn't reused: rarely matters) */
+}
+
 void k_conf_read(kconf *c, const char *name)
 {
-    char buf[1024];
-    c->n = 0;
+    static char buf[KCONF_FILE];                         /* (not on the stack: a microcontroller's task's is small) */
+    c->n = 0; c->used = 0;
     int len = kp_load(name, buf, sizeof buf - 1);
     if (len <= 0) return;
     buf[len] = 0;
-    for (char *line = strtok(buf, "\n"); line && c->n < KCONF_MAX; line = strtok(NULL, "\n")) {
+    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n")) {
         char *hash = strchr(line, '#'); if (hash) *hash = 0;
         char *eq = strchr(line, '=');
         if (!eq) continue;
         *eq = 0;
         char *k = line, *v = eq + 1;
-        while (*k == ' ') k++;
-        while (*v == ' ') v++;
-        for (char *e = k + strlen(k); e > k && (e[-1] == ' ' || e[-1] == '\r'); ) *--e = 0;
-        for (char *e = v + strlen(v); e > v && (e[-1] == ' ' || e[-1] == '\r'); ) *--e = 0;
-        snprintf(c->key[c->n], sizeof c->key[0], "%s", k); snprintf(c->val[c->n], sizeof c->val[0], "%s", v); c->n++;
+        while (*k == ' ' || *k == '\t') k++;
+        while (*v == ' ' || *v == '\t') v++;
+        for (char *e = k + strlen(k); e > k && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'); ) *--e = 0;
+        for (char *e = v + strlen(v); e > v && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'); ) *--e = 0;
+        k_conf_put(c, k, v);
     }
 }
 
 const char *k_conf_get(const kconf *c, const char *key, const char *dflt)
 {
-    for (int i = 0; i < c->n; i++) if (!strcmp(c->key[i], key)) return c->val[i];
+    for (int i = 0; i < c->n; i++) if (!strcmp(c->pool + c->key[i], key)) return c->pool + c->val[i];
     return dflt;
 }
 
 void k_conf_set(kconf *c, const char *name, const char *key, const char *val)
 {
-    int i = 0;
-    while (i < c->n && strcmp(c->key[i], key)) i++;
-    if (i == c->n) { if (c->n == KCONF_MAX) return; c->n++; snprintf(c->key[i], sizeof c->key[0], "%s", key); }
-    snprintf(c->val[i], sizeof c->val[0], "%s", val);
-    char buf[KCONF_MAX * 70]; int len = 0;
-    for (int j = 0; j < c->n; j++) len += snprintf(buf + len, sizeof buf - (size_t)len, "%s=%s\n", c->key[j], c->val[j]);
-    kp_save(name, buf, len);
+    k_conf_put(c, key, val);
+    /* the file with that key's line changed (or added at the end), the rest as it was: its comments, its order */
+    static char was[KCONF_FILE], out[KCONF_FILE + 128];
+    int len = kp_load(name, was, sizeof was - 1), n = 0;
+    bool done = false;
+    if (len < 0) len = 0;
+    was[len] = 0;
+    for (char *line = was; *line; ) {
+        char *nl = strchr(line, '\n'), *next = nl ? nl + 1 : line + strlen(line);
+        const char *k = line; while (*k == ' ') k++;
+        size_t kl = strlen(key);
+        bool mine = !strncmp(k, key, kl) && (k[kl] == '=' || k[kl] == ' ');
+        if (mine && !done) { n += snprintf(out + n, sizeof out - (size_t)n, "%s=%s\n", key, val); done = true; }
+        else if (!mine && n + (next - line) < (int)sizeof out) { memcpy(out + n, line, (size_t)(next - line)); n += (int)(next - line); }
+        if (!nl && n && out[n - 1] != '\n' && n < (int)sizeof out - 1) out[n++] = '\n';
+        line = next;
+    }
+    if (!done) n += snprintf(out + n, sizeof out - (size_t)n, "%s=%s\n", key, val);
+    kp_save(name, out, n);
 }
 
 static int minutes(const char *t, int dflt)
@@ -306,7 +338,7 @@ void k_hands_off(int fps, void (*step)(float dt), void (*on_hold)(void), void (*
 {
     const float frame = 1.0f / fps;
     kpresses pr = { 0 };
-    kconf device;
+    static kconf device;
     double light_at = -1e9;
     while (!*stop) {
         double t0 = k_now();

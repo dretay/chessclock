@@ -207,7 +207,7 @@ static const uint8_t dpat[2][2] = {{0, 2}, {3, 1}};
 static int fade_lvl = 256; static uint8_t flut[256];   /* brightness of what goes to the screen (vfx_fade) */
 #ifdef VACFX_MCU
 /* the MCU: what changed is noted, and sent to the panel (RGB565, by the DMA2D) when the scan-out is past
-   it: vfx_mcu_present() in stm32/src/cruise/port.c */
+   it: kp_present() in stm32/src/kids/port.c */
 static void copy_out(int y, int a, int b) { vfx_mcu_span(y, a, b); }
 #else
 static int rot;                        /* the screen upside down (vfx_rotate): rows and pixels go out in reverse */
@@ -1535,7 +1535,13 @@ static uiimg_t *ui; static int nui; static uint8_t *ui_blob; static pix_t *ui_bg
 static int16_t ulo[H], uhi[H];
 int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name);
 void vfx_ui_close(void);
-int vfx_ui_open(const char *ui_dir, const char *theme_dir) { return vfx_ui_open_bg(ui_dir, theme_dir, "settings_bg.rgb.gz"); }
+int vfx_ui_open_scene(const char *ui_dir);
+/* the scene's settings_bg.rgb.gz behind; a scene without one (the STM32's packs leave it out): the countdown, softened */
+int vfx_ui_open(const char *ui_dir, const char *theme_dir) {
+    char path[600]; snprintf(path, sizeof path, "%s/settings_bg.rgb.gz", theme_dir);
+    if (access(path, F_OK)) return vfx_ui_open_scene(ui_dir);
+    return vfx_ui_open_bg(ui_dir, theme_dir, "settings_bg.rgb.gz");
+}
 /* with another 800x480 RGB background (the fleet map's chart) */
 static int ui_load(const char *ui_dir) {
     size_t n; ui_blob = gzload(ui_dir, "ui.bin.gz", &n);

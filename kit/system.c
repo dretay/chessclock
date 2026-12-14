@@ -243,7 +243,7 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
 {
     static kpg pg; kpg *p = &pg;                              /* (64 boxes: not on a small stack) */
     p->im = screen; p->accent = accent; p->accent_text = accent_text;
-    kconf dev; k_conf_read(&dev, "../device.conf");
+    static kconf dev; k_conf_read(&dev, "../device.conf");
     ktm now; k_local(k_wall(), &now);
     kclock c = { { now.mon, now.mday, now.year, now.hour % 12 ? now.hour % 12 : 12, now.min, now.hour >= 12 }, false };
     char zone[48]; snprintf(zone, sizeof zone, "%s", kp_zone()[0] ? kp_zone() : "Etc/UTC");

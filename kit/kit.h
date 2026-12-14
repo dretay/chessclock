@@ -108,11 +108,13 @@ void k_shuffle_init(kshuffle *s, int n, krng *r);
 int k_shuffle_next(kshuffle *s);
 
 /* ---------------------------------------------------------------- settings files (KEY=VALUE lines) */
-#define KCONF_MAX 16
-typedef struct { int n; char key[KCONF_MAX][24]; char val[KCONF_MAX][40]; } kconf;
-void k_conf_read(kconf *c, const char *name);
+#define KCONF_MAX 48
+#define KCONF_POOL 3072                  /* the keys' and values' text, together (a value: as long as it needs) */
+typedef struct { int n, used; uint16_t key[KCONF_MAX], val[KCONF_MAX]; char pool[KCONF_POOL]; } kconf;
+void k_conf_read(kconf *c, const char *name);    /* (a key twice: the later, as Python's) */
 const char *k_conf_get(const kconf *c, const char *key, const char *dflt);
-void k_conf_set(kconf *c, const char *name, const char *key, const char *val);   /* and saved */
+void k_conf_put(kconf *c, const char *key, const char *val);                     /* in memory only */
+void k_conf_set(kconf *c, const char *name, const char *key, const char *val);   /* and saved: that line only, the rest kept */
 /* the device's settings (night hours, brightness): night by NIGHT_START..NIGHT_END (21:00-7:00) */
 bool k_is_night(const kconf *device, double wall);
 

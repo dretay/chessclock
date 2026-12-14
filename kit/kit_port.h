@@ -16,7 +16,8 @@ const char *kp_zone(void);             /* the time zone's name ("America/New_Yor
 bool kp_zone_offset(const char *zone, double utc, int *secs);   /* another zone's offset from UTC then (false: not known here) */
 void kp_sleep(double secs);
 bool kp_touch(int *x, int *y);         /* a finger down now: true and where (screen px) */
-/* small files (settings, a saved farm), by name: bytes read (-1: none), and whether it saved */
+/* small files (settings, a saved farm), by name: bytes read (-1: none; a file longer than max: its first max bytes),
+   and whether it saved */
 int kp_load(const char *name, void *buf, int max);
 bool kp_save(const char *name, const void *buf, int len);
 double kp_autosave(void);              /* how often an app saves what it's doing, in seconds (flash wears out) */
@@ -42,4 +43,5 @@ const char *kp_current_app(void);
 bool kp_app_icon(const char *id, uint32_t *px);
 void kp_run_app(const char *id);
 /* the backlight, 0..100 (where there's one) */
-void kp_backlight(int percent);
+void kp_backlight(int percent);       /* (0: off, for fading the screen out) */
+bool kp_has_backlight(void);           /* a light to set (false: a desktop; fade the picture instead) */

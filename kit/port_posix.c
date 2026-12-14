@@ -401,31 +401,45 @@ bool kp_save(const char *name, const void *buf, int len)
 void kp_present(void) {}
 
 /* the backlight: the first in /sys/class/backlight, percent squared (the chess clock's curve) */
+#ifdef __linux__
+static char bl_path[300]; static int bl_max = -1, bl_level = -1;
+static void bl_find(void)
+{
+    if (bl_max >= 0) return;
+    int max = 0;
+    DIR *d = opendir("/sys/class/backlight");
+    struct dirent *e; char best[256] = "";
+    while (d && (e = readdir(d))) if (e->d_name[0] != '.' && (!*best || strcmp(e->d_name, best) < 0)) snprintf(best, sizeof best, "%s", e->d_name);
+    if (d) closedir(d);
+    if (*best) {
+        char mp[300]; snprintf(mp, sizeof mp, "/sys/class/backlight/%s/max_brightness", best);
+        FILE *f = fopen(mp, "r");
+        if (f) { if (fscanf(f, "%d", &max) != 1) max = 0; fclose(f); }
+        snprintf(bl_path, sizeof bl_path, "/sys/class/backlight/%s/brightness", best);
+    }
+    bl_max = max;
+}
+#endif
+bool kp_has_backlight(void)
+{
+#ifdef __linux__
+    bl_find(); return bl_max > 0;
+#else
+    return false;
+#endif
+}
 void kp_backlight(int percent)
 {
 #ifdef __linux__
-    static char path[300]; static int max = -1, level = -1;
-    if (max < 0) {
-        max = 0;
-        DIR *d = opendir("/sys/class/backlight");
-        struct dirent *e; char best[256] = "";
-        while (d && (e = readdir(d))) if (e->d_name[0] != '.' && (!*best || strcmp(e->d_name, best) < 0)) snprintf(best, sizeof best, "%s", e->d_name);
-        if (d) closedir(d);
-        if (*best) {
-            char mp[300]; snprintf(mp, sizeof mp, "/sys/class/backlight/%s/max_brightness", best);
-            FILE *f = fopen(mp, "r");
-            if (f) { if (fscanf(f, "%d", &max) != 1) max = 0; fclose(f); }
-            snprintf(path, sizeof path, "/sys/class/backlight/%s/brightness", best);
-        }
-    }
-    if (max <= 0) return;
+    bl_find();
+    if (bl_max <= 0) return;
     if (percent < 0) percent = 0;
     if (percent > 100) percent = 100;
-    int l = (int)lround((double)max * percent * percent / 10000);
-    if (l < 1) l = 1;
-    if (l == level) return;
-    FILE *f = fopen(path, "w");
-    if (f) { fprintf(f, "%d", l); if (fclose(f) == 0) level = l; }
+    int l = (int)lround((double)bl_max * percent * percent / 10000);
+    if (l < 1 && percent > 0) l = 1;                     /* (never off, but faded right out) */
+    if (l == bl_level) return;
+    FILE *f = fopen(bl_path, "w");
+    if (f) { fprintf(f, "%d", l); if (fclose(f) == 0) bl_level = l; }
 #else
     (void)percent;
 #endif

@@ -1,6 +1,7 @@
-/* A kids' app on the STM32F746 board (APP=antfarm, aquarium; APP=kids: several, the Apps page switching): the board
- * brought up as the cruise does it (src/cruise/cruise_main.c), then the app's own loop, the same C the Mac's native
- * build runs (apps/APP/c/APP.c, on kit/). Everything it needs is in the firmware: no pack to load. The app: the one
+/* A kids' app on the STM32F746 board (APP=antfarm, aquarium; APP=kids: several, the Apps page switching), or a countdown
+ * app (APP=cruise...: src/countdown/): the board brought up, then the app's own loop, the same C the Mac's native build
+ * runs (apps/APP/c/APP.c, apps/countdown/c/; on kit/). A kids' app has everything it needs in the firmware; a countdown
+ * app waits for its scene pack. The app: the one
  * the file "app" names (the Apps page's choice, or the `app NAME` command), else the first. The log and the commands:
  * src/kids/port.c. */
 #include <stdbool.h>
@@ -61,7 +62,7 @@ int main(void)
     for (;;) {}
 }
 
-/* HSE 8 MHz -> PLL 432 MHz -> 216 MHz (as the cruise) */
+/* HSE 8 MHz -> PLL 432 MHz -> 216 MHz */
 static void clock_216mhz(void)
 {
     __HAL_RCC_PWR_CLK_ENABLE();

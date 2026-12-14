@@ -1,7 +1,7 @@
-/* What apps/system/fx/vacfx.c needs on the STM32 (it includes this when built with VACFX_MCU):
- * files come from the scene packs (SDRAM and internal flash), the engine draws into a frame of its own and
- * reports what changed (vfx_mcu_span), and free() leaves the packs' own data alone (the engine uses pack
- * images in place, and frees what it loaded). */
+/* What apps/system/fx/vacfx.c needs on the STM32 (it includes this when built with VACFX_MCU): files come from the
+ * scene packs (SDRAM and internal flash: src/countdown/pack.h), the engine draws into the firmware's frame and reports
+ * what changed (vfx_mcu_span), and free() leaves the packs' own data alone (the engine uses pack images in place, and
+ * frees what it loaded). See src/countdown/port.c. */
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -9,7 +9,7 @@
 
 void *vfx_mcu_find(const char *name, size_t *len);   /* a pack entry by file name (any directory part ignored) */
 void *vfx_mcu_out(void);                             /* the engine's frame, W x H RGB565 (VFX_PIX16) */
-void vfx_mcu_span(int y, int x0, int x1);            /* row y changed from x0 to x1 inclusive (see vfx_mcu_present) */
+void vfx_mcu_span(int y, int x0, int x1);            /* row y changed from x0 to x1 inclusive (kp_present sends it) */
 void vfx_mcu_free(void *p);
 int vfx_mcu_access(const char *path);                /* 0 if a pack has that file, else -1 */
 
