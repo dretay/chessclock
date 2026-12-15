@@ -1,8 +1,6 @@
 /*
- * kidfx: the per-frame drawing the kids' apps share (Butterfly garden, Seed to tree, Construction site,
- * Marble run, Earth from space), in C, loaded with ctypes (appkit.KFx). The same file is in each app's
- * fx/ (each app is installed on its own, so each carries its copy): change one, copy it to the others.
- * An app's own C file can #define KFX_CUSTOM and #include this one, to draw shapes of its own.
+ * Wacky Machine's local fork of kidfx. Includes the workshop materials and mechanical assemblies
+ * used by the native clock and the Python preview. Keep these changes local to this app.
  *
  * The screen is a background (bg: pictures drawn with Pillow, kfx_blit) and the things that move, drawn
  * over it every frame: the app lists them (kfx_clear, then shapes: ellipses, lines, polygons, rings,
@@ -127,13 +125,35 @@ static inline uint32_t blend(uint32_t d, uint32_t s, int a) {        /* a: 0..25
     g += (((s & 0xff00) - g) * (uint32_t)a >> 8) & 0xff00;
     return rb | g;
 }
+#include "workshop.h"
+#include "workshop.c"
+
+static int casting;
+static int reflection;
 static int light = 256;                                      /* the scene's light: 256 day, less at night */
 static uint32_t night_rgb = 0x0c1830;                        /* what the dark goes towards */
 static inline uint32_t lit(uint32_t rgb, int l) {
     if (l >= 256) return rgb;
     return blend(night_rgb, rgb, l);
 }
-#define PUT(o, c, a) do { if ((a) >= 256) *(o) = (c); else if ((a) > 0) *(o) = blend(*(o), (c), (a)); } while (0)
+/* Keep only one band of coverage. Combining silhouettes before softening
+   them keeps shadows from getting darker at joints and painted details. */
+enum { SHADE_ROWS = 48, PAD = 4 };
+static uint8_t coverage[SHADE_ROWS + PAD][W];
+static int first[SHADE_ROWS + PAD], end[SHADE_ROWS + PAD];
+
+static inline void put(int x, int y, uint32_t c, int a) {
+    if (a <= 0) return;
+    if (casting) {
+        int j = y - out_y0;
+        if (x < first[j]) first[j] = x;
+        if (x >= end[j]) end[j] = x + 1;
+        if (a > coverage[j][x]) coverage[j][x] = a;
+    } else {
+        uint32_t *p = OUT(x, y);
+        *p = a >= 256 ? c : blend(*p, c, a);
+    }
+}
 
 /* Fixed point: 1/256 px. A convex polygon (24.8 corners) in a colour (alpha 0..256), clipped to the screen. */
 #define SUB 4
@@ -147,7 +167,30 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
     int32_t slope[MAXV];
     for (int k = 0; k < n; k++) {
         int j = (k + 1) % n; int32_t dy = ys[j] - ys[k];
-        slope[k] = dy ? (int32_t)(((int64_t)(xs[j] - xs[k]) << 16) / dy) : 0;
+        slope[k] = dy ? (int32_t)(((int64_t)(xs[j] - xs[k]) * 65536) / dy) : 0;
+    }
+    Edge edges[MAXV];
+    int xmin = xs[0], xmax = xs[0];
+    int bevel = !casting && alpha >= 145 && ymax - ymin >= 4 * 256;
+    if (bevel) {
+        float cx = 0, cy = 0;
+        for (int i = 0; i < n; i++) {
+            cx += xs[i];
+            cy += ys[i];
+            if (xs[i] < xmin) xmin = xs[i];
+            if (xs[i] > xmax) xmax = xs[i];
+        }
+        for (int i = 0; i < n; i++) {
+            int j = (i + 1) % n;
+            float nx = ys[i] - ys[j], ny = xs[j] - xs[i];
+            float norm = sqrtf(nx * nx + ny * ny);
+            if (norm < 1) {
+                bevel = 0;
+                break;
+            }
+            if ((cx / n - xs[i]) * nx + (cy / n - ys[i]) * ny < 0) norm = -norm;
+            edges[i] = (Edge){xs[i] / 256.f, ys[i] / 256.f, nx / norm, ny / norm};
+        }
     }
     for (int row = r0; row < r1; row++) {
         int32_t lx[SUB], rxs[SUB]; int any = 0;
@@ -173,12 +216,11 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
             if (r > outr) outr = r;
         }
         if (!any) continue;
-        uint32_t *o = OUT(0, row);
         int a0 = outl >> 8, a1 = (outr + 255) >> 8, b0, b1;
         if (inl == INT32_MAX || inl >= inr) { b0 = a1; b1 = a1; }
         else { b0 = (inl + 255) >> 8; b1 = inr >> 8; if (b1 < b0) b1 = b0; }
         for (int px = a0; px < a1; px++) {
-            if (px == b0 && b1 > b0) { for (; px < b1; px++) PUT(o + px, col, alpha); px = b1 - 1; continue; }
+            if (!bevel && px == b0 && b1 > b0) { for (; px < b1; px++) put(px, row, col, alpha); px = b1 - 1; continue; }
             int32_t p0 = px << 8, p1 = p0 + 256, c = 0;
             for (int s = 0; s < SUB; s++) {
                 if (lx[s] >= rxs[s]) continue;
@@ -186,7 +228,11 @@ static void fill(const int32_t *xs, const int32_t *ys, int n, uint32_t col, int 
                 if (b > a) c += b - a;
             }
             c = c / SUB * alpha >> 8;
-            PUT(o + px, col, c);
+            uint32_t face = col;
+            if (bevel && xmax > xmin)
+                face = enamel(col, edges, n, px + .5f, row + .5f, (float)(p0 + 128 - xmin) / (xmax - xmin),
+                              (float)(row * 256 + 128 - ymin) / (ymax - ymin), reflection);
+            put(px, row, face, c);
         }
     }
 }
@@ -203,11 +249,20 @@ static void ell(float cx, float cy, float a, float b, float ang, uint32_t c, int
         for (int x = bx[0]; x < bx[2]; x++) {
             float dx = x + 0.5f - cx, u = (dx * cs + dy * sn) * ia, v = (-dx * sn + dy * cs) * ib, d2 = u * u + v * v;
             if (d2 > outr) continue;
-            if (d2 < in) { PUT(OUT(x, y), c, alpha); continue; }
+            uint32_t face = c;
+            if (!casting && m >= 2.4f && alpha >= 150) {
+                face = lacquer(c, u * cs - v * sn, u * sn + v * cs, sqrtf(unit(1 - d2)), reflection);
+            }
+            if (!casting && alpha < 150 && m >= 6) {
+                int k = (int)(alpha * sq(unit(1 - d2)));
+                put(x, y, face, k);
+                continue;
+            }
+            if (d2 < in) { put(x, y, face, alpha); continue; }
             float cv = 0.5f - (sqrtf(d2) - 1) * m;
             if (cv <= 0) continue;
             if (cv > 1) cv = 1;
-            int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
+            int k = (int)(cv * alpha); put(x, y, face, k);
         }
     }
 }
@@ -219,9 +274,15 @@ static void line(float x0, float y0, float x1, float y1, float w, uint32_t c, in
         float t = l2 > 0 ? (px * dx + py * dy) / l2 : 0; if (t < 0) t = 0; if (t > 1) t = 1;
         float ex = px - t * dx, ey = py - t * dy, e2 = ex * ex + ey * ey;
         if (e2 > lim) continue;
+        uint32_t face = c;
+        if (!casting && w >= 2.4f && alpha > 145) {
+            float f = (ex * .61f + ey * .79f) / hw;
+            face = tint(c, 0x130e0e, .13f + .62f * f);
+            face = tint(face, 0xfff1d0, unit(1 - fabsf(f + .47f) * 2.6f) * .52f * reflection / 256);
+        }
         float cv = hw + 0.5f - sqrtf(e2);
         if (cv > 1) cv = 1;
-        int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
+        int k = (int)(cv * alpha); put(x, y, face, k);
     }
 }
 
@@ -231,7 +292,7 @@ static void ring(float cx, float cy, float r, float w, uint32_t c, int alpha, co
         float cv = w / 2 + 0.5f - d;
         if (cv <= 0) continue;
         if (cv > 1) cv = 1;
-        int k = (int)(cv * alpha); PUT(OUT(x, y), c, k);
+        int k = (int)(cv * alpha); put(x, y, c, k);
     }
 }
 
@@ -266,7 +327,7 @@ static void sprite(int id, int x0, int y0, int flip, int alpha, int l, const int
             int a = s->a[sy * s->w + sx]; if (!a) continue;
             a = (a + (a >> 7)) * alpha >> 8;
             uint32_t c = lit(s->px[sy * s->w + sx], l);
-            PUT(OUT(x, y), c, a);
+            put(x, y, c, a);
         }
     }
 }
@@ -311,6 +372,9 @@ static Op *add(int type, uint32_t rgb, float x0, float y0, float x1, float y1) {
     if (b[2] > W) b[2] = W;
     if (b[3] > H) b[3] = H;
     if (b[2] <= b[0] || b[3] <= b[1]) { nop--; return NULL; }
+    /* The penumbra moves with the object and must be restored with it. */
+    if (b[2]<W-6) b[2]+=6; else b[2]=W;
+    if (b[3]<H-9) b[3]+=9; else b[3]=H;
     memcpy(o->box, b, sizeof b);
     int *g = gbox[o->g];
     if (b[0] < g[0]) g[0] = b[0];
@@ -372,14 +436,30 @@ static void draw(const Op *op) {
     if (clipped.box[1] < out_y0) clipped.box[1] = out_y0;
     if (clipped.box[3] > out_y1) clipped.box[3] = out_y1;
     if (clipped.box[1] >= clipped.box[3]) return;
-    uint32_t c = lit(o->rgb, o->light);
+    reflection=o->light;
+    int shift=0;
+    if (casting) {
+        if(o->alpha<150 || o->type==O_SPR || o->type==O_CUSTOM || o->type==O_RING) return;
+        if ((o->type == O_LINE && o->p[4] < 2) || (o->type == O_ELL && o->p[2] < 3)) return;
+        clipped.alpha = o->alpha * 114 / 256;
+        clipped.p[0] += 1;
+        clipped.p[1] += 4;
+        shift = 1;
+        if (o->type == O_LINE) {
+            clipped.p[2] += 1;
+            clipped.p[3] += 4;
+        }
+    }
+    uint32_t c = casting ? 0x04080b : lit(o->rgb, o->light);
     switch (o->type) {
-    case O_ELL: ell(o->p[0], o->p[1], o->p[2], o->p[3], o->p[4], c, o->alpha, o->box); break;
+    case O_ELL:
+        ell(o->p[0], o->p[1], o->p[2], o->p[3], o->p[4], c, o->alpha, o->box);
+        break;
     case O_LINE: line(o->p[0], o->p[1], o->p[2], o->p[3], o->p[4], c, o->alpha, o->box); break;
     case O_RING: ring(o->p[0], o->p[1], o->p[2], o->p[3], c, o->alpha, o->box); break;
     case O_POLY: {
         int32_t xs[MAXV], ys[MAXV]; const float *q = pool + o->pool;
-        for (int i = 0; i < o->n; i++) { xs[i] = (int32_t)lrintf(q[2 * i] * 256); ys[i] = (int32_t)lrintf(q[2 * i + 1] * 256); }
+        for (int i = 0; i < o->n; i++) { xs[i] = (int32_t)lrintf((q[2 * i]+shift) * 256); ys[i] = (int32_t)lrintf((q[2 * i + 1]+4*shift) * 256); }
         fill(xs, ys, o->n, c, o->alpha); break; }
     case O_SPR: sprite(o->n, (int)o->p[0], (int)o->p[1], (int)o->p[2], o->alpha, o->light, o->box); break;
 #ifdef KFX_CUSTOM
@@ -393,6 +473,63 @@ static void copy_box(uint32_t *dst, int ds, const uint32_t *src, const int *b) {
     for (int y = b[1]; y < b[3]; y++) memcpy(dst + y * ds + b[0], src + y * W + b[0], (size_t)(b[2] - b[0]) * 4);
 }
 #endif
+
+/* A separable five-pixel penumbra, including shadows crossing a band
+   boundary. The filter itself adds two pixels to the projected offset. */
+static void shadow_band(int y0, int y1) {
+    int top = out_y0, bottom = out_y1;
+    int base = y0 >= PAD ? y0 - PAD : 0;
+    out_y0 = base;
+    out_y1 = y1;
+    int rows = y1 - base;
+    memset(coverage, 0, (size_t)rows * W);
+    for (int j = 0; j < rows; j++) {
+        first[j] = W;
+        end[j] = 0;
+    }
+    for (int i = 0; i < nop; i++)
+        if (ops[i].box[1] < y1 && ops[i].box[3] > base) draw(&ops[i]);
+    out_y0 = top;
+    out_y1 = bottom;
+    for (int j = 0; j < rows; j++) {
+        if (!end[j]) continue;
+        uint8_t *row = coverage[j];
+        end[j] = end[j] < W - PAD ? end[j] + PAD : W;
+        int sum = 0;
+        for (int x = end[j] - 1; x >= first[j]; x--) {
+            if (x == end[j] - 1) {
+                for (int i = 0; i < PAD && x - i >= 0; i++) sum += row[x - i];
+            }
+            if (x >= PAD) sum += row[x - PAD];
+            int v = row[x];
+            row[x] = (sum + 2) / 5;
+            sum -= v;
+        }
+    }
+    for (int j = y0 - base; j < rows; j++) {
+        int a = W, b = 0, start = j > PAD ? j - PAD : 0;
+        for (int k = start; k <= j; k++) {
+            if (first[k] < a) a = first[k];
+            if (end[k] > b) b = end[k];
+        }
+        for (int x = a; x < b; x++) {
+            int sum = 0;
+            for (int k = start; k <= j; k++) sum += coverage[k][x];
+            if (sum) {
+                uint32_t *p = OUT(x, base + j);
+                *p = blend(*p, 0x04080b, (sum + 2) / 5);
+            }
+        }
+    }
+}
+
+static void draw_scene(void) {
+    casting = 1;
+    for (int y = out_y0; y < out_y1; y += SHADE_ROWS) shadow_band(y, y + SHADE_ROWS < out_y1 ? y + SHADE_ROWS : out_y1);
+    casting = 0;
+    for (int i = 0; i < nop; i++)
+        if (ops[i].box[1] < out_y1 && ops[i].box[3] > out_y0) draw(&ops[i]);
+}
 
 void kfx_frame(void) {
     static int u[2 * MAXG + 64][4]; int nu = 0;
@@ -418,7 +555,7 @@ void kfx_frame(void) {
             for (int y = a; y < b; y++) { memcpy(OUT(u[k][0], y), bg + y * W + u[k][0], (size_t)(u[k][2] - u[k][0]) * 4); any = 1; }
         }
         if (!any) continue;
-        for (int i = 0; i < nop; i++) if (ops[i].box[1] < out_y1 && ops[i].box[3] > out_y0) draw(&ops[i]);
+        draw_scene();
         for (int k = 0; k < nu; k++) {
             int a = u[k][1] > out_y0 ? u[k][1] : out_y0, b = u[k][3] < out_y1 ? u[k][3] : out_y1;
             for (int y = a; y < b; y++) fb_row(y, u[k][0], OUT(u[k][0], y), u[k][2] - u[k][0]);
@@ -427,8 +564,10 @@ void kfx_frame(void) {
     out_y0 = 0; out_y1 = H;
 #else
     for (int k = 0; k < nu; k++) copy_box(out, W, bg, u[k]);
-    for (int i = 0; i < nop; i++) draw(&ops[i]);
+    draw_scene();
     for (int k = 0; k < nu; k++) for (int y = u[k][1]; y < u[k][3]; y++) fb_row(y, u[k][0], OUT(u[k][0], y), u[k][2] - u[k][0]);
 #endif
     memcpy(last, gbox, sizeof(int) * 4 * (size_t)ng); nlast = ng; nextra = 0;
 }
+
+#include "models.c"

@@ -12,7 +12,7 @@ machine runs once at the end, packs itself away, and the next one starts.
   trampoline, a dart board on a hinge, a candle that burns through a string, a radio-controlled car, a
   balloon and a pin, a balloon rocket, a rubber duck in a filling tub, a mousetrap, a catapult and a
   weight, a xylophone and a spring, a fan and a sailboat.
-- The jobs (`jobs.py`; 11): turn on the light (the room is dark until it does), raise a flag, water a
+- The jobs (`jobs.py`; 11): turn on the light, raise a flag, water a
   flower, make toast, blow out the birthday candles, feed the goldfish, launch a rocket, wake the cat,
   ring the school bell, open the curtains on a sunrise, pour the cereal.
 - 16 × 15 × 14 × 13 × 12 orders of parts, times 11 jobs: over five million different machines, picked at random.
@@ -30,5 +30,7 @@ Device settings, Apps). Settings are in `APP_DATA/wacky.conf` (`BUILD=1|2|5`, `F
 | `wacky.py` | the reference it was ported from: making, building, running and packing away machines; the card |
 | `parts.py` | a ball's movement, and the parts (each one's fixed bits, its plan, its moving bits); the start and the tube |
 | `jobs.py` | the end of the machine: the switch, and the jobs |
-| `appkit.py`, `fx/kidfx.c` | what the kids' apps share (the same files in each) |
+| `appkit.py` | shared Python runtime for the kids' apps |
+| `fx/kidfx.c` | Wacky Machine's local renderer. It shades moving parts and combines their silhouettes into soft shadows in 48-row bands. |
+| `fx/workshop.c`, `fx/models.c` | cabinet, surface finishes and mechanical assemblies. Both are included by `kidfx.c` for the clock and the Python preview. |
 | `tools/snap.py` | pictures of it on a desktop (`WACKY_PARTS=dominoes,seesaw,bucket,hammer,car WACKY_END=light`: that machine) |

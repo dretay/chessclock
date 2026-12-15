@@ -8,6 +8,7 @@
 #include <string.h>
 #include "parts.h"
 #include "kfx.h"
+#include "../fx/workshop.h"
 
 #define W KIT_W
 #define H KIT_H
@@ -139,7 +140,7 @@ static void ball(const Item *it, bool has, double u, double y, uint32_t colour)
 {
     if (!has) return;
     double x = X(it, u);
-    kfx_group(); dot(x, y, BR, colour); dot(x - 2.5, y - 2.5, 2.6, mixc(colour, RGB(255, 255, 255), 0.6));
+    kfx_group(); dot(x, y, BR, colour);
 }
 static void ball_m(const Item *it, const Motion *m, double t, uint32_t colour) { double u, y; ball(it, m_at(m, t, &u, &y), u, y, colour); }
 static void ball_or(const Item *it, const Motion *m, double t, double ru, double ry, uint32_t colour)   /* (where it is, or rests) */
@@ -227,9 +228,18 @@ static void s_erase(double x0, double y0, double x1, double y1)   /* (fill (0, 0
 static void plank(const Item *it, double u0, double y0, double u1, double y1)
 {
     double ax = X(it, u0), ay = y0 + BR + 4, bx = X(it, u1), by = y1 + BR + 4;
-    s_line2(ax, ay + 2, ax, ay + 14, METAL_LO, 3); s_line2(bx, by + 2, bx, by + 14, METAL_LO, 3);
-    s_line2(ax, ay + 1.5, bx, by + 1.5, WOOD_LO, 7);
-    s_line2(ax, ay, bx, by, WOOD, 6);
+    /* Recess the brackets from the cut ends so adjacent rails can meet. */
+    for (int i = 0; i < 2; i++) {
+        double d = i ? -it->d : it->d;
+        double x = (i ? bx : ax) + 7*d, y = (i ? by : ay) + 4;
+        double bracket[] = {x-4*d,y, x+13*d,y, x+3*d,y+13, x-4*d,y+13};
+        s_poly(4, bracket, RGB(88, 66, 42));
+        s_line2(x-3*d, y+2, x-3*d, y+12, RGB(183, 135, 72), 2);
+        s_ellipse(x-3, y+5, x+3, y+11, RGB(237, 188, 99), RGB(50, 33, 21), 1);
+        s_line2(x-1, y+9, x+1, y+7, RGB(62, 42, 24), 1);
+    }
+    s_line2(ax, ay + 2, bx, by + 2, WOOD_LO, 10);
+    s_line2(ax, ay, bx, by, WOOD, 7);
     s_line2(ax, ay - 2.5, bx, by - 2.5, WOOD_HI, 2);
 }
 static void pivot(const Item *it, double u, double y, double r) { double x = X(it, u); s_ellipse(x - r, y - r, x + r, y + r, METAL_LO, NOFILL, 1); }
@@ -242,7 +252,7 @@ static void sorted2(double a, double b, double *lo, double *hi) { *lo = a < b ? 
 #define DOM_GAP 22
 #define DOM_U0 46
 #define DOM_DH 38
-#define DOM_DT 6
+#define DOM_DT 9
 static void dominoes_static(Item *it) { plank(it, 0, it->S, SW, it->S); }
 static double dominoes_plan(Item *it, double t)
 {
@@ -260,9 +270,8 @@ static void dominoes_draw(Item *it, double t)
     double S = it->S; kfx_group();
     for (int i = 0; i < DOM_N; i++) {
         double a = 0;
-        if (t > it->falls[i]) a = fmin(R2D(i < DOM_N - 1 ? 64 : 84), R2D(80) * pow((t - it->falls[i]) / 0.3, 2));
-        double pu = DOM_U0 + i * DOM_GAP + DOM_DT, p[8] = { -DOM_DT, 0, 0, 0, 0, -DOM_DH, -DOM_DT, -DOM_DH };
-        rpoly(it, pu, S + BR + 1, 4, p, a, it->cols[i]);
+        if (t > it->falls[i]) a = fmin(R2D(90), R2D(80) * pow((t - it->falls[i]) / 0.3, 2));
+        wk_domino(X(it, DOM_U0 + i * DOM_GAP + DOM_DT), S + BR + 1, it->d, a, i, it->cols[i]);
     }
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
     if (t < it->t_out) ball_or(it, &it->out, t, it->rest_u, S, it->colour);
@@ -318,6 +327,7 @@ static void seesaw_draw(Item *it, double t)
         rpoly(it, SS_PU, it->S + 52, 4, p, a, WOOD_LO);
     }
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
+    wk_axle(X(it, SS_PU), it->S + 52, 5);
     double u, y;
     if (t < it->t_go) { ss_on_arm(it, SS_ARM - 6, a, BR + 3, &u, &y); ball(it, true, u, y, it->colour); }
     else if (t < it->t_out) ball_m(it, &it->out, t, it->colour);
@@ -331,15 +341,13 @@ static void seesaw_draw(Item *it, double t)
 static void bucket_static(Item *it)
 {
     double S = it->S, bx0, bx1; plank(it, 0, S, 66, S); plank(it, 150, S - 14, SW, S);
-    sorted2(X(it, 80), X(it, 206), &bx0, &bx1);
+    sorted2(X(it, 70), X(it, 206), &bx0, &bx1);
     s_line2(X(it, 70), S + 20, X(it, 70), S - 86, RGB(196, 200, 204), 4);
     s_line2(bx0, S - 86, bx1, S - 86, METAL, 5);
     for (int k = 0; k < 2; k++) {
-        double x = X(it, k ? BK_GU : BK_BU), y = S - 72;
-        s_line2(x, S - 86, x, y, METAL, 2);
-        s_ellipse(x - 8, y - 8, x + 8, y + 8, METAL, METAL_LO, 2); s_ellipse(x - 2, y - 2, x + 2, y + 2, METAL_LO, NOFILL, 1);
+        double x = X(it, k ? BK_GU - 8 : BK_BU + 8);
+        s_line2(x, S - 86, x, S - 72, METAL, 4);
     }
-    s_line2(X(it, BK_BU - 8), S - 80, X(it, BK_GU + 8), S - 80, RGB(120, 96, 70), 2);
 }
 static double bk_sink(const Item *it, double t) { if (t == NONE) return 0; return BK_DROP * ease((t - it->t_land - 0.05) / 0.9); }
 static void bk_path(const Item *it, const double *p, double tau, double *u, double *y) { *u = p[0]; *y = p[1] + bk_sink(it, it->t_land + tau); }
@@ -356,14 +364,9 @@ static double bucket_plan(Item *it, double t)
 static void bucket_draw(Item *it, double t)
 {
     double S = it->S, k = bk_sink(it, t), top = S + BK_TOP + k, x = X(it, BK_BU);
-    kfx_group();
-    line(x, S - 72, x, top - 8, 2, RGB(120, 96, 70)); line(x - 13, top, x, top - 9, 1.5, METAL_LO); line(x + 13, top, x, top - 9, 1.5, METAL_LO);
-    double a[8] = { x - 17, top, x + 17, top, x + 13, top + 26, x - 13, top + 26 }; polyA(RGB(90, 140, 200), 4, a);
-    double b[8] = { x - 17, top, x + 17, top, x + 16, top + 4, x - 16, top + 4 }; polyA(RGB(120, 170, 226), 4, b);
-    double gb = S - 14 + (BK_GU - 150) * 14 / 90.0 + BR + 3 - k, gx = X(it, BK_GU);
-    kfx_group(); line(gx, S - 72, gx, gb - 30, 2, RGB(120, 96, 70));
-    double g[8] = { gx - 3, gb - 30, gx + 3, gb - 30, gx + 3, gb, gx - 3, gb }; polyA(RGB(200, 70, 60), 4, g);
+    double gb = S - 14 + (BK_GU - 150) * 14 / 90.0 + BR + 3 - k;
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
+    wk_pail(x, top, X(it, BK_GU), gb, S - 72, k, it->d);
     if (t < it->t_out) ball_or(it, &it->out, t, it->rest[0], it->rest[1], it->colour);
 }
 
@@ -407,9 +410,8 @@ static void tripper(const Item *it, double t, double tu0, double len, double *tr
 static void hammer_draw(Item *it, double t)
 {
     double S = it->S, th = swing(t, it->t_rel, HM_TH0, HM_SWING, 16), px = X(it, HM_PU), py = S - 82;
-    double hu = HM_PU + HM_L * sin(th), hy = py + HM_L * cos(th), r[8];
-    kfx_group(); line(px, py, X(it, hu), hy, 4, WOOD_LO);
-    rectq(24, 16, r); rpoly(it, hu, hy, 4, r, -th, RGB(90, 96, 110)); rectq(22, 4, r); rpoly(it, hu, hy - 5, 4, r, -th, RGB(150, 156, 170));
+    double hu = HM_PU + HM_L * sin(th), hy = py + HM_L * cos(th);
+    wk_hammer(px, py, X(it, hu), hy);
     double trip; tripper(it, t, HM_TRIP, 20, &trip);
     if (t < it->t_rel) { double tu = HM_TRIP + 20 * sin(trip), ty = S + BR + 3 - 20 * cos(trip); line(X(it, tu), ty, X(it, hu), hy - 8, 1.2, RGB(110, 96, 80)); }
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
@@ -433,17 +435,7 @@ static void car_draw(Item *it, double t)
 {
     double S = it->S, k = 0;
     if (t > it->t_hit) k = fmin(1.0, pow((t - it->t_hit) / CAR_T, 2)) * it->D;
-    double u0 = CAR_U0 + k, base = S + BR + 4, L = CAR_LEN;
-    kfx_group();
-    double a[8] = { u0, base - 8, u0 + L, base - 8, u0 + L, base - 20, u0, base - 20 }; polyU(it, it->body, 4, a);
-    double b[8] = { u0 + 12, base - 20, u0 + 36, base - 20, u0 + 31, base - 31, u0 + 16, base - 31 }; polyU(it, mixc(it->body, RGB(255, 255, 255), 0.25), 4, b);
-    double c[8] = { u0 + 18, base - 21, u0 + 30, base - 21, u0 + 27, base - 29, u0 + 19, base - 29 }; polyU(it, RGB(200, 230, 250), 4, c);
-    double spin = k / 6;
-    for (int i = 0; i < 2; i++) {
-        double x = X(it, i ? u0 + L - 11 : u0 + 11);
-        dot(x, base - 6, 6.5, RGB(40, 40, 46)); dot(x, base - 6, 2.5, RGB(200, 200, 206));
-        line(x - 5 * cos(spin), base - 6 - 5 * sin(spin), x + 5 * cos(spin), base - 6 + 5 * sin(spin), 1.4, RGB(150, 150, 156));
-    }
+    wk_car(X(it, CAR_U0 + k), S + BR, it->d, k / 7, it->body);
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
     if (t < it->t_out) ball_or(it, &it->out, t, it->rest_u, S, it->colour);
 }
@@ -502,7 +494,8 @@ static void funnel_draw(Item *it, double t)
 static void starter_static(Item *it)
 {
     double S = it->S;
-    s_line2(0, S - 14 + BR + 4, 40, S + BR + 4, WOOD, 6);
+    s_line2(0, S - 14 + BR + 6, 40, S + BR + 6, WOOD_LO, 10);
+    s_line2(0, S - 14 + BR + 4, 40, S + BR + 4, WOOD, 7);
     s_line2(0, S - 14 + BR + 1.5, 40, S + BR + 1.5, WOOD_HI, 2);
 }
 static double starter_plan(Item *it, double t)
@@ -515,20 +508,12 @@ static double hand_x(const Item *it, double t)
 {
     if (t == NONE) return -60;
     double k = t - it->t0;
-    return -60 + 86 * (ease(k / 0.8) - ease((k - 1.4) / 0.8));
+    return -60 + 82 * (ease(k / 0.8) - ease((k - 1.4) / 0.8));
 }
 static void starter_draw(Item *it, double t)
 {
     double S = it->S, hx = hand_x(it, t), y = S - 54;
-    if (hx > -50) {
-        bool opened = t >= it->t0 + 1.0;
-        kfx_group();
-        double a[8] = { -10, y - 28, hx - 12, y - 28, hx - 12, y - 10, -10, y - 10 }; polyA(RGB(70, 110, 190), 4, a);
-        double b[8] = { hx - 16, y - 30, hx - 10, y - 30, hx - 10, y - 8, hx - 16, y - 8 }; polyA(RGB(240, 240, 240), 4, b);
-        ell(hx, y - 17, 14, 10, RGB(250, 250, 250), 0);
-        static const int DX[3] = { -9, -1, 7 };
-        for (int i = 0; i < 3; i++) ell(hx + DX[i] + (i - 1) * (opened ? 5 : 0), y - 9 + (opened ? 0 : 5), 3.6, 7, RGB(250, 250, 250), 0);
-    }
+    if (hx > -50) wk_hand(hx, y, ease((t - it->t0 - 0.96) / 0.14));
     if (t == NONE) return;
     if (t < it->t0 + 1.0) { if (hx > -50) ball(it, true, hx, y, it->c_in); }      /* (held under the fingers) */
     else if (t < it->t_out) ball_m(it, &it->m, t, it->c_in);
@@ -554,7 +539,7 @@ static void chute_draw(Item *it, double t)
 {
     if (t >= it->t_in && t < it->t_out) {
         double x, y; chute_f(t - it->t_in, &x, &y);
-        kfx_group(); dot(x, y, BR, it->c_in); dot(x - 2.5, y - 2.5, 2.6, mixc(it->c_in, RGB(255, 255, 255), 0.6));
+        kfx_group(); dot(x, y, BR, it->c_in);
     }
 }
 
@@ -702,7 +687,7 @@ static void rccar_draw(Item *it, double t)
     }
     double x = 0, p = 0;
     if (t > it->t_go) { double k = (t - it->t_go) / RC_T; x = it->D * fmin(1.0, k * k); p = k < 0.7 ? -0.32 * sin(M_PI * fmin(1.0, k / 0.7)) : 0.0; }
-    double ru = RC_CU0 + 9 + x, ay = S + 5;
+    double ru = RC_CU0 + 9 + x, ay = S + 1;
     kfx_group();
     double body[12] = { -9, -4, 40, -2, 40, -8, 28, -13, 6, -15, -9, -12 }; rpoly(it, ru, ay, 6, body, p, it->body);
     double win[8] = { 10, -14, 24, -13, 19, -20, 13, -20 }; rpoly(it, ru, ay, 4, win, p, RGB(190, 226, 250));
@@ -713,8 +698,7 @@ static void rccar_draw(Item *it, double t)
     double spin = x / 7;
     for (int k = 0; k < 2; k++) {
         double wu, wy; arm_pt(ru, ay, k ? 32 : 0, p, 0, &wu, &wy);
-        dot(X(it, wu), wy, 7, RGB(34, 34, 40)); dot(X(it, wu), wy, 3, RGB(210, 210, 216));
-        line(X(it, wu) - 5 * cos(spin), wy - 5 * sin(spin), X(it, wu) + 5 * cos(spin), wy + 5 * sin(spin), 1.3, RGB(150, 150, 156));
+        wk_wheel(X(it, wu), wy, it->d * spin);
     }
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
     if (t < it->t_out) ball_or(it, &it->out, t, it->rest_u, S, it->colour);
@@ -758,7 +742,7 @@ static void balloon_draw(Item *it, double t)
     if (t < it->t_pop) {
         kfx_group(); double wob = 0.6 * sin(it->now * 2.1);
         line(bx, by + 15, X(it, bu - 6), S + 6, 1, RGB(90, 90, 90));
-        ell(bx, by + wob, 13, 15, it->body, 0); ell(bx - 4, by - 6 + wob, 3, 5, mixc(it->body, RGB(255, 255, 255), 0.5), -0.4);
+        ell(bx, by + wob, 13, 15, it->body, 0);
         double k[6] = { bx - 3, by + 17 + wob, bx + 3, by + 17 + wob, bx, by + 13 + wob }; polyA(mixc(it->body, 0, 0.2), 3, k);
     } else if (t < it->t_pop + 0.5) {
         double k = (t - it->t_pop) / 0.5; kfx_group(); kfx_shade(512);
@@ -809,7 +793,7 @@ static void rocket_draw(Item *it, double t)
     kfx_group(); double bx = X(it, bu);
     line(X(it, bu - 9), S - 56, X(it, bu + 9), S - 56, 3, RGB(240, 240, 240));
     line(X(it, bu - 5), S - 55, X(it, bu - 5), by - ry + 2, 1, RGB(180, 180, 180)); line(X(it, bu + 5), S - 55, X(it, bu + 5), by - ry + 2, 1, RGB(180, 180, 180));
-    ell(bx, by, rx, ry, it->body, 0); ell(X(it, bu + 6), by - 5, 5, 3, mixc(it->body, RGB(255, 255, 255), 0.5), 0);
+    ell(bx, by, rx, ry, it->body, 0);
     double nu = bu - rx, n[6] = { X(it, nu + 2), by - 3, X(it, nu + 2), by + 3, X(it, nu - 5), by };
     polyA(mixc(it->body, 0, 0.2), 3, n);
     if (t < it->t_go) {
@@ -870,6 +854,7 @@ static void duck_draw(Item *it, double t)
     ell(X(it, du), dy, 17, 9, RGB(250, 214, 60), 0);
     double tl[6] = { du + 14, dy - 4, du + 22, dy - 9, du + 16, dy + 2 }; polyU(it, RGB(250, 214, 60), 3, tl);
     dot(X(it, du - 12), dy - 12, 7.5, RGB(250, 214, 60)); ell(X(it, du - 20), dy - 11, 4.5, 2.4, RGB(240, 130, 30), 0); dot(X(it, du - 14), dy - 14, 1.5, RGB(20, 20, 20));
+    wk_water(X(it, DK_TU0), X(it, DK_TU1), lv, S + 62, it->now);
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
     if (t < it->t_out) {
         if (t >= it->t_up) ball_m(it, &it->out, t, it->colour);
@@ -1064,6 +1049,7 @@ static void sailboat_draw(Item *it, double t)
     line(X(it, bc + 8), S + 26 + by, X(it, bc + 8), S - 10 + by, 1.6, RGB(110, 80, 50));
     double s1[6] = { bc + 7, S - 8 + by, bc + 7, S + 23 + by, bc - 14, S + 23 + by }; polyU(it, RGB(250, 250, 246), 3, s1);
     double fl[6] = { bc + 8, S - 10 + by, bc + 20, S - 7 + by, bc + 8, S - 4 + by }; polyU(it, RGB(230, 60, 60), 3, fl);
+    wk_water(X(it, 84), X(it, 196), S + 30, S + 46, it->now);
     double pa = t > it->t_post ? fmin(R2D(80), 1.4 * pow((t - it->t_post) / 0.3, 2)) : 0.0;
     kfx_group(); double p[8] = { -6, 0, 0, 0, 0, -42, -6, -42 }; rpoly(it, SB_PU, S + 9, 4, p, pa, RGB(90, 150, 90));
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
@@ -1182,11 +1168,7 @@ static void job_draw(const Item *it, double e, double now)
 {
     bool on = e >= 0;
     switch (it->job) {
-    case J_LIGHT:
-        kfx_group(); kfx_shade(on ? 512 : 256);
-        if (on) { double g = ease(e / 0.3); kfx_alpha((int)(70 * g)); dot(96, 330, 60, RGB(255, 236, 150)); kfx_alpha((int)(110 * g)); dot(96, 330, 34, RGB(255, 240, 170)); kfx_alpha(256); }
-        dot(96, 330, 17, on ? RGB(255, 238, 140) : RGB(200, 206, 214)); dot(91, 325, 4, on ? RGB(255, 255, 240) : RGB(236, 240, 244));
-        kfx_shade(256); break;
+    case J_LIGHT: wk_bulb(on ? ease(e / 0.3) : 0); break;
     case J_FLAG: {
         double top = on ? 444 - 136 * ease(e / 2.4) : 444, pts[20];
         kfx_group();
@@ -1409,7 +1391,7 @@ static void ending_static(Item *it)
     w[0] = x - 5; w[1] = S + BR + 1; w[2] = x - 5; w[3] = 462;
     int n = 2 + job_wire(it->job, w + 4);
     s_line(n, w, RGB(60, 60, 70), 2);
-    s_rrect(x - 16, S - 18, x + 6, S + BR + 1, 3, RGB(240, 240, 236), RGB(150, 150, 150), 2);
+    s_rrect(x - 16, S - 18, x + 6, S + BR + 1, 3, RGB(30, 28, 25), RGB(47, 43, 39), 2);
     job_static(it);
 }
 static double ending_plan(Item *it, double t)
@@ -1423,7 +1405,7 @@ static void ending_draw(Item *it, double t)
 {
     double S = it->S, x = X(it, EN_SWU); bool on = t >= it->t_on;
     double k = t == NONE ? 0.0 : ease((t - it->t_on + 0.25) / 0.2);
-    kfx_group(); line(x - 5, S - 10, x - 5 + it->d * (-9 + 18 * k), S - 24, 3, RGB(200, 60, 50));
+    wk_switch(x - 5, S, it->d * (2 * k - 1));
     if (t >= it->t_in) ball_m(it, &it->inb, t, it->c_in);
     double e = on ? t - it->t_on : -1.0;
     job_draw(it, e, it->now);
@@ -1558,15 +1540,18 @@ void item_static(Item *it)
         if (s.im.a[(size_t)y * s.im.stride + x]) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
     if (r < 0) return;
     r++; b++;
-    /* (3 px round it, for the filter) */
-    int lx0 = x0 + l / 2 - 3, ly0 = y0 + t / 2 - 3, lx1 = x0 + (r + 1) / 2 + 3, ly1 = y0 + (b + 1) / 2 + 3;
+    /* Filter padding plus space below and to the right for shadows. */
+    int lx0 = x0 + l / 2 - 3, ly0 = y0 + t / 2 - 3, lx1 = x0 + (r + 1) / 2 + 10, ly1 = y0 + (b + 1) / 2 + 13;
     if (lx0 < 0) lx0 = 0;
     if (ly0 < 0) ly0 = 0;
     if (lx1 > W) lx1 = W;
     if (ly1 > H) ly1 = H;
     kimg sub = k_sub(&s.im, (lx0 - x0) * 2, (ly0 - y0) * 2, (lx1 - lx0) * 2, (ly1 - ly0) * 2);
     it->layer = k_new_layer(lx1 - lx0, ly1 - ly0);
-    if (it->layer.px) k_half(&sub, &it->layer);
+    if (it->layer.px) {
+        k_half(&sub, &it->layer);
+        wk_finish(it->layer.px, it->layer.a, it->layer.w, it->layer.h, lx0, ly0, it->type == CHUTE);
+    }
     int lb[4] = { lx0, ly0, lx1, ly1 }; memcpy(it->layer_box, lb, sizeof lb);
 }
 

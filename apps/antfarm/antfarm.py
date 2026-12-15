@@ -1,6 +1,6 @@
 """Ant farm: a colony in a glass farm that digs, forages and grows, day after day.
 
-The ants dig tunnels and rooms (a royal room for the queen, a nursery, a pantry, more as they go),
+The ants expand a starter nest with a royal room for the queen, a nursery and a pantry,
 carrying each load of sand up to the hill by the entrance, which grows. The queen lays eggs; nurses
 look after them; eggs become larvae, then pupae, then new ants, as long as there's food in the
 pantry. The farm is kept (APP_DATA/farm.json), so it's a little further on each day. The sun and the
@@ -50,7 +50,6 @@ BAR_H = 52
 GX0, GY0, GX1, GY1 = 0, 0, W, H - BAR_H
 SURF = 82                                        # the ground's level (the sand's top)
 OLD_GX0, OLD_NS = 18, 75                         # (farms saved before: in a wooden frame, 18 px in)
-SAND = (GX0, SURF, GX1, GY1)
 MARGIN = 14                                      # tunnels keep this far from the glass's edges
 STEP = 4.0                                       # a dig: the tunnel this much longer
 TUNNEL_R = 7.5                                   # a tunnel's half-width
@@ -58,7 +57,7 @@ SURF_STEP = 10                                   # the ground's walking points, 
 NS = (GX1 - GX0 - 16) // SURF_STEP + 1           # how many
 MOUND_CELL = 4
 FPS = 15
-ANT_SIZE = 1.7                                   # (1: 12 px long)
+ANT_SIZE = 1.91                                  # (1: 15 px long)
 LIFT = 5                                         # an ant on the ground: its middle this far above it
 MAX_ANTS = 36
 BROOD_SECS = {"egg": 15 * 60, "larva": 15 * 60, "pupa": 15 * 60}     # (a new ant 45 minutes after its egg)
@@ -77,10 +76,7 @@ SPARKLE_SECS = 1.6
 RAIN_SECS = 120
 EVENT_EVERY = tuple(float(v) for v in os.environ["ANT_EVENT_EVERY"].split(",")) if os.environ.get("ANT_EVENT_EVERY") else (20 * 60, 40 * 60)
 BROOD_X = float(os.environ.get("ANT_BROOD_X", "1")) if SIM else 1.0
-BAR_TOP, BAR_LOW = (74, 50, 30), (40, 26, 15)      # the bar: dark soil
-SAND_TOP, SAND_LOW = (226, 192, 140), (176, 132, 86)
-TUNNEL, RIM = (150, 112, 74), (176, 136, 90)
-DARK, DARK_K = (16, 20, 38), 0.36    # night: the dirt and the hill this much of the way to DARK (the sky's already dark)
+BAR_TOP, BAR_LOW = (51, 37, 28), (23, 19, 15)      # the bar: dark soil
 TEXT = (255, 255, 255)
 GOLD, GOLD_TEXT = (255, 200, 80), (30, 20, 8)
 
@@ -113,7 +109,11 @@ class Fx:
         fx.afx_blit.argtypes = [I, I, I, I, ctypes.c_char_p, I]
         fx.afx_read.argtypes = [I, I, I, I, ctypes.c_char_p]
         fx.afx_show.argtypes = [I, I, I, I]
-        fx.afx_sand.argtypes = [I, I, I, I, U, U]
+        fx.afx_sand.argtypes = [I, I, I, I]
+        fx.afx_rain.argtypes = [ctypes.c_double]
+        fx.afx_sky.argtypes = [U, I, I, F, F, F, F, F, I, ctypes.POINTER(F), I]
+        fx.afx_surface.argtypes = [F, F, F, U, I]
+        fx.afx_soil.argtypes = [U, I, I, I]
         fx.afx_carve.argtypes = [F, F, F, I]
         fx.afx_ant.argtypes = [F, F, F, F, F, I, U, I]
         fx.afx_style.argtypes = [U, F, I]
@@ -121,7 +121,7 @@ class Fx:
         fx.afx_limit(GY1)                                              # (the ants: never over the bar)
         if fx.afx_open(os.environ.get("ANT_FB", "/dev/fb0").encode()) != 0: sys.exit("antfarm: couldn't open the screen")
         fx.afx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
-        fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(TUNNEL), rgb32(RIM))
+        fx.afx_sand(GX0, SURF, GX1, GY1)
 
     def blit(self, img, x, y, to_screen=True):
         img = img.convert("RGB"); self.fx.afx_blit(x, y, img.width, img.height, img.tobytes(), 1 if to_screen else 0)
@@ -134,75 +134,6 @@ class Fx:
 
 
 # ---------------------------------------------------------------------- pictures
-
-def at_night(c, night):
-    """A colour of the dirt (or the hill), darkened at night."""
-    return tuple(int(v + (d - v) * DARK_K) for v, d in zip(c, DARK)) if night else tuple(c)
-
-
-def sand_picture(seed, stone=None):
-    """The sand: lighter at the top, layers of slightly different sand, grains, pebbles."""
-    w, h = SAND[2] - SAND[0], SAND[3] - SAND[1]
-    rng = random.Random(seed)
-    # Paint continuous sediment beds. Their fine seams follow the same contours.
-    img = Image.new("RGB", (w, h), (185, 135, 100))
-    d = ImageDraw.Draw(img)
-    beds = [(0, (98, 77, 52)), (11, (134, 100, 66)), (24, (203, 162, 112)),
-            (68, (223, 183, 132)), (115, (203, 148, 107)), (126, (187, 127, 91)),
-            (157, (208, 154, 111)), (218, (191, 145, 111)), (260, (210, 168, 121)),
-            (305, (184, 139, 104)), (344, (166, 122, 91))]
-    for depth, color in beds:
-        phase = rng.uniform(0, math.tau)
-        contour = [(x, depth + min(depth / 4, 6) * math.sin(x / 82 + phase)
-                    + min(depth / 8, 3) * math.sin(x / 29 + phase)) for x in range(0, w + 12, 12)]
-        d.polygon([*contour, (w, h), (0, h)], fill=color)
-        if depth:
-            d.line(contour, fill=tuple(min(255, c + 11) for c in color), width=1)
-    for _ in range(w * h // 18):
-        x, y = rng.randrange(w), rng.randrange(h)
-        tint = rng.choice((-9, -5, 6, 10))
-        color = tuple(max(0, min(255, c + tint)) for c in img.getpixel((x, y)))
-        d.line((x, y, x + rng.choice((0, 0, 1, 2)), y), fill=color)
-    # Tapered rootlets follow the upper soil, forking from a few larger roots.
-    for x in range(9, w, 37):
-        px, py = x + rng.randrange(-8, 9), 0
-        segments = rng.randrange(3, 9)
-        for i in range(segments):
-            nx, ny = px + rng.randrange(-6, 7), py + rng.randrange(3, 9)
-            d.line((px, py, nx, ny), fill=(173, 137, 92), width=2 if i < 2 else 1)
-            if i % 2 == 1:
-                side = rng.choice((-1, 1))
-                d.line([(px, py), (px + 5*side, py + 2), (px + 9*side, py + 7)], fill=(185, 149, 102))
-            px, py = nx, ny
-    # Filter the pebble artwork separately so the sand keeps its fine grain.
-    pebble = Image.new("RGBA", (36, 36))
-    d = ImageDraw.Draw(pebble)
-    for _ in range(70):                                          # pebbles
-        px, py = rng.randrange(4, w - 4), rng.randrange(14, h - 4)
-        r = rng.uniform(1.5, 4.5); g = rng.randrange(120, 170)
-        col = (g + 10, g, g - 12)
-        pebble.paste((0, 0, 0, 0), (0, 0, 36, 36))
-        d.ellipse((18 - r * 2.6, 18 - r * 2, 18 + r * 2.6, 18 + r * 2), fill=col)
-        d.ellipse((18 - r * 1.2, 18 - r * 1.4, 18, 18 - r * 0.2), fill=tuple(min(255, c + 30) for c in col))
-        stamp = pebble.resize((18, 18), Image.Resampling.LANCZOS)
-        img.paste(stamp, (px - 9, py - 9), stamp)
-    if stone:
-        cx, cy = stone[0] - GX0, stone[1] - SURF
-        # A rounded water-worn cobble, with an oblique mineral vein under the patina.
-        for dy in range(-20, 21):
-            for dx in range(-35, 36):
-                u, v = dx / 33, (dy + 0.12 * dx) / 17
-                depth = 1 - u*u - v*v
-                if depth <= 0: continue
-                light = 24 * math.sqrt(depth) - 14 * u - 15 * v
-                vein = abs(dy + 0.32 * dx - 2 * math.sin(dx / 7))
-                grain = rng.randrange(-5, 6) + (12 if vein < 1.4 else 0)
-                img.putpixel((cx + dx, cy + dy), tuple(int(c + light + grain) for c in (112, 105, 91)))
-    return img
-
-
-SKY = {"day": ((120, 176, 232), (206, 230, 248)), "dusk": ((60, 64, 130), (246, 160, 110)), "night": ((10, 14, 36), (30, 40, 76))}
-
 
 # where the farm is, for the sun and the moon: the time zone's city (as Night sky has it)
 ZONE_PLACE = {"America/New_York": (40.71, -74.01), "America/Chicago": (41.88, -87.63), "America/Denver": (39.74, -104.99),
@@ -251,7 +182,7 @@ def sky_xy(alt, az, lat, w):
 # ---------------------------------------------------------------------- the colony
 
 class Ant:
-    __slots__ = ("x", "y", "ang", "phase", "role", "name", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "seed", "kind", "home",
+    __slots__ = ("x", "y", "ang", "phase", "role", "name", "node", "way", "then", "carry", "carry_rgb", "wait", "busy", "kind", "home",
                  "greeted", "greeting_until", "born", "crumb", "helping", "laid", "brood")
 
     def __init__(self, role, node, x, y, rng, name=""):
@@ -262,7 +193,6 @@ class Ant:
         self.carry, self.carry_rgb = 0, 0
         self.wait = 0.0          # seconds to stand still (resting, digging, cleaning)
         self.busy = ""           # what it's doing, in words
-        self.seed = rng.random() * 100
         self.kind = {"queen": 1, "guard": -1}.get(role, 0)
         self.greeted = False
         self.greeting_until = 0.0
@@ -539,7 +469,6 @@ class App:
         self.bar_shown = None
         self.strip_dirty, self.strip_at = True, -1e9
         self.hold_shown = -1
-        self.dirt_night = None; self.set_dirt(self.part == "night")
         self.food_kind = self.rng.randrange(8)
         self.food_at = self.clock.now() + self.rng.uniform(*FOOD_SOON)
         self.saved_at = self.clock.now()
@@ -561,35 +490,40 @@ class App:
 
     # -- the farm
 
-    def set_dirt(self, night):
-        """Dirt for the day or the night (darker, as the sky is), tunnels carved to match. True: it changed
-        (the whole farm's to be drawn again)."""
-        if night == self.dirt_night: return False
-        self.dirt_night = night
-        self.fx.fx.afx_sand(GX0, SURF, GX1, GY1, rgb32(at_night(TUNNEL, night)), rgb32(at_night(RIM, night)))
-        self.fx.fx.afx_night(int(night))                                # (the ants moonlit: a pale rim, to see them by)
-        return True
-
-    def sand(self, seed):
-        img = sand_picture(seed, self.farm.stone)
-        return Image.blend(img, Image.new("RGB", img.size, DARK), DARK_K) if self.dirt_night else img
-
     def new_farm(self, draw=True):
-        """A new colony: a queen and ten workers, with a way in and the queen's room dug."""
+        """A new colony with a branching nest and three working chambers."""
         f = self.farm = Farm(self.rng)
         f.created = self.clock.wall()
-        f.start_entrance(self.rng.uniform(300, 500))
-        f.tips[0]["left"] = self.rng.uniform(120, 170)
-        # (dug at once: the colony's first tunnel and the queen's room)
-        self.fx.blit(self.sand(f.sand_seed), SAND[0], SAND[1], to_screen=False)
-        for _ in range(200):
-            if not f.tips: break
-            t = f.tips[0]
-            if not f.dig(t, self.fx, to_screen=False): f.tips.remove(t)
-            if f.room("queen") and f.room("queen")["k"] >= 1: break
-        f.tips = []
-        q = f.room("queen")
-        f.tips.append({"node": q["node"], "heading": 0.3 if self.rng.random() < 0.5 else math.pi - 0.3, "left": 90, "then": "room", "chain": [q["node"]]})
+        uniform = self.rng.uniform
+        f.start_entrance(uniform(348, 452))
+
+        def gallery(start, x, y):
+            dx, dy = x - f.nx[start], y - f.ny[start]
+            length = math.hypot(dx, dy)
+            bend, phase = uniform(-17, 17), uniform(0, math.tau)
+            steps, prev = math.ceil(length / STEP), start
+            for j in range(1, steps + 1):
+                t = j / steps
+                offset = math.sin(math.pi*t) * (bend + 8*math.sin(phase + length*t/18)
+                                                + 2*math.sin(length*t/6)) / length
+                n = f.add_node(f.nx[start] + dx*t - dy*offset, f.ny[start] + dy*t + dx*offset, TUNNEL_R)
+                f.link(prev, n)
+                prev = n
+            return prev
+
+        entry = f.entrances[0][1]
+        x, side = f.nx[entry], -1 if f.stone[0] < W/2 else 1
+        f.mound = [9 * math.exp(-((i*MOUND_CELL - x)/23)**2) for i in range(len(f.mound))]
+        fork = gallery(entry, x + side*uniform(5, 35), uniform(133, 151))
+        lower = gallery(fork, x - side*uniform(15, 50), uniform(199, 225))
+        queen = gallery(lower, x + side*uniform(28, 88), uniform(285, 322))
+        nursery = gallery(lower, W/2 - side*uniform(180, 252), uniform(246, 287))
+        pantry = gallery(fork, W/2 + side*uniform(192, 255), uniform(160, 185))
+        for n, purpose, rx, ry in ((queen, "queen", 41, 18), (nursery, "nursery", 36, 16), (pantry, "pantry", 32, 14)):
+            f.rooms.append(dict(node=n, purpose=purpose, rx=rx, ry=ry, k=1.0))
+            f.nr[n] = rx
+        tip = gallery(queen, x - side*uniform(58, 99), uniform(339, 367))
+        f.tips = [{"node": tip, "heading": 0.3 if side < 0 else math.pi - 0.3, "left": 90, "then": "room", "chain": [tip]}]
         for _ in range(3): f.pantry.append(self.pantry_spot(f) + [list(facts.FOODS[0][2])])
         f.save(SAVE)
         if draw: self.draw_all(); self.make_ants()
@@ -617,9 +551,12 @@ class App:
         while len(f.crew) < f.workers:                            # (a farm from before the ants had names: name them now)
             i = len(f.crew)
             f.crew.append([self.new_name(), "guard" if i == 0 else roles[i % len(roles)]])
-        for name, role in f.crew[:f.workers]:
-            n = f.entrances[0][0] if role == "guard" else self.rng.choice([e[1] for e in f.entrances] + [q["node"]])
+        for i, (name, role) in enumerate(f.crew[:f.workers]):
+            n = f.entrances[0][0] if role == "guard" else NS + (i - 1) * (len(f.nx) - NS) // max(1, f.workers - 1)
             a = Ant(role, n, f.nx[n], f.ny[n], self.rng, name)
+            if role != "guard" and f.adj[n]:
+                dest = f.adj[n][0]
+                a.ang = math.atan2(f.ny[dest] - a.y, f.nx[dest] - a.x)
             a.wait = self.rng.uniform(0, 3)
             self.ants.append(a)
 
@@ -637,7 +574,8 @@ class App:
         for y in range(BAR_H): bar.putpixel((0, y), tuple(int(BAR_TOP[j] + (BAR_LOW[j] - BAR_TOP[j]) * y / (BAR_H - 1)) for j in range(3)))
         self.bar_bg = bar.resize((W, BAR_H))
         ImageDraw.Draw(self.bar_bg).line((0, 0, W, 0), fill=(110, 78, 48), width=2)
-        self.fx.blit(self.sand(f.sand_seed), SAND[0], SAND[1], to_screen=False)
+        rock_x, rock_y = map(int, f.stone) if f.stone else (0, -1)
+        self.fx.fx.afx_soil(f.sand_seed, rock_x, rock_y, ("day", "dusk", "night").index(self.daypart()))
         f.carve_all(self.fx)
         f.settle_surface()
         self.strip_dirty = True; self.draw_strip(force=True)
@@ -652,96 +590,28 @@ class App:
         if not force and (not self.strip_dirty or now - self.strip_at < 1.0): return
         self.strip_dirty, self.strip_at = False, now
         f = self.farm
-        w, h = GX1 - GX0, SURF + 2 - GY0
+        w, h = GX1 - GX0, SURF - GY0
         part = self.daypart()
         rain = self.raining()
-        top, low = SKY[part] if not rain else ((112, 122, 138), (168, 176, 186)) if part == "day" else ((22, 26, 38), (48, 54, 70))
-        g = Image.new("RGB", (1, 32))
-        for y in range(32): g.putpixel((0, y), tuple(int(top[j] + (low[j] - top[j]) * y / 31) for j in range(3)))
-        img = g.resize((w * 2, h * 2), Image.BILINEAR); d = ImageDraw.Draw(img)
-        if part == "night":
-            rng = random.Random(9)
-            for _ in range(50):
-                x, y = rng.randrange(w), rng.randrange(h - 30); b = rng.randrange(120, 255)
-                d.rectangle((x * 2, y * 2, x * 2 + 1, y * 2 + 1), fill=(b, b, b))
-        if not rain: lit_x = self.draw_sun_moon(d, w, top, low)       # (behind the hills: they rise and set there)
-        else: lit_x = None
-        if rain:                                                 # (grey clouds over it all)
-            rng = random.Random(4)
-            for _ in range(14):
-                x, y, r = rng.randrange(0, w * 2), rng.randrange(-10, 50), rng.randrange(30, 70)
-                d.ellipse((x - r * 1.6, y - r * 0.7, x + r * 1.6, y + r * 0.7), fill=(140, 146, 158) if part == "day" else (40, 44, 58))
-        # Low silhouettes leave the upper sky clear for the clock and fact.
-        horizon = SURF - GY0
-        palette = {"day": ((165, 193, 179), (133, 168, 143)),
-                   "dusk": ((170, 139, 147), (128, 116, 132)),
-                   "night": ((45, 53, 78), (37, 49, 62))}
-        landscape = random.Random(f.sand_seed)
-        for layer, color in enumerate(palette[part]):
-            phase = landscape.uniform(0, math.tau)
-            ridge = []
-            for x in range(0, w + 8, 8):
-                height = 13 - 6 * layer + 4 * math.sin(x / 68 + phase) + 2 * math.sin(x / 31 + phase)
-                ridge.append((2*x, 2*(horizon - height)))
-            d.polygon([(0, 2*h), *ridge, (2*w, 2*h)], fill=color)
-        # the ground and the hill
-        pts = [(0, h)]
-        for i, m in enumerate(f.mound):
-            pts.append((i * MOUND_CELL, SURF - m - GY0))
-        pts += [(w, SURF - GY0), (w, h)]
-        mound = Image.new("L", (w * 2, h * 2), 0)
-        ImageDraw.Draw(mound).polygon([(x * 2, y * 2) for x, y in pts], fill=255)
-        img.paste(at_night(SAND_TOP, self.dirt_night), (0, 0), mound)
-        # Keep the sandy crest and its embedded pebbles attached to the growing mound.
-        for i, depth in enumerate(f.mound[:-1]):
-            if depth < 2:
-                continue
-            x = i * MOUND_CELL
-            y = horizon - depth
-            d.line((2*x, 2*y, 2*(x + MOUND_CELL), 2*(horizon - f.mound[i+1])),
-                   fill=at_night((239, 207, 155), self.dirt_night), width=2)
-            for j in range(3, int(depth), 5):
-                offset = (i * 7 + j * 3) % MOUND_CELL
-                d.ellipse((2*(x+offset), 2*(y+j), 2*(x+offset)+2, 2*(y+j)+1),
-                          fill=at_night((178, 137, 93), self.dirt_night))
-        rng = random.Random(5)
-        for _ in range(90):                                      # grass, where there's no hill
-            x = rng.randrange(4, w - 4)
-            if f.mound[min(len(f.mound) - 1, x // MOUND_CELL)] > 2: continue
-            gy = SURF - GY0
-            for k in range(3):
-                gx = x + k * 2
-                tip_x, tip_y = gx + rng.uniform(-3, 3), gy - rng.uniform(4, 10)
-                d.line((gx * 2, gy * 2, tip_x * 2, tip_y * 2),
-                       fill=(86, 150, 70) if part == "day" else (40, 70, 40), width=2)
-        for s, n in f.entrances:                                 # the way in: a dark hole in the hill's top (plugged with sand in the rain)
-            x = f.nx[s] - GX0; y = f.surface_y(f.nx[s]) - GY0
-            d.ellipse((x * 2 - 12, y * 2 - 4, x * 2 + 12, y * 2 + 6), fill=(70, 48, 28))
-            if rain:
-                d.ellipse((x * 2 - 13, y * 2 - 7, x * 2 + 13, y * 2 + 5), fill=at_night((206, 168, 116), self.dirt_night), outline=at_night((150, 112, 70), self.dirt_night), width=2)
+        (s_alt, s_az), (m_alt, m_az), lit, waxing = self.sky()
+        lat = self.where[0]
+        sx, sy = sky_xy(s_alt, s_az, lat, w)
+        mx, my = sky_xy(m_alt, m_az, lat, w)
+        mound = (ctypes.c_float * len(f.mound))(*f.mound)
+        self.fx.fx.afx_sky(f.sand_seed, ("day", "dusk", "night").index(part), int(rain),
+                           sx, sy, mx, my, lit, int(waxing == (lat >= 0)), mound, MOUND_CELL)
+        lit_x = None
+        if not rain:
+            if part == "night" and my - MOON_R < h: lit_x = mx
+            elif part != "night" and sy - SUN_R < h: lit_x = sx
+        for s, n in f.entrances:
+            x = f.nx[s]
+            self.fx.fx.afx_surface(x, f.surface_y(x), 8, 0, 2 if rain else 1)
         for c in f.crumbs:
-            x = c["x"] - GX0; y = f.surface_y(c["x"]) - GY0 - 3
-            col = food(c["kind"])[1]
+            x = c["x"]
             r = 3 + min(4, c["left"] * 0.6) if c["kind"] != "strawberry" else 4 + min(6, c["left"] * 0.45)
-            x, y, r = 2*x, 2*y, 2*r
-            if c["kind"] == "strawberry":                        # (a heart of red, with seeds and green leaves on top)
-                d.polygon([(x - r, y - r * 0.5), (x - r * 0.6, y - r), (x, y - r * 0.85), (x + r * 0.6, y - r), (x + r, y - r * 0.5), (x, y + r * 0.9)], fill=col, outline=(150, 20, 30))
-                for i in range(7):
-                    sx, sy = x + ((i * 37) % 11 - 5) * r / 7, y - r * 0.6 + ((i * 23) % 9) * r / 9
-                    d.ellipse((sx - 1.5, sy - 2, sx + 1.5, sy + 2), fill=(255, 230, 140))
-                for k in (-1, 0, 1):
-                    d.polygon([(x, y - r * 0.85), (x + k * r * 0.7 - 3, y - r * 1.25), (x + k * r * 0.7 + 3, y - r * 1.2)], fill=(60, 160, 60))
-            elif c["kind"] == "sugar":
-                d.polygon([(x-r,y), (x,y-r), (x+r,y-1), (x+2,y+r/2)], fill=col)
-                d.line([(x-r,y), (x+2,y+r/2), (x+r,y-1)], fill=(168,185,192), width=2)
-            else:
-                d.ellipse((x-r,y-r*0.8,x+r,y+r*0.6), fill=col,
-                          outline=tuple(max(0, v-60) for v in col), width=2)
-                if c["kind"] == "seed":
-                    d.line((x-r*0.65,y+1,x+r*0.6,y-2), fill=(130,94,52), width=2)
-                elif c["kind"] == "apple":
-                    d.ellipse((x-r*0.8,y-r*0.75,x+r*0.8,y), fill=(255,222,177))
-        img = img.resize((w, h), Image.Resampling.LANCZOS)
+            self.fx.fx.afx_surface(x, f.surface_y(x), r, rgb32(food(c["kind"])[1]), 0)
+        img = self.fx.read((GX0, GY0, GX1, SURF))
         mask = Image.new("L", (w, h), 0)
         d = Words(img, mask)                                     # (the words: drawn, and drawn again over ants walking behind them)
         # top right: news, or an ant fact
@@ -753,7 +623,7 @@ class App:
             lines = wrap(d, body, font(13), bw - 20)[:3]
             bh = 26 + 17 * len(lines)
             panel = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
-            ImageDraw.Draw(panel).rounded_rectangle((0, 0, bw - 1, bh - 1), radius=10, fill=(20, 24, 40, 170))
+            ImageDraw.Draw(panel).rounded_rectangle((0, 0, bw - 1, bh - 1), radius=10, fill=(12, 24, 36, 207))
             img.paste(panel, (bx0, 6), panel)
             ImageDraw.Draw(mask).rounded_rectangle((bx0, 6, bx0 + bw - 1, 6 + bh - 1), radius=10, fill=200)
             d.text((bx0 + 10, 12), head, font=font(12, True), fill=GOLD)
@@ -764,45 +634,6 @@ class App:
         self.fx.fx.afx_overlay(GX0, GY0, over.width, over.height, over.tobytes())
         self.draw_bar()
 
-    def draw_sun_moon(self, d, w, top, low):
-        """The sun and the moon where they really are in the sky now (at twice the size: d draws on the
-        strip's big picture). Returns where across the one to keep the words clear of is (None: neither's up)."""
-        (s_alt, s_az), (m_alt, m_az), lit, waxing = self.sky()
-        lat = self.where[0]
-        horizon = SURF - GY0
-        def sky_at(y):
-            k = min(1.0, max(0.0, y / (horizon + 2)))
-            return tuple(int(top[j] + (low[j] - top[j]) * k) for j in range(3))
-        keep = None
-        mx, my = sky_xy(m_alt, m_az, lat, w)
-        if my - MOON_R < horizon:
-            X, Y, R = mx * 2, my * 2, MOON_R * 2
-            day = s_alt >= NIGHT_ALT
-            if not day: d.ellipse((X - R, Y - R, X + R, Y + R), fill=(52, 58, 84))         # (the dark part, faintly)
-            right = waxing == (lat >= 0)                         # (the lit side faces the sun)
-            sgn, pts = (1 if right else -1), []
-            k = max(0.0, min(1.0, lit))
-            for i in range(25):
-                t = math.pi * (i / 24 - 0.5)
-                pts.append((X + sgn * R * math.cos(t), Y + R * math.sin(t)))
-            for i in range(25):
-                t = math.pi * (0.5 - i / 24)
-                pts.append((X - sgn * R * math.cos(t) * (2 * k - 1), Y + R * math.sin(t)))
-            if k > 0.02:
-                col = (244, 240, 220) if not day else tuple(int(c + (255 - c) * 0.55) for c in sky_at(my))
-                d.polygon(pts, fill=col)
-            if s_alt < NIGHT_ALT: keep = mx
-        sx, sy = sky_xy(s_alt, s_az, lat, w)
-        if sy - SUN_R < horizon:
-            low_k = max(0.0, min(1.0, (12 - s_alt) / 12))        # (low down: oranger)
-            col = (255, int(236 - 70 * low_k), int(150 - 70 * low_k))
-            X, Y, R = sx * 2, sy * 2, SUN_R * 2
-            halo = tuple(int(a + (b - a) * 0.45) for a, b in zip(sky_at(sy), col))
-            d.ellipse((X - R - 7, Y - R - 7, X + R + 7, Y + R + 7), fill=halo)
-            d.ellipse((X - R, Y - R, X + R, Y + R), fill=col)
-            keep = sx
-        return keep
-
     # -- the bar along the bottom: the time, big, left; the day, the ants and who's who, right
 
     def draw_bar(self, to_screen=True, force=False):
@@ -811,7 +642,7 @@ class App:
         days = int((self.clock.wall() - f.created) // 86400) + 1
         clock = "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM")
         status = "Day %d  ·  %d ants" % (days, f.workers + 1)
-        if f.brood: status += "  ·  %d babies" % len(f.brood)
+        if f.brood: status += "  ·  1 baby" if len(f.brood) == 1 else "  ·  %d babies" % len(f.brood)
         key = self.colors_on()
         if not force and (clock, status, key) == self.bar_shown: return
         self.bar_shown = (clock, status, key)
@@ -843,7 +674,7 @@ class App:
 
     def room_point(self, r, spread=0.7):
         f = self.farm; n = r["node"]; k = max(0.3, r["k"])
-        return (f.nx[n] + self.rng.uniform(-1, 1) * r["rx"] * k * spread, f.ny[n] + r["ry"] * k * 0.45)
+        return (f.nx[n] + self.rng.uniform(-1, 1) * r["rx"] * k * spread, f.ny[n] + r["ry"] * k * .45)
 
     def outside(self, a): return a.y < SURF + 2
 
@@ -880,7 +711,22 @@ class App:
         if night and a.role != "nurse" and self.rng.random() < 0.7 or night and self.rng.random() < 0.35:
             q = f.room("queen")                                   # (they sleep together, near the queen)
             a.busy = "Asleep, snuggled up near the queen"
-            self.walk_to(a, q["node"], ("rest", self.rng.uniform(15, 40)), extra=[self.room_point(q, 0.85)]); return
+            sleep = ("rest", self.rng.uniform(15, 40))
+            slot = max(0, self.ants.index(a) - 1)
+            prev = q["node"]
+            if slot >= 4 and f.adj[prev]:
+                n = f.adj[prev][slot % len(f.adj[prev])]
+                for _ in range(8 + ((slot - 4) // len(f.adj[prev]) % 4) * 7):
+                    if len(f.adj[n]) != 2: break
+                    dest = f.adj[n][int(f.adj[n][0] == prev)]
+                    if dest < NS or f.ny[dest] < SURF + 15: break
+                    prev, n = n, dest
+                self.walk_to(a, n, sleep)
+            else:
+                x = f.nx[prev] + q["rx"] * (-.57 if slot % 2 else .57)
+                y = f.ny[prev] + q["ry"] * (-.85 if slot < 2 else .57)
+                self.walk_to(a, prev, sleep, extra=[(x, y)])
+            return
         if a.helping is not None:                                 # (a digger called to help carry food)
             if self.live(a.helping) and not self.raining(): self.fetch(a, a.helping, "Helping to carry %s home" % food(a.helping["kind"])[0]); return
             a.helping = None
@@ -1196,6 +1042,7 @@ class App:
         dx, dy = tx - a.x, ty - a.y
         dist = math.hypot(dx, dy)
         go = speed * dt
+        if dist > .5 and dx * math.cos(a.ang) + dy * math.sin(a.ang) < 0: go *= .2
         if dist <= go:
             a.x, a.y = tx, ty; a.way.pop(0)
         else:
@@ -1203,8 +1050,8 @@ class App:
         if dist > 0.5:
             target = math.atan2(dy, dx)
             diff = (target - a.ang + math.pi) % (2 * math.pi) - math.pi
-            a.ang += diff * min(1.0, dt * 10)
-        a.phase += go * 0.55
+            a.ang += max(-dt * 11, min(dt * 11, diff * min(1.0, dt * 10)))
+        a.phase += min(go, dist) * 0.55
         if a.carry == 2 and a.crumb is not None and (a.laid is None or math.hypot(a.x - a.laid[0], a.y - a.laid[1]) > 9):
             self.trail.append((a.x, a.y, now)); a.laid = (a.x, a.y)     # (a scent trail home, behind food being carried)
 
@@ -1411,8 +1258,8 @@ class App:
             part = self.daypart()
             night = part == "night"
             speed = self.speed() * (0.6 if night else 1.0)
-            if self.set_dirt(night): self.draw_all()                     # (night falls, or day breaks: the dirt too)
             if part != self.part:
+                self.draw_all()
                 if part == "day": self.say("GOOD MORNING!", "The sun is up. The ants wake up, and the foragers go out to look for breakfast.")
                 elif part == "dusk" and self.part == "day": self.say("GOOD EVENING", "It's getting dark. Soon the ants will snuggle up together for the night.")
                 elif night: self.say("NIGHT-NIGHT", "Most of the ants sleep close to the queen. A few nurses stay up to look after the babies.", self.queen)
@@ -1459,9 +1306,9 @@ class App:
         q = self.queen
         top = self.news[2] if self.news and now < self.news_until else None
         fx.afx_ant(q.x, q.y, q.ang, q.phase, ANT_SIZE, 0, 0, 1)
-        if q is top: fx.afx_style(0, 0, 1)                      # (the ant that's ringed, and its ring: over the words in the sky)
+        fx.afx_style(rgb32(GOLD) if colors else 0, 0, int(q is top))
         for a in sorted(self.ants, key=lambda a: a is top):     # (the one ringed on top)
-            fx.afx_ant(a.x + 0.8 * math.sin(now * 3 + a.seed) * (1 if a.way else 0), a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, a.kind)
+            fx.afx_ant(a.x, a.y, a.ang, a.phase, ANT_SIZE, a.carry, a.carry_rgb, a.kind)
             fx.afx_style(rgb32(facts.ROLE_COLORS[a.role]) if colors else 0, 1 - (now - a.born) / CALLOW_SECS if a.born else 0, int(a is top))
             if a.role == "guard" and now < a.greeting_until:
                 # A brief pair of glints just above the touching antennae.
@@ -1470,11 +1317,7 @@ class App:
                 fx.afx_ant(x, y, 0, (a.greeting_until - now) / 0.8, 1, 0, 0, 7)
         if ev and ev["kind"] == "beetle":
             fx.afx_ant(ev["x"], f.surface_y(ev["x"]) - LIFT - 1, 0 if ev["dir"] > 0 else math.pi, ev["phase"], 1.4, 0, 0, 12)
-        if ev and ev["kind"] == "rain":
-            for i in range(48):
-                x = GX0 + 8 + (i * 157.3) % (GX1 - GX0 - 16)
-                y = GY0 + 4 + (now * 230 + i * 53.7) % (SURF - GY0 - 12)
-                fx.afx_ant(x + 0.2 * (y - GY0), y, 0, 0, 1, 0, 0, 11)
+        if ev and ev["kind"] == "rain": fx.afx_rain(now)
         self.sparkles = [s for s in self.sparkles if now - s[2] < SPARKLE_SECS]
         for x, y, t, size in self.sparkles: fx.afx_ant(x, y, 0, (now - t) / SPARKLE_SECS, size, 0, 0, 10)
         if top is not None and (top is q or any(top is b for b in self.ants)):      # (the ant the news is about, ringed)

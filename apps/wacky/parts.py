@@ -6,6 +6,7 @@ height, so any part can follow any other.
 Coordinates: a part works in its own u (0 where balls come in, SW where they leave) and the screen's y;
 X(u) turns u into the screen's x (the bottom row runs right to left)."""
 import math
+from appkit import rgb32
 
 W, H = 800, 480
 G = 800.0                                         # gravity (pixels a second, a second)
@@ -16,7 +17,6 @@ SW = 240                                          # a part's width
 S1, S2 = 200, 400                                 # the shelves (the balls' centres): top row, bottom row
 WOOD, WOOD_HI, WOOD_LO = (196, 146, 92), (226, 184, 130), (140, 98, 58)
 METAL, METAL_LO = (150, 160, 172), (100, 110, 124)
-WALL = (228, 232, 226)
 NIGHT = (22, 28, 50)
 BALLS = [(220, 50, 50), (40, 110, 220), (40, 170, 80), (250, 190, 30), (160, 70, 200), (250, 120, 30), (20, 170, 170)]
 
@@ -106,10 +106,15 @@ class Item:
     def plank(self, d, u0, y0, u1, y1):
         """A wooden shelf under a ball's path from u0, y0 to u1, y1."""
         a, b = (self.X(u0), y0 + BR + 4), (self.X(u1), y1 + BR + 4)
-        for x, y in (a, b):
-            d.line((x, y + 2, x, y + 14), fill=METAL_LO, width=3)
-        d.line((a[0], a[1] + 1.5, b[0], b[1] + 1.5), fill=WOOD_LO, width=7)
-        d.line((a[0], a[1], b[0], b[1]), fill=WOOD, width=6)
+        for (x, y), sign in ((a, self.d), (b, -self.d)):
+            x += 7 * sign
+            y += 4
+            d.polygon([(x - 4*sign, y), (x + 13*sign, y), (x + 3*sign, y + 13), (x - 4*sign, y + 13)], fill=(88, 66, 42))
+            d.line((x - 3*sign, y + 2, x - 3*sign, y + 12), fill=(183, 135, 72), width=2)
+            d.ellipse((x - 3, y + 5, x + 3, y + 11), fill=(237, 188, 99), outline=(50, 33, 21), width=1)
+            d.line((x - 1, y + 9, x + 1, y + 7), fill=(62, 42, 24), width=1)
+        d.line((a[0], a[1] + 2, b[0], b[1] + 2), fill=WOOD_LO, width=10)
+        d.line((a[0], a[1], b[0], b[1]), fill=WOOD, width=7)
         d.line((a[0], a[1] - 2.5, b[0], b[1] - 2.5), fill=WOOD_HI, width=2)
 
     def post(self, d, u0, y0, u1, y1, w=4): d.line((self.X(u0), y0, self.X(u1), y1), fill=METAL, width=w)
@@ -118,7 +123,7 @@ class Item:
     def ball(self, fx, uy, colour):
         if uy is None: return
         x, y = self.X(uy[0]), uy[1]
-        fx.group(); fx.dot(x, y, BR, colour); fx.dot(x - 2.5, y - 2.5, 2.6, mix(colour, (255, 255, 255), 0.6))
+        fx.group(); fx.dot(x, y, BR, colour)
 
     def rpoly(self, fx, cu, cy, pts, a, colour):
         """A shape (points round cu, cy, in u, y) turned by a (radians; plus tips it towards the exit)."""
@@ -139,7 +144,7 @@ def rect(w, h, ax=0.5, ay=0.5):
 class Dominoes(Item):
     title, say = "DOMINOES", "The ball knocks over the first domino, and down they all go, one after another…"
     build_say = "A row of dominoes. Push the first, and each one knocks over the next."
-    N, GAP, U0, DH, DT = 7, 22, 46, 38, 6
+    N, GAP, U0, DH, DT = 7, 22, 46, 38, 9
 
     def __init__(self, *a):
         super().__init__(*a); self.cols = [mix(self.rng.choice(BALLS), (255, 255, 255), 0.25) for _ in range(self.N)]
@@ -161,9 +166,9 @@ class Dominoes(Item):
         for i in range(self.N):
             a = 0.0
             if t is not None and t > self.falls[i]:
-                a = min(math.radians(64 if i < self.N - 1 else 84), math.radians(80) * ((t - self.falls[i]) / 0.3) ** 2)
+                a = min(math.radians(90), math.radians(80) * ((t - self.falls[i]) / 0.3) ** 2)
             pu = self.U0 + i * self.GAP + self.DT
-            self.rpoly(fx, pu, S + BR + 1, [(-self.DT, 0), (0, 0), (0, -self.DH), (-self.DT, -self.DH)], a, self.cols[i])
+            fx.f.wk_domino(self.X(pu), S + BR + 1, self.d, a, i, rgb32(self.cols[i]))
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         if t is None or t < self.t_out: self.ball(fx, (self.out.at(t) if t is not None else None) or (self.rest_u, S), self.colour)
 
@@ -211,6 +216,7 @@ class Seesaw(Item):
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         if t is None or t < self.t_go: self.ball(fx, self.on_arm(self.ARM - 6, a), self.colour)
         elif t < self.t_out: self.ball(fx, self.out.at(t), self.colour)
+        fx.f.wk_axle(self.X(self.PU), self.S + 52, 5)
 
 
 class Bucket(Item):
@@ -220,14 +226,12 @@ class Bucket(Item):
 
     def static(self, d):
         S = self.S; self.plank(d, 0, S, 66, S); self.plank(d, 150, S - 14, SW, S)
-        bx0, bx1 = sorted((self.X(80), self.X(206)))
+        bx0, bx1 = sorted((self.X(70), self.X(206)))
         d.line((self.X(70), S + 20, self.X(70), S - 86), fill=(196, 200, 204), width=4)
         d.line((bx0, S - 86, bx1, S - 86), fill=METAL, width=5)
-        for u in (self.BU, self.GU):
-            x, y = self.X(u), S - 72
-            d.line((x, S - 86, x, y), fill=METAL, width=2)
-            d.ellipse((x - 8, y - 8, x + 8, y + 8), fill=METAL, outline=METAL_LO, width=2); d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=METAL_LO)
-        d.line((self.X(self.BU - 8), S - 80, self.X(self.GU + 8), S - 80), fill=(120, 96, 70), width=2)
+        for u in (self.BU + 8, self.GU - 8):
+            x = self.X(u)
+            d.line((x, S - 86, x, S - 72), fill=METAL, width=4)
 
     def sink(self, t):
         if t is None: return 0.0
@@ -247,13 +251,9 @@ class Bucket(Item):
     def draw(self, fx, t):
         S = self.S; k = self.sink(t)
         top = S + self.TOP + k; x = self.X(self.BU)
-        fx.group()
-        fx.line(x, S - 72, x, top - 8, 2, (120, 96, 70)); fx.line(x - 13, top, x, top - 9, 1.5, METAL_LO); fx.line(x + 13, top, x, top - 9, 1.5, METAL_LO)
-        fx.poly([(x - 17, top), (x + 17, top), (x + 13, top + 26), (x - 13, top + 26)], (90, 140, 200))
-        fx.poly([(x - 17, top), (x + 17, top), (x + 16, top + 4), (x - 16, top + 4)], (120, 170, 226))
-        gb = S - 14 + (self.GU - 150) * 14 / 90 + BR + 3 - k; gx = self.X(self.GU)
-        fx.group(); fx.line(gx, S - 72, gx, gb - 30, 2, (120, 96, 70)); fx.poly([(gx - 3, gb - 30), (gx + 3, gb - 30), (gx + 3, gb), (gx - 3, gb)], (200, 70, 60))
+        gb = S - 14 + (self.GU - 150) * 14 / 90 + BR + 3 - k
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
+        fx.f.wk_pail(x, top, self.X(self.GU), gb, S - 72, k, self.d)
         if t is None or t < self.t_out: self.ball(fx, (self.out.at(t) if t is not None else None) or self.rest, self.colour)
 
 
@@ -288,8 +288,7 @@ class Hammer(Item):
     def draw(self, fx, t):
         S = self.S; th = self.theta(t); px, py = self.X(self.PU), S - 82
         hu, hy = self.PU + self.L * math.sin(th), py + self.L * math.cos(th)
-        fx.group(); fx.line(px, py, self.X(hu), hy, 4, WOOD_LO)
-        self.rpoly(fx, hu, hy, rect(24, 16), -th, (90, 96, 110)); self.rpoly(fx, hu, hy - 5, rect(22, 4), -th, (150, 156, 170))
+        fx.f.wk_hammer(px, py, self.X(hu), hy)
         trip = 0.0 if t is None or t < self.t_hit else math.radians(60) * ease((t - self.t_hit) / 0.15)
         fx.group(); self.rpoly(fx, self.TRIP, S + BR + 3, [(-2, 0), (2, 0), (2, -20), (-2, -20)], trip, (200, 70, 60))
         if t is None or t < self.t_rel:
@@ -321,15 +320,7 @@ class Car(Item):
         S = self.S; k = 0.0
         if t is not None and t > self.t_hit:
             k = min(1.0, ((t - self.t_hit) / self.T) ** 2) * self.D
-        u0 = self.U0 + k; base = S + BR + 4; L = self.LEN
-        fx.group()
-        fx.poly([(self.X(u0), base - 8), (self.X(u0 + L), base - 8), (self.X(u0 + L), base - 20), (self.X(u0), base - 20)], self.body)
-        fx.poly([(self.X(u0 + 12), base - 20), (self.X(u0 + 36), base - 20), (self.X(u0 + 31), base - 31), (self.X(u0 + 16), base - 31)], mix(self.body, (255, 255, 255), 0.25))
-        fx.poly([(self.X(u0 + 18), base - 21), (self.X(u0 + 30), base - 21), (self.X(u0 + 27), base - 29), (self.X(u0 + 19), base - 29)], (200, 230, 250))
-        spin = k / 6
-        for wu in (u0 + 11, u0 + L - 11):
-            x = self.X(wu); fx.dot(x, base - 6, 6.5, (40, 40, 46)); fx.dot(x, base - 6, 2.5, (200, 200, 206))
-            fx.line(x - 5 * math.cos(spin), base - 6 - 5 * math.sin(spin), x + 5 * math.cos(spin), base - 6 + 5 * math.sin(spin), 1.4, (150, 150, 156))
+        fx.f.wk_car(self.X(self.U0 + k), S + BR, self.d, k / 7, rgb32(self.body))
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         if t is None or t < self.t_out: self.ball(fx, (self.out.at(t) if t is not None else None) or (self.rest_u, S), self.colour)
 
@@ -393,7 +384,9 @@ class Starter(Item):
     def box(self): return (0, self.S - 80, 44, self.S + 30)
 
     def static(self, d):
-        S = self.S; d.line((0, S - 14 + BR + 4, 40, S + BR + 4), fill=WOOD, width=6)
+        S = self.S
+        d.line((0, S - 14 + BR + 6, 40, S + BR + 6), fill=WOOD_LO, width=10)
+        d.line((0, S - 14 + BR + 4, 40, S + BR + 4), fill=WOOD, width=7)
         d.line((0, S - 14 + BR + 1.5, 40, S + BR + 1.5), fill=WOOD_HI, width=2)
 
     def plan(self, t, colour):
@@ -406,18 +399,12 @@ class Starter(Item):
     def hand_x(self, t):
         if t is None: return -60
         k = t - self.t0
-        return -60 + 86 * (ease(k / 0.8) - ease((k - 1.4) / 0.8))
+        return -60 + 82 * (ease(k / 0.8) - ease((k - 1.4) / 0.8))
 
     def draw(self, fx, t):
         S = self.S; hx = self.hand_x(t); y = S - 54
         if hx > -50:
-            opened = t is not None and t >= self.t0 + 1.0
-            fx.group()
-            fx.poly([(-10, y - 28), (hx - 12, y - 28), (hx - 12, y - 10), (-10, y - 10)], (70, 110, 190))
-            fx.poly([(hx - 16, y - 30), (hx - 10, y - 30), (hx - 10, y - 8), (hx - 16, y - 8)], (240, 240, 240))
-            fx.ell(hx, y - 17, 14, 10, (250, 250, 250))
-            for i, dx in enumerate((-9, -1, 7)):
-                fx.ell(hx + dx + (i - 1) * (5 if opened else 0), y - 9 + (0 if opened else 5), 3.6, 7, (250, 250, 250))
+            fx.f.wk_hand(hx, y, ease((t - self.t0 - 0.96) / 0.14))
         if t is None: return
         if t < self.t0 + 1.0:
             if hx > -50: self.ball(fx, (hx, y), self.c)            # (held under the fingers)
@@ -449,7 +436,7 @@ class Chute(Item):
 
     def draw(self, fx, t):
         if t is not None and self.t_in <= t < self.t_out:
-            x, y = self.f(t - self.t_in); fx.group(); fx.dot(x, y, BR, self.c); fx.dot(x - 2.5, y - 2.5, 2.6, mix(self.c, (255, 255, 255), 0.6))
+            x, y = self.f(t - self.t_in); fx.group(); fx.dot(x, y, BR, self.c)
 
 
 # ---------------------------------------------------------------------- more parts
@@ -637,7 +624,7 @@ class RcCar(Item):
         if t is not None and t > self.t_go:
             k = (t - self.t_go) / self.T; x = self.D * min(1.0, k * k)
             p = -0.32 * math.sin(math.pi * min(1.0, k / 0.7)) if k < 0.7 else 0.0
-        ru = self.CU0 + 9 + x; ay = S + 5
+        ru = self.CU0 + 9 + x; ay = S + 1
         body = [(-9, -4), (40, -2), (40, -8), (28, -13), (6, -15), (-9, -12)]
         fx.group()
         self.rpoly(fx, ru, ay, body, p, self.body)
@@ -649,8 +636,7 @@ class RcCar(Item):
         spin = x / 7
         for s in (0, 32):
             wu, wy = arm_pt(ru, ay, s, p)
-            fx.dot(self.X(wu), wy, 7, (34, 34, 40)); fx.dot(self.X(wu), wy, 3, (210, 210, 216))
-            fx.line(self.X(wu) - 5 * math.cos(spin), wy - 5 * math.sin(spin), self.X(wu) + 5 * math.cos(spin), wy + 5 * math.sin(spin), 1.3, (150, 150, 156))
+            fx.f.wk_wheel(self.X(wu), wy, self.d * spin)
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         if t is None or t < self.t_out: self.ball(fx, (self.out.at(t) if t is not None else None) or (self.rest_u, S), self.colour)
 
@@ -705,7 +691,7 @@ class BalloonPop(Item):
         if t is None or t < self.t_pop:
             fx.group(); wob = 0.6 * math.sin(self.now * 2.1)
             fx.line(bx, by + 15, self.X(bu - 6), S + 6, 1, (90, 90, 90))
-            fx.ell(bx, by + wob, 13, 15, self.skin); fx.ell(bx - 4, by - 6 + wob, 3, 5, mix(self.skin, (255, 255, 255), 0.5), -0.4)
+            fx.ell(bx, by + wob, 13, 15, self.skin)
             fx.poly([(bx - 3, by + 17 + wob), (bx + 3, by + 17 + wob), (bx, by + 13 + wob)], mix(self.skin, (0, 0, 0), 0.2))
         elif t < self.t_pop + 0.5:
             k = (t - self.t_pop) / 0.5; fx.group(); fx.shade(512)
@@ -760,7 +746,7 @@ class Rocket(Item):
         fx.group(); bx = self.X(bu)
         fx.line(self.X(bu - 9), S - 56, self.X(bu + 9), S - 56, 3, (240, 240, 240))
         fx.line(self.X(bu - 5), S - 55, self.X(bu - 5), by - ry + 2, 1, (180, 180, 180)); fx.line(self.X(bu + 5), S - 55, self.X(bu + 5), by - ry + 2, 1, (180, 180, 180))
-        fx.ell(bx, by, rx, ry, self.skin); fx.ell(self.X(bu + 6), by - 5, 5, 3, mix(self.skin, (255, 255, 255), 0.5))
+        fx.ell(bx, by, rx, ry, self.skin)
         nu = bu - rx
         fx.poly([(self.X(nu + 2), by - 3), (self.X(nu + 2), by + 3), (self.X(nu - 5), by)], mix(self.skin, (0, 0, 0), 0.2))
         if t is None or t < self.t_go:
@@ -821,6 +807,7 @@ class Duck(Item):
         dy = lv - 3 + bob; du = self.DU
         fx.ell(self.X(du), dy, 17, 9, (250, 214, 60)); fx.poly([(self.X(du + 14), dy - 4), (self.X(du + 22), dy - 9), (self.X(du + 16), dy + 2)], (250, 214, 60))
         fx.dot(self.X(du - 12), dy - 12, 7.5, (250, 214, 60)); fx.ell(self.X(du - 20), dy - 11, 4.5, 2.4, (240, 130, 30)); fx.dot(self.X(du - 14), dy - 14, 1.5, (20, 20, 20))
+        fx.f.wk_water(self.X(self.TU0), self.X(self.TU1), lv, S + 62, self.now)
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         if t is None or t < self.t_out:
             p = self.out.at(t) if t is not None and t >= self.t_up else (du + 6, dy - 16)
@@ -1015,6 +1002,7 @@ class Sailboat(Item):
         fx.line(self.X(bc + 8), S + 26 + by, self.X(bc + 8), S - 10 + by, 1.6, (110, 80, 50))
         fx.poly([(self.X(bc + 7), S - 8 + by), (self.X(bc + 7), S + 23 + by), (self.X(bc - 14), S + 23 + by)], (250, 250, 246))
         fx.poly([(self.X(bc + 8), S - 10 + by), (self.X(bc + 20), S - 7 + by), (self.X(bc + 8), S - 4 + by)], (230, 60, 60))
+        fx.f.wk_water(self.X(84), self.X(196), S + 30, S + 46, self.now)
         pa = 0.0
         if t is not None and t > self.t_post: pa = min(math.radians(80), 1.4 * ((t - self.t_post) / 0.3) ** 2)
         fx.group(); self.rpoly(fx, self.PU, S + 9, [(-6, 0), (0, 0), (0, -42), (-6, -42)], pa, (90, 150, 90))

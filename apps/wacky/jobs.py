@@ -29,11 +29,7 @@ class Light(Job):
     def static(self, d): d.rectangle((90, 300, 102, 314), fill=(110, 110, 120))
 
     def draw(self, fx, e, now):
-        on = e >= 0; fx.group(); fx.shade(512 if on else 256)
-        if on:
-            g = ease(e / 0.3); fx.alpha(int(70 * g)); fx.dot(96, 330, 60, (255, 236, 150)); fx.alpha(int(110 * g)); fx.dot(96, 330, 34, (255, 240, 170)); fx.alpha(256)
-        fx.dot(96, 330, 17, (255, 238, 140) if on else (200, 206, 214)); fx.dot(91, 325, 4, (255, 255, 240) if on else (236, 240, 244))
-        fx.shade(256)
+        fx.f.wk_bulb(ease(e / 0.3) if e >= 0 else 0)
 
 
 class Flag(Job):
@@ -397,7 +393,7 @@ class Ending(Item):
         S = self.S; self.plank(d, 0, S, 96, S)
         x = self.X(self.SWU)
         d.line([(x - 5, S + BR + 1), (x - 5, 462)] + self.job.wire(), fill=(60, 60, 70), width=2, joint="curve")
-        d.rounded_rectangle((x - 16, S - 18, x + 6, S + BR + 1), radius=3, fill=(240, 240, 236), outline=(150, 150, 150), width=2)
+        d.rounded_rectangle((x - 16, S - 18, x + 6, S + BR + 1), radius=3, fill=(30, 28, 25), outline=(47, 43, 39), width=2)
         self.job.static(d)
 
     def sprites(self, fx): self.job.sprites(fx)
@@ -413,7 +409,7 @@ class Ending(Item):
         S = self.S; x = self.X(self.SWU)
         on = t is not None and t >= self.t_on
         k = 0.0 if t is None else ease((t - self.t_on + 0.25) / 0.2)
-        fx.group(); fx.line(x - 5, S - 10, x - 5 + self.d * (-9 + 18 * k), S - 24, 3, (200, 60, 50))
+        fx.f.wk_switch(x - 5, S, self.d * (2 * k - 1))
         if t is not None and t >= self.t_in: self.ball(fx, self.inb.at(t), self.c_in)
         e = (t - self.t_on) if on else -1.0
         self.job.draw(fx, e, self.now)

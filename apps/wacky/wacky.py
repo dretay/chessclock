@@ -20,7 +20,7 @@ On a desktop (tools/snap.py):
   WACKY_PARTS=dominoes,seesaw,...  WACKY_END=light|cake|...  WACKY_BUILD=5 (seconds)   (with APP_SIM) that machine
   and appkit's APP_FONTS, APP_SIM, APP_NOW, APP_SEED
 """
-import math, os, random, sys, time
+import ctypes, math, os, random, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,7 +29,7 @@ from appkit import W, H, SIM, font, wrap                        # noqa: E402
 SYSTEM, DATA, PICKER, DEVICE = appkit.paths(HERE)
 
 from PIL import Image, ImageDraw                                 # noqa: E402
-from parts import PARTS, Starter, Chute, S1, S2, SW, BALLS, WALL, NIGHT, mix, ease     # noqa: E402
+from parts import PARTS, Starter, Chute, S1, S2, SW, BALLS, NIGHT, ease     # noqa: E402
 from jobs import JOBS, Ending                                    # noqa: E402
 
 CONF = os.path.join(DATA, "wacky.conf")
@@ -95,7 +95,7 @@ class StaticDraw:
         self.draw.text(self.coords(xy), text, font=font.font_variant(size=font.size * ART_SCALE), fill=fill)
 
 
-def static_layers(items):
+def static_layers(items, fx):
     # Reuse one high-resolution canvas and keep only the occupied area of each layer.
     canvas = Image.new("RGBA", (W * ART_SCALE, H * ART_SCALE))
     for it in items:
@@ -109,11 +109,16 @@ def static_layers(items):
         # Leave room for the Lanczos filter beyond the opaque pixels.
         x0 = max(0, left // ART_SCALE - 3)
         y0 = max(0, top // ART_SCALE - 3)
-        x1 = min(W, (right + ART_SCALE - 1) // ART_SCALE + 3)
-        y1 = min(H, (bottom + ART_SCALE - 1) // ART_SCALE + 3)
+        x1 = min(W, (right + ART_SCALE - 1) // ART_SCALE + 10)
+        y1 = min(H, (bottom + ART_SCALE - 1) // ART_SCALE + 13)
         it.layer_box = (x0, y0, x1, y1)
         it.layer = canvas.crop(StaticDraw.coords(it.layer_box)).resize(
             (x1 - x0, y1 - y0), Image.Resampling.LANCZOS)
+        pixels = ctypes.create_string_buffer(it.layer.convert("RGB").tobytes("raw", "BGRX"))
+        alpha = ctypes.create_string_buffer(it.layer.getchannel("A").tobytes())
+        fx.f.wk_finish(pixels, alpha, *it.layer.size, x0, y0, isinstance(it, Chute))
+        it.layer = Image.frombytes("RGB", it.layer.size, pixels.raw, "raw", "BGRX")
+        it.layer.putalpha(Image.frombytes("L", it.layer.size, alpha.raw))
         canvas.paste((0, 0, 0, 0), bounds)
 
 
@@ -136,6 +141,22 @@ class App:
         self.rng = random.Random(int(os.environ["APP_SEED"])) if os.environ.get("APP_SEED") else random.Random()
         appkit.stop_splash()
         self.fx = appkit.KFx(HERE, "wackyfx", "WACKY")
+        f = self.fx.f
+        F, I, U = ctypes.c_float, ctypes.c_int, ctypes.c_uint32
+        f.wk_wall.argtypes = [ctypes.c_void_p]
+        f.wk_finish.argtypes = [ctypes.c_void_p, ctypes.c_void_p, I, I, I, I, I]
+        f.wk_water.argtypes = [F, F, F, F, ctypes.c_double]
+        f.wk_hammer.argtypes = [F, F, F, F]
+        f.wk_switch.argtypes = f.wk_hand.argtypes = [F, F, F]
+        f.wk_bulb.argtypes = [F]
+        f.wk_pail.argtypes = [F, F, F, F, F, F, I]
+        f.wk_seconds.argtypes = [ctypes.c_double]
+        f.wk_car.argtypes = [F, F, I, F, U]
+        f.wk_wheel.argtypes = f.wk_axle.argtypes = [F, F, F]
+        f.wk_domino.argtypes = [F, F, I, F, I, U]
+        for fn in (f.wk_wall, f.wk_finish, f.wk_water, f.wk_hammer, f.wk_switch, f.wk_hand, f.wk_bulb,
+                   f.wk_pail, f.wk_seconds, f.wk_car, f.wk_wheel, f.wk_axle, f.wk_domino):
+            fn.restype = None
         self.touch = appkit.open_touch(DEVICE_CONF, "wacky")
         self.presses = appkit.Presses(self.touch, self.clock)
         self.backlight = appkit.Backlight(DEVICE_CONF)
@@ -155,12 +176,9 @@ class App:
     # -- pictures
 
     def wall_picture(self):
-        img = Image.new("RGB", (W, H), WALL); d = ImageDraw.Draw(img)
-        for x in range(0, W, 20): d.line((x, 0, x, H), fill=(216, 222, 216))
-        for y in range(0, H, 20): d.line((0, y, W, y), fill=(216, 222, 216))
-        for x in range(0, W, 100): d.line((x, 0, x, H), fill=(204, 212, 206))
-        for y in range(0, H, 100): d.line((0, y, W, y), fill=(204, 212, 206))
-        return img
+        pixels = ctypes.create_string_buffer(W * H * 4)
+        self.fx.f.wk_wall(pixels)
+        return Image.frombytes("RGB", (W, H), pixels.raw, "raw", "BGRX")
 
     def compose(self, n):
         """The wall with the first n items' fixed parts on it."""
@@ -185,7 +203,7 @@ class App:
         kinds = os.environ.get("WACKY_PARTS"); end = os.environ.get("WACKY_END")
         kinds = kinds.split(",") if SIM and kinds else None
         self.items, self.kinds, self.end = make_machine(self.rng, kinds, end if SIM else None)
-        static_layers(self.items)
+        static_layers(self.items, self.fx)
         for it in self.items:
             it.sprites(self.fx)
         self.machine_no += 1
@@ -240,16 +258,16 @@ class App:
         if key == self.shown: return
         self.shown = key
         img = self.bg.crop(HEAD); d = ImageDraw.Draw(img)
-        ink = (40, 50, 70) if self.lit else (200, 206, 220)
-        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
-        d.text((9, 60), "Wacky machine no. %d  ·  job: %s" % (self.machine_no, self.items[-1].goal), font=font(13, True), fill=mix(ink, (128, 128, 128), 0.3))
+        ink = (255, 244, 214) if self.lit else (210, 221, 239)
+        d.text((24, -4), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
+        d.text((25, 55), "Machine %02d   ·   %s" % (self.machine_no, self.items[-1].goal), font=font(13, True), fill=(234, 196, 142))
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")
-        w, h = img.size; lines = wrap(d, body, font(13), w - 24)[:3]
-        d.rounded_rectangle((0, 0, w - 1, min(h - 1, 26 + 16 * len(lines))), radius=10, fill=(34, 44, 66, 220))
-        d.text((12, 5), head, font=font(13, True), fill=(250, 200, 90))
-        for i, l in enumerate(lines): d.text((12, 22 + i * 16), l, font=font(13), fill=(240, 244, 252))
+        lines = wrap(d, body, font(13), img.width - 56)[:3]
+        y = 8 + (3 - len(lines)) * 5
+        d.text((27, y - 2), head, font=font(13, True), fill=(255, 196, 98))
+        for i, l in enumerate(lines): d.text((27, y + 16 + i * 16), l, font=font(13), fill=(255, 246, 231))
         self.fx.blit(img, CARD[0], CARD[1])
 
     def draw_hold(self, k):
@@ -292,6 +310,7 @@ class App:
 
     def draw(self, now):
         fx = self.fx; fx.clear()
+        fx.f.wk_seconds(self.clock.wall())
         t = (now - self.phase_at) if self.phase == "run" else (1e6 if self.phase == "done" else None)
         for it in self.items[:self.built] if self.phase in ("build", "clear") else self.items:
             it.now = now; it.draw(fx, t)

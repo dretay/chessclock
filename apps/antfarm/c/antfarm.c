@@ -1,8 +1,7 @@
 /*
  * Ant farm, in C: apps/antfarm/antfarm.py ported, for the builds without Python (the Mac's native build, and
- * microcontrollers: stm32/ APP=antfarm). The same colony, the same rules, the same pictures: the per-frame
- * drawing is the same file (../fx/antfx.c), and what antfarm.py draws with Pillow (the sand, the sky strip,
- * the bar, Settings) is drawn with the kit (kit/).
+ * microcontrollers: stm32/ APP=antfarm). Both apps draw the scene with ../fx/antfx.c.
+ * The bar, labels and Settings use the kit (kit/) here and Pillow in Python.
  *
  * Kept in step with antfarm.py by hand: its functions are here under the same names, in the same order.
  * Different on purpose:
@@ -29,12 +28,12 @@ int afx_open(const char *fbdev);
 void afx_rotate(int on);
 uint32_t *afx_background(void);
 void afx_show(int x, int y, int w, int h);
-void afx_sand(int x0, int y0, int x1, int y1, uint32_t tunnel_rgb, uint32_t rim_rgb);
+void afx_sand(int x0, int y0, int x1, int y1);
 void afx_carve(float x, float y, float r, int to_screen);
 void afx_ants_clear(void);
 void afx_ant(float x, float y, float ang, float phase, float size, int carry, uint32_t carry_rgb, int kind);
 void afx_style(uint32_t tint, float pale, int top);
-void afx_night(int on);
+void afx_rain(double now);
 void afx_limit(int y);
 void afx_overlay(int x, int y, int w, int h, const uint8_t *rgba);
 void afx_frame(void);
@@ -60,7 +59,7 @@ void afx_forget(void);
 #define MOUND_CELL 4
 #define MOUND_N ((GX1 - GX0) / MOUND_CELL + 1)
 #define FPS 15
-#define ANT_SIZE 1.7f
+#define ANT_SIZE 1.91f
 #define LIFT 5
 #define MAX_ANTS 36
 #define BROOD_SECS (15 * 60)
@@ -76,13 +75,8 @@ void afx_forget(void);
 #define RAIN_SECS 120
 static double EVENT_EVERY[2] = { 20 * 60, 40 * 60 }, BROOD_X = 1;
 static const double FOOD_EVERY[2] = { 180, 480 }, FOOD_SOON[2] = { 30, 90 };
-#define BAR_TOP 0x4a321eu
-#define BAR_LOW 0x281a0fu
-#define SAND_TOP 0xe2c08cu
-#define TUNNEL 0x96704au
-#define RIM 0xb0885au
-#define DARK 0x101426u
-#define DARK_K 0.36f
+#define BAR_TOP 0x33251cu
+#define BAR_LOW 0x17130fu
 #define GOLD 0xffc850u
 #define GOLD_TEXT 0x1e1408u
 
@@ -568,7 +562,7 @@ typedef struct { int what; float f; int ref; float x, y; } Then;
 typedef struct {
     float x, y, ang, phase; int role; char name[24]; int node;
     float (*way)[2]; int nway, wi, cap;
-    Then then; int carry; uint32_t carry_rgb; float wait, seed; int kind;
+    Then then; int carry; uint32_t carry_rgb; float wait; int kind;
     bool greeted; double greeting_until; bool has_home; float home; bool has_born; double born;
     int crumb, helping, brood; bool has_laid; float laid[2];
 } Ant;
@@ -589,7 +583,7 @@ static Event event; static int event_ids; static double event_at;
 static int event_order[16], norder;
 static double where[2]; static double sky_at_ = -1e30; static double sky_now[6]; static bool sky_waxing; static int part;
 static char bar_shown[200]; static bool strip_dirty = true; static double strip_at = -1e9;
-static int hold_shown = -1; static int dirt_night = -1;
+static int hold_shown = -1;
 static int food_kind; static double food_at, saved_at; static double dig_tokens = 1.0;
 static kimg screen;                     /* the background (afx_background), as a picture */
 static kpresses presses;
@@ -601,12 +595,6 @@ static bool speed_busy(void) { return !strcmp(k_conf_get(&conf, "SPEED", "calm")
 static float speed(void) { return speed_busy() ? 40.0f : 24.0f; }
 static bool facts_on(void) { return strcmp(k_conf_get(&conf, "FACTS", "1"), "0") != 0; }
 static bool colors_on(void) { return strcmp(k_conf_get(&conf, "COLORS", "1"), "0") != 0; }
-
-static uint32_t at_night(uint32_t c, bool night)
-{
-    if (!night) return c;
-    return k_rgb((int)(k_r(c) + (k_r(DARK) - k_r(c)) * DARK_K), (int)(k_g(c) + (k_g(DARK) - k_g(c)) * DARK_K), (int)(k_b(c) + (k_b(DARK) - k_b(c)) * DARK_K));
-}
 
 static const char *food_words(int kind) { return kind >= 0 && kind <= STRAWBERRY ? FOODS[kind].words : "some food"; }
 static uint32_t food_rgb(int kind) { return kind >= 0 && kind <= STRAWBERRY ? FOODS[kind].rgb : 0xc8a064u; }
@@ -620,105 +608,12 @@ static void replace_first(char *out, size_t n, const char *s, const char *old, c
 }
 
 /* ---- pictures */
-typedef struct { float depth; uint32_t c; } Bed;
+void afx_soil(uint32_t seed, int rock_x, int rock_y, int part);
 
-static void pebble(kimg *img, krng *rng, int px, int py)
-{
-    /* (drawn at 36 px and halved, as antfarm.py's LANCZOS stamp: soft edges) */
-    static uint32_t big[36 * 36]; static uint8_t bigm[36 * 36];
-    kimg b = k_view(big, 36, 36, 36), m = { 36, 36, 36, NULL, bigm };
-    memset(big, 0, sizeof big); memset(bigm, 0, sizeof bigm);
-    float r = (float)k_uniform(rng, 1.5, 4.5); int g = k_randrange(rng, 120, 170);
-    uint32_t col = k_rgb(g + 10, g, g - 12), hi = k_rgb(g + 40 > 255 ? 255 : g + 40, g + 30, g + 18);
-    k_ellipse(&b, 18 - r * 2.6f, 18 - r * 2, 18 + r * 2.6f, 18 + r * 2, col); k_ellipse(&m, 18 - r * 2.6f, 18 - r * 2, 18 + r * 2.6f, 18 + r * 2, 255);
-    k_ellipse(&b, 18 - r * 1.2f, 18 - r * 1.4f, 18, 18 - r * 0.2f, hi); k_ellipse(&m, 18 - r * 1.2f, 18 - r * 1.4f, 18, 18 - r * 0.2f, 255);
-    for (int y = 0; y < 18; y++) for (int x = 0; x < 18; x++) {
-        int a = 0, rs = 0, gs = 0, bs = 0;
-        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
-            int k = (2 * y + j) * 36 + 2 * x + i, w = bigm[k];
-            a += w; rs += k_r(big[k]) * w; gs += k_g(big[k]) * w; bs += k_b(big[k]) * w;
-        }
-        int X = px - 9 + x, Y = py - 9 + y;
-        if (!a || X < 0 || Y < 0 || X >= img->w || Y >= img->h) continue;
-        uint32_t *p = &img->px[(size_t)Y * img->stride + X];
-        *p = k_mix(*p, k_rgb(rs / a, gs / a, bs / a), a / 1020.0f);
-    }
-}
+void afx_sky(uint32_t seed, int part, int rain, float sx, float sy, float mx, float my,
+             float lit, int right, const float *mound, int cell);
+void afx_surface(float x, float y, float r, uint32_t color, int door);
 
-/* The sand: lighter at the top, layers of slightly different sand, grains, pebbles (into the background) */
-static void sand_picture(uint32_t seed)
-{
-    kimg img = k_sub(&screen, 0, SURF, GX1 - GX0, GY1 - SURF);
-    int w = img.w, h = img.h;
-    krng rng; k_seed(&rng, seed);
-    k_fill(&img, k_rgb(185, 135, 100));
-    static const Bed beds[] = { { 0, 0x624d34u }, { 11, 0x866442u }, { 24, 0xcba270u }, { 68, 0xdfb784u }, { 115, 0xcb946bu },
-                                { 126, 0xbb7f5bu }, { 157, 0xd09a6fu }, { 218, 0xbf916fu }, { 260, 0xd2a879u }, { 305, 0xb88b68u },
-                                { 344, 0xa67a5bu } };
-    float pts[2 * ((W + 12) / 12 + 3)];
-    for (unsigned b = 0; b < sizeof beds / sizeof beds[0]; b++) {
-        float depth = beds[b].depth, phase = (float)k_uniform(&rng, 0, TAU);
-        int n = 0;
-        for (int x = 0; x < w + 12; x += 12) {
-            pts[2 * n] = (float)x;
-            pts[2 * n + 1] = depth + fminf(depth / 4, 6) * sinf(x / 82.0f + phase) + fminf(depth / 8, 3) * sinf(x / 29.0f + phase);
-            n++;
-        }
-        int nc = n;
-        pts[2 * n] = (float)w; pts[2 * n + 1] = (float)h; n++;
-        pts[2 * n] = 0; pts[2 * n + 1] = (float)h; n++;
-        k_poly(&img, pts, n, beds[b].c);
-        if (depth) {
-            uint32_t c = beds[b].c, l = k_rgb(k_r(c) + 11 > 255 ? 255 : k_r(c) + 11, k_g(c) + 11 > 255 ? 255 : k_g(c) + 11, k_b(c) + 11 > 255 ? 255 : k_b(c) + 11);
-            k_line(&img, pts, nc, 1, l);
-        }
-    }
-    static const int tints[] = { -9, -5, 6, 10 }, runs[] = { 0, 0, 1, 2 };
-    for (int i = 0; i < w * h / 18; i++) {
-        int x = k_randrange(&rng, 0, w), y = k_randrange(&rng, 0, h), t = tints[k_randrange(&rng, 0, 4)];
-        uint32_t c = img.px[(size_t)y * img.stride + x];
-        int r = k_r(c) + t, g = k_g(c) + t, b = k_b(c) + t;
-        c = k_rgb(r < 0 ? 0 : r > 255 ? 255 : r, g < 0 ? 0 : g > 255 ? 255 : g, b < 0 ? 0 : b > 255 ? 255 : b);
-        int run = runs[k_randrange(&rng, 0, 4)];
-        for (int k = 0; k <= run && x + k < w; k++) img.px[(size_t)y * img.stride + x + k] = c;
-    }
-    /* rootlets in the upper soil, forking from a few larger roots */
-    for (int x = 9; x < w; x += 37) {
-        float px = (float)(x + k_randrange(&rng, -8, 9)), py = 0;
-        int segments = k_randrange(&rng, 3, 9);
-        for (int i = 0; i < segments; i++) {
-            float nx = px + k_randrange(&rng, -6, 7), ny = py + k_randrange(&rng, 3, 9);
-            const float seg[4] = { px, py, nx, ny };
-            k_line(&img, seg, 2, i < 2 ? 2 : 1, 0xad895cu);
-            if (i % 2 == 1) {
-                int side = k_randrange(&rng, 0, 2) ? 1 : -1;
-                const float fork[6] = { px, py, px + 5 * side, py + 2, px + 9 * side, py + 7 };
-                k_line(&img, fork, 3, 1, 0xb99566u);
-            }
-            px = nx; py = ny;
-        }
-    }
-    for (int i = 0; i < 70; i++) {
-        int px = k_randrange(&rng, 4, w - 4), py = k_randrange(&rng, 14, h - 4);
-        pebble(&img, &rng, px, py);
-    }
-    if (F->has_stone) {
-        int cx = (int)F->stone[0] - GX0, cy = (int)F->stone[1] - SURF;
-        /* a rounded water-worn cobble, with an oblique mineral vein under the patina */
-        for (int dy = -20; dy <= 20; dy++) for (int dx = -35; dx <= 35; dx++) {
-            float u = dx / 33.0f, v = (dy + 0.12f * dx) / 17.0f, depth = 1 - u * u - v * v;
-            if (depth <= 0) continue;
-            float light = 24 * sqrtf(depth) - 14 * u - 15 * v, vein = fabsf(dy + 0.32f * dx - 2 * sinf(dx / 7.0f));
-            int grain = k_randrange(&rng, -5, 6) + (vein < 1.4f ? 12 : 0);
-            int X = cx + dx, Y = cy + dy;
-            if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-            img.px[(size_t)Y * img.stride + X] = k_rgb((int)(112 + light + grain), (int)(105 + light + grain), (int)(91 + light + grain));
-        }
-    }
-    if (dirt_night == 1) k_toward(&img, DARK, DARK_K);
-}
-
-static const uint32_t SKY_TOP[] = { 0x78b0e8u, 0x3c4082u, 0x0a0e24u }, SKY_LOW[] = { 0xcee6f8u, 0xf6a06eu, 0x1e284cu };
 enum { DAY, DUSK, NIGHT };
 #define DAY_ALT 2.0
 #define NIGHT_ALT (-8.0)
@@ -774,42 +669,6 @@ static bool live(int id) { Crumb *c = id ? crumb_by_id(id) : NULL; return c && c
 static void crumb_remove(int id) { for (int i = 0; i < F->ncrumbs; i++) if (F->crumbs[i].id == id) { memmove(&F->crumbs[i], &F->crumbs[i + 1], sizeof(Crumb) * (size_t)(F->ncrumbs - i - 1)); F->ncrumbs--; return; } }
 static Brood *brood_by_id(int id) { for (int i = 0; i < F->nbrood; i++) if (F->brood[i].id == id) return &F->brood[i]; return NULL; }
 
-/* (2x: the strip is drawn at twice the size, then halved) */
-static float draw_sun_moon(kimg *d, int w, uint32_t top, uint32_t low, bool *keep_on)
-{
-    sky();
-    double s_alt = sky_now[0], s_az = sky_now[1], m_alt = sky_now[2], m_az = sky_now[3], lit = sky_now[4], lat = where[0];
-    float horizon = SURF - GY0, keep = 0; *keep_on = false;
-#define SKY_AT(y) k_mix(top, low, clampf((y) / (horizon + 2), 0, 1))
-    float mx, my; sky_xy(m_alt, m_az, lat, w, &mx, &my);
-    if (my - MOON_R < horizon) {
-        float X = mx * 2, Y = my * 2, Rr = MOON_R * 2;
-        bool day = s_alt >= NIGHT_ALT;
-        if (!day) k_ellipse(d, X - Rr, Y - Rr, X + Rr, Y + Rr, 0x343a54u);
-        bool right = sky_waxing == (lat >= 0);
-        float sgn = right ? 1 : -1, k = clampf((float)lit, 0, 1), pts[100];
-        for (int i = 0; i < 25; i++) { float t = (float)PI * (i / 24.0f - 0.5f); pts[2 * i] = X + sgn * Rr * cosf(t); pts[2 * i + 1] = Y + Rr * sinf(t); }
-        for (int i = 0; i < 25; i++) { float t = (float)PI * (0.5f - i / 24.0f); pts[50 + 2 * i] = X - sgn * Rr * cosf(t) * (2 * k - 1); pts[50 + 2 * i + 1] = Y + Rr * sinf(t); }
-        if (k > 0.02f) {
-            uint32_t sc = SKY_AT(my), col = !day ? 0xf4f0dcu : k_rgb((int)(k_r(sc) + (255 - k_r(sc)) * 0.55f), (int)(k_g(sc) + (255 - k_g(sc)) * 0.55f), (int)(k_b(sc) + (255 - k_b(sc)) * 0.55f));
-            k_poly(d, pts, 50, col);
-        }
-        if (s_alt < NIGHT_ALT) { keep = mx; *keep_on = true; }
-    }
-    float sx, sy; sky_xy(s_alt, s_az, lat, w, &sx, &sy);
-    if (sy - SUN_R < horizon) {
-        float low_k = clampf((float)((12 - s_alt) / 12), 0, 1);
-        uint32_t col = k_rgb(255, (int)(236 - 70 * low_k), (int)(150 - 70 * low_k));
-        float X = sx * 2, Y = sy * 2, Rr = SUN_R * 2;
-        uint32_t sc = SKY_AT(sy), halo = k_rgb((int)(k_r(sc) + (k_r(col) - k_r(sc)) * 0.45f), (int)(k_g(sc) + (k_g(col) - k_g(sc)) * 0.45f), (int)(k_b(sc) + (k_b(col) - k_b(sc)) * 0.45f));
-        k_ellipse(d, X - Rr - 7, Y - Rr - 7, X + Rr + 7, Y + Rr + 7, halo);
-        k_ellipse(d, X - Rr, Y - Rr, X + Rr, Y + Rr, col);
-        keep = sx; *keep_on = true;
-    }
-#undef SKY_AT
-    return keep;
-}
-
 /* what's told top right now: news, else a fact (false: nothing) */
 static bool panel_text(const char **head, const char **body)
 {
@@ -827,124 +686,37 @@ static void words(kimg *img, kimg *mask, float x, float y, const char *s, const 
 static void draw_bar(bool to_screen, bool force);
 
 /* the sky strip: the sky, the hill, food on the ground, news or a fact */
-static kimg strip2, strip1, stripm; static uint8_t *strip_rgba;
+static kimg stripm;
+static uint8_t *strip_rgba;
 static void draw_strip(bool force)
 {
     double now = now_();
     if (!force && (!strip_dirty || now - strip_at < 1.0)) return;
     strip_dirty = false; strip_at = now;
-    int w = GX1 - GX0, h = SURF + 2 - GY0;
-    if (!strip2.px) { strip2 = k_new(w * 2, h * 2); strip1 = k_new(w, h); stripm = k_new_mask(w, h); strip_rgba = malloc((size_t)w * (SURF - GY0) * 4); }
-    if (!strip2.px || !strip1.px || !stripm.a || !strip_rgba) return;
-    int pt = daypart(); bool rain = raining();
-    uint32_t top = SKY_TOP[pt], low = SKY_LOW[pt];
-    if (rain) { top = pt == DAY ? 0x707a8au : 0x161a26u; low = pt == DAY ? 0xa8b0bau : 0x303646u; }
-    kimg *d = &strip2;
-    k_vgradient(d, top, low);
-    if (pt == NIGHT) {
-        krng s; k_seed(&s, 9);
-        for (int i = 0; i < 50; i++) {
-            int x = k_randrange(&s, 0, w), y = k_randrange(&s, 0, h - 30), b = k_randrange(&s, 120, 255);
-            k_rect(d, x * 2, y * 2, x * 2 + 1, y * 2 + 1, k_rgb(b, b, b));
-        }
-    }
-    bool lit_on = false; float lit_x = 0;
-    if (!rain) lit_x = draw_sun_moon(d, w, top, low, &lit_on);
-    else {
-        krng s; k_seed(&s, 4);
-        for (int i = 0; i < 14; i++) {
-            int x = k_randrange(&s, 0, w * 2), y = k_randrange(&s, -10, 50), r = k_randrange(&s, 30, 70);
-            k_ellipse(d, x - r * 1.6f, y - r * 0.7f, x + r * 1.6f, y + r * 0.7f, pt == DAY ? 0x8c929eu : 0x282c3au);
-        }
-    }
-    /* low hills, leaving the upper sky clear for the words */
-    float horizon = SURF - GY0;
-    static const uint32_t pal[3][2] = { { 0xa5c1b3u, 0x85a88fu }, { 0xaa8b93u, 0x807484u }, { 0x2d354eu, 0x25313eu } };
-    krng land; k_seed(&land, F->sand_seed);
-    static float ridge[2 * (W / 8 + 4)];
-    for (int layer = 0; layer < 2; layer++) {
-        float phase = (float)k_uniform(&land, 0, TAU);
-        int n = 0;
-        ridge[2 * n] = 0; ridge[2 * n + 1] = 2.0f * h; n++;
-        for (int x = 0; x < w + 8; x += 8) {
-            float height = 13 - 6 * layer + 4 * sinf(x / 68.0f + phase) + 2 * sinf(x / 31.0f + phase);
-            ridge[2 * n] = 2.0f * x; ridge[2 * n + 1] = 2 * (horizon - height); n++;
-        }
-        ridge[2 * n] = 2.0f * w; ridge[2 * n + 1] = 2.0f * h; n++;
-        k_poly(d, ridge, n, pal[pt][layer]);
-    }
-    /* the ground and the hill */
-    static float ground[2 * (MOUND_N + 4)];
-    { int n = 0;
-      ground[2 * n] = 0; ground[2 * n + 1] = 2.0f * h; n++;
-      for (int i = 0; i < MOUND_N; i++) { ground[2 * n] = 2.0f * i * MOUND_CELL; ground[2 * n + 1] = 2 * (SURF - F->mound[i] - GY0); n++; }
-      ground[2 * n] = 2.0f * w; ground[2 * n + 1] = 2.0f * (SURF - GY0); n++;
-      ground[2 * n] = 2.0f * w; ground[2 * n + 1] = 2.0f * h; n++;
-      k_poly(d, ground, n, at_night(SAND_TOP, dirt_night == 1)); }
-    /* the sandy crest and its pebbles, on the growing hill */
-    for (int i = 0; i < MOUND_N - 1; i++) {
-        float depth = F->mound[i];
-        if (depth < 2) continue;
-        float x = (float)i * MOUND_CELL, y = horizon - depth;
-        const float seg[4] = { 2 * x, 2 * y, 2 * (x + MOUND_CELL), 2 * (horizon - F->mound[i + 1]) };
-        k_line(d, seg, 2, 2, at_night(0xefcf9bu, dirt_night == 1));
-        for (int j = 3; j < (int)depth; j += 5) {
-            int offset = (i * 7 + j * 3) % MOUND_CELL;
-            k_ellipse(d, 2 * (x + offset), 2 * (y + j), 2 * (x + offset) + 2, 2 * (y + j) + 1, at_night(0xb2895du, dirt_night == 1));
-        }
-    }
-    { krng s; k_seed(&s, 5);                                          /* grass, where there's no hill */
-      for (int i = 0; i < 90; i++) {
-          int x = k_randrange(&s, 4, w - 4);
-          if (F->mound[x / MOUND_CELL < MOUND_N - 1 ? x / MOUND_CELL : MOUND_N - 1] > 2) continue;
-          float gy = SURF - GY0;
-          for (int k = 0; k < 3; k++) {
-              float gx = (float)(x + k * 2), tx = gx + (float)k_uniform(&s, -3, 3), ty = gy - (float)k_uniform(&s, 4, 10);
-              const float seg[4] = { gx * 2, gy * 2, tx * 2, ty * 2 };
-              k_line(d, seg, 2, 2, pt == DAY ? 0x569646u : 0x284628u);
-          }
-      } }
-    for (int i = 0; i < F->nent; i++) {                              /* the way in (plugged with sand in the rain) */
-        int s = F->ent[i][0];
-        float x = F->nx[s] - GX0, y = surface_y(F->nx[s]) - GY0;
-        k_ellipse(d, x * 2 - 12, y * 2 - 4, x * 2 + 12, y * 2 + 6, 0x46301cu);
-        if (rain) {
-            k_ellipse(d, x * 2 - 13, y * 2 - 7, x * 2 + 13, y * 2 + 5, at_night(0xcea874u, dirt_night == 1));
-            k_ellipse_outline(d, x * 2 - 13, y * 2 - 7, x * 2 + 13, y * 2 + 5, at_night(0x967046u, dirt_night == 1), 2);
-        }
+    const int w = GX1 - GX0, h = SURF - GY0;
+    if (!stripm.a) stripm = k_new_mask(w, h);
+    if (!strip_rgba) strip_rgba = malloc((size_t)w * h * 4);
+    if (!stripm.a || !strip_rgba) return;
+    int pt = daypart();
+    bool rain = raining();
+    float sx, sy, mx, my;
+    sky_xy(sky_now[0], sky_now[1], where[0], w, &sx, &sy);
+    sky_xy(sky_now[2], sky_now[3], where[0], w, &mx, &my);
+    afx_sky(F->sand_seed, pt, rain, sx, sy, mx, my, (float)sky_now[4],
+            sky_waxing == (where[0] >= 0), F->mound, MOUND_CELL);
+    bool lit_on = !rain && (pt == NIGHT ? my - MOON_R : sy - SUN_R) < h;
+    float lit_x = pt == NIGHT ? mx : sx;
+    for (int i = 0; i < F->nent; i++) {
+        float x = F->nx[F->ent[i][0]];
+        afx_surface(x, surface_y(x), 8, 0, rain ? 2 : 1);
     }
     for (int i = 0; i < F->ncrumbs; i++) {
         Crumb *c = &F->crumbs[i];
-        float x = c->x - GX0, y = surface_y(c->x) - GY0 - 3;
-        uint32_t col = food_rgb(c->kind);
         float r = c->kind != STRAWBERRY ? 3 + fminf(4, c->left * 0.6f) : 4 + fminf(6, c->left * 0.45f);
-        x *= 2; y *= 2; r *= 2;
-        if (c->kind == STRAWBERRY) {
-            const float heart[12] = { x - r, y - r * 0.5f, x - r * 0.6f, y - r, x, y - r * 0.85f, x + r * 0.6f, y - r, x + r, y - r * 0.5f, x, y + r * 0.9f };
-            k_poly(d, heart, 6, col); k_poly_outline(d, heart, 6, 0x96141eu);
-            for (int k = 0; k < 7; k++) {
-                float sx = x + ((k * 37) % 11 - 5) * r / 7, sy = y - r * 0.6f + ((k * 23) % 9) * r / 9;
-                k_ellipse(d, sx - 1.5f, sy - 2, sx + 1.5f, sy + 2, 0xffe68cu);
-            }
-            for (int k = -1; k <= 1; k++) {
-                const float leaf[6] = { x, y - r * 0.85f, x + k * r * 0.7f - 3, y - r * 1.25f, x + k * r * 0.7f + 3, y - r * 1.2f };
-                k_poly(d, leaf, 3, 0x3ca03cu);
-            }
-        } else if (!strcmp(FOODS[c->kind].kind, "sugar")) {
-            const float q[8] = { x - r, y, x, y - r, x + r, y - 1, x + 2, y + r / 2 };
-            k_poly(d, q, 4, col);
-            const float edge[6] = { x - r, y, x + 2, y + r / 2, x + r, y - 1 };
-            k_line(d, edge, 3, 2, 0xa8b9c0u);
-        } else {
-            uint32_t dark = k_rgb(k_r(col) > 60 ? k_r(col) - 60 : 0, k_g(col) > 60 ? k_g(col) - 60 : 0, k_b(col) > 60 ? k_b(col) - 60 : 0);
-            k_ellipse(d, x - r, y - r * 0.8f, x + r, y + r * 0.6f, col);
-            k_ellipse_outline(d, x - r, y - r * 0.8f, x + r, y + r * 0.6f, dark, 2);
-            if (!strcmp(FOODS[c->kind].kind, "seed")) { const float s2[4] = { x - r * 0.65f, y + 1, x + r * 0.6f, y - 2 }; k_line(d, s2, 2, 2, 0x825e34u); }
-            else if (!strcmp(FOODS[c->kind].kind, "apple")) k_ellipse(d, x - r * 0.8f, y - r * 0.75f, x + r * 0.8f, y, 0xffdeb1u);
-        }
+        afx_surface(c->x, surface_y(c->x), r, food_rgb(c->kind), 0);
     }
-    k_half(&strip2, &strip1);
-    kimg *img = &strip1, *mask = &stripm;
+    kimg strip = k_sub(&screen, GX0, GY0, w, h);
+    kimg *img = &strip, *mask = &stripm;
     memset(mask->a, 0, (size_t)w * h);
     /* top right: news, or an ant fact */
     const char *head, *body;
@@ -954,21 +726,19 @@ static void draw_strip(bool force)
         int bw = 392, bx0 = lit_on && lit_x > w / 2.0f ? 4 : w - bw - 4;
         char lines[3][96]; int nl = k_wrap(body, k_font(13, false), bw - 20, lines, 3);
         int bh = 26 + 17 * nl;
-        k_rrect_blend(img, bx0, 6, bx0 + bw - 1, 6 + bh - 1, 10, 0x141828u, 170);
+        k_rrect_blend(img, bx0, 6, bx0 + bw - 1, 6 + bh - 1, 10, 0x0c1824u, 207);
         k_rrect(mask, bx0, 6, bx0 + bw - 1, 6 + bh - 1, 10, 200);
         words(img, mask, bx0 + 10, 12, head, k_font(12, true), GOLD);
         for (int i = 0; i < nl; i++) words(img, mask, bx0 + 10, 29 + i * 17, lines[i], k_font(13, false), 0xf0f0fau);
     }
-    int sh = SURF - GY0;
-    for (int y = 0; y < sh; y++) {
-        memcpy(screen.px + (size_t)(GY0 + y) * screen.stride + GX0, img->px + (size_t)y * img->stride, (size_t)w * 4);
+    for (int y = 0; y < h; y++) {
         for (int x = 0; x < w; x++) {
             uint32_t p = img->px[(size_t)y * img->stride + x]; uint8_t *o = strip_rgba + ((size_t)y * w + x) * 4;
             o[0] = (uint8_t)k_r(p); o[1] = (uint8_t)k_g(p); o[2] = (uint8_t)k_b(p); o[3] = mask->a[(size_t)y * w + x];
         }
     }
-    afx_show(GX0, GY0, w, sh);
-    afx_overlay(GX0, GY0, w, sh, strip_rgba);
+    afx_show(GX0, GY0, w, h);
+    afx_overlay(GX0, GY0, w, h, strip_rgba);
     draw_bar(true, false);
 }
 
@@ -980,7 +750,7 @@ static void draw_bar(bool to_screen, bool force)
     char clock[16], status[64], key[100];
     snprintf(clock, sizeof clock, "%d:%02d %s", lt.hour % 12 ? lt.hour % 12 : 12, lt.min, lt.hour >= 12 ? "PM" : "AM");
     int n = snprintf(status, sizeof status, "Day %d  \xC2\xB7  %d ants", days, F->workers + 1);
-    if (F->nbrood) snprintf(status + n, sizeof status - (size_t)n, "  \xC2\xB7  %d babies", F->nbrood);
+    if (F->nbrood) snprintf(status + n, sizeof status - (size_t)n, "  \xC2\xB7  %d %s", F->nbrood, F->nbrood == 1 ? "baby" : "babies");
     bool keyed = colors_on();
     snprintf(key, sizeof key, "%s|%s|%d", clock, status, keyed);
     if (!force && !strcmp(key, bar_shown)) return;
@@ -1014,18 +784,9 @@ static void draw_bar(bool to_screen, bool force)
 }
 
 /* ---- the farm on the screen */
-static bool set_dirt(bool night_)
-{
-    if ((int)night_ == dirt_night) return false;
-    dirt_night = night_;
-    afx_sand(GX0, SURF, GX1, GY1, at_night(TUNNEL, night_), at_night(RIM, night_));
-    afx_night(night_);
-    return true;
-}
-
 static void draw_all(void)
 {
-    sand_picture(F->sand_seed);
+    afx_soil(F->sand_seed, F->has_stone ? (int)F->stone[0] : 0, F->has_stone ? (int)F->stone[1] : -1, daypart());
     carve_all();
     settle_surface();
     strip_dirty = true; draw_strip(true);
@@ -1048,26 +809,48 @@ static void pantry_spot(float out[2])
     out[1] = y - (float)uni(0, height);
 }
 
+/* A new colony already has paths to its three working chambers. Sample
+   bends at the same spacing as later digs, so any stretch can branch. */
+static int gallery(int start, float x, float y)
+{
+    float dx = x - F->nx[start], dy = y - F->ny[start], length = hypotf(dx, dy);
+    float bend = (float)uni(-17, 17), phase = (float)uni(0, TAU);
+    int steps = (int)ceilf(length / STEP), prev = start;
+    for (int j = 1; j <= steps; j++) {
+        float t = (float)j / steps;
+        float offset = sinf((float)PI * t) * (bend + 8 * sinf(phase + length * t / 18)
+                                              + 2 * sinf(length * t / 6)) / length;
+        int n = add_node(F->nx[start] + dx * t - dy * offset, F->ny[start] + dy * t + dx * offset, TUNNEL_R);
+        link_(prev, n);
+        prev = n;
+    }
+    return prev;
+}
+
 static void new_farm(bool draw)
 {
     farm_reset();
-    start_entrance((float)uni(300, 500), false);
-    F->tips[0].left = (float)uni(120, 170);
-    sand_picture(F->sand_seed);
-    for (int i = 0; i < 200 && F->ntips; i++) {
-        Tip *t = &F->tips[0];
-        if (!dig(t, 0)) tip_remove(t->id);
-        Room *q = room(R_QUEEN);
-        if (q && q->k >= 1) break;
-    }
+    start_entrance((float)uni(348, 452), false);
     F->ntips = 0;
-    Room *q = room(R_QUEEN);
-    if (!q) {                                                  /* (never: the first tip is forced to make one) */
-        q = &F->rooms[F->nrooms++];
-        *q = (Room){ F->ent[0][1], R_QUEEN, 26, 13, 1 };
+    int entry = F->ent[0][1];
+    float x = F->nx[entry], side = F->stone[0] < W/2 ? -1 : 1;
+    for (int i = 0; i < MOUND_N; i++) {
+        float u = (i*MOUND_CELL - x)/23;
+        F->mound[i] = 9*expf(-u*u);
     }
+    int fork = gallery(entry, x + side * (float)uni(5, 35), (float)uni(133, 151));
+    int lower = gallery(fork, x - side * (float)uni(15, 50), (float)uni(199, 225));
+    int queen_node = gallery(lower, x + side * (float)uni(28, 88), (float)uni(285, 322));
+    int nursery = gallery(lower, W/2 - side * (float)uni(180, 252), (float)uni(246, 287));
+    int pantry = gallery(fork, W/2 + side * (float)uni(192, 255), (float)uni(160, 185));
+    F->rooms[F->nrooms++] = (Room){ queen_node, R_QUEEN, 41, 18, 1 };
+    F->rooms[F->nrooms++] = (Room){ nursery, R_NURSERY, 36, 16, 1 };
+    F->rooms[F->nrooms++] = (Room){ pantry, R_PANTRY, 32, 14, 1 };
+    for (int i = 0; i < F->nrooms; i++) F->nr[F->rooms[i].node] = F->rooms[i].rx;
     Tip *t = tip_new();
-    t->node = q->node; t->heading = rnd() < 0.5 ? 0.3f : (float)PI - 0.3f; t->left = 90; t->then_room = true; t->chain[0] = q->node; t->nchain = 1;
+    t->node = gallery(queen_node, x - side * (float)uni(58, 99), (float)uni(339, 367));
+    t->heading = side < 0 ? 0.3f : (float)PI - 0.3f;
+    t->left = 90; t->then_room = true; chain_add(t, t->node);
     for (int i = 0; i < 3; i++) { float s[2]; pantry_spot(s); F->pantry[F->npantry++] = (Food){ s[0], s[1], FOODS[0].rgb }; }
     farm_save();
     if (draw) { draw_all(); make_ants(); }
@@ -1094,7 +877,6 @@ static void ant_init(Ant *a, int role, int node, float x, float y, const char *n
     a->way = way; a->cap = cap;
     a->role = role; a->node = node; a->x = x; a->y = y; snprintf(a->name, sizeof a->name, "%s", name);
     a->ang = (float)uni(0, 6.28); a->phase = (float)uni(0, 6.28);
-    a->seed = (float)(rnd() * 100);
     a->kind = role == QUEEN ? 1 : role == GUARD ? -1 : 0;
 }
 
@@ -1119,9 +901,13 @@ static void make_ants(void)
     for (int i = 0; i < F->workers && i < F->ncrew && nants < MAX_ANTS; i++) {
         int role = F->crew[i].role, n;
         if (role == GUARD) n = F->ent[0][0];
-        else { int k = rr(0, F->nent + 1); n = k < F->nent ? F->ent[k][1] : q->node; }
+        else n = NS + (i - 1) * (F->n - NS) / (F->workers > 1 ? F->workers - 1 : 1);
         Ant *a = &ants[nants++];
         ant_init(a, role, n, F->nx[n], F->ny[n], F->crew[i].name);
+        if (role != GUARD && F->deg[n]) {
+            int next = F->adj[n][0];
+            a->ang = atan2f(F->ny[next] - a->y, F->nx[next] - a->x);
+        }
         a->wait = (float)uni(0, 3);
     }
 }
@@ -1146,7 +932,7 @@ static Then act(int what, int ref) { return (Then){ what, 0, ref, 0, 0 }; }
 static void room_point(const Room *r, float spread, float out[2])
 {
     int n = r->node; float k = fmaxf(0.3f, r->k);
-    out[0] = F->nx[n] + (float)uni(-1, 1) * r->rx * k * spread; out[1] = F->ny[n] + r->ry * k * 0.45f;
+    out[0] = F->nx[n] + (float)uni(-1, 1) * r->rx * k * spread; out[1] = F->ny[n] + r->ry * k * .45f;
 }
 
 static bool outside(const Ant *a) { return a->y < SURF + 2; }
@@ -1275,8 +1061,26 @@ static void decide(Ant *a)
     bool nt = night();
     ktm lt; k_local(k_wall(), &lt); int hour = lt.hour;
     if ((nt && a->role != NURSE && rnd() < 0.7) || (nt && rnd() < 0.35)) {             /* (they sleep together, near the queen) */
-        Room *q = room(R_QUEEN); float p[2]; Then t = rest(uni(15, 40)); room_point(q, 0.85f, p);
-        walk_to(a, q->node, t, p, 1); return;
+        /* Rest around the chamber and along its approaches, leaving the queen visible. */
+        Room *q = room(R_QUEEN);
+        Then sleep = rest(uni(15, 40));
+        int slot = (int)(a - ants);
+        if (slot > 0) slot--;  /* the guard keeps watch */
+        if (slot >= 4 && F->deg[q->node]) {
+            int prev = q->node, n = F->adj[prev][slot % F->deg[prev]];
+            int steps = 8 + ((slot - 4) / F->deg[prev] % 4) * 7;
+            for (int i = 0; i < steps && F->deg[n] == 2; i++) {
+                int next = F->adj[n][F->adj[n][0] == prev];
+                if (next < NS || F->ny[next] < SURF + 15) break;
+                prev = n; n = next;
+            }
+            walk_to(a, n, sleep, NULL, 0);
+        } else {
+            float p[] = { F->nx[q->node] + q->rx * (slot % 2 ? -.57f : .57f),
+                          F->ny[q->node] + q->ry * (slot < 2 ? -.85f : .57f) };
+            walk_to(a, q->node, sleep, p, 1);
+        }
+        return;
     }
     if (a->helping) {
         if (live(a->helping) && !raining()) { fetch(a, crumb_by_id(a->helping)); return; }
@@ -1524,13 +1328,14 @@ static void step_ant(Ant *a, float dt, float spd)
     }
     if (!walking(a)) { if (a->then.what) arrive(a); else decide(a); return; }
     float tx = a->way[a->wi][0], ty = a->way[a->wi][1], dx = tx - a->x, dy = ty - a->y, dist = hypotf(dx, dy), go = spd * dt;
+    if (dist > .5f && dx * cosf(a->ang) + dy * sinf(a->ang) < 0) go *= .2f;
     if (dist <= go) { a->x = tx; a->y = ty; a->wi++; }
     else { a->x += dx / dist * go; a->y += dy / dist * go; }
     if (dist > 0.5f) {
         float target = atan2f(dy, dx), diff = (float)(pymod(target - a->ang + PI, 2 * PI) - PI);
-        a->ang += diff * fminf(1.0f, dt * 10);
+        a->ang += clampf(diff * fminf(1.0f, dt * 10), -dt * 11, dt * 11);
     }
-    a->phase += go * 0.55f;
+    a->phase += fminf(go, dist) * 0.55f;
     if (a->carry == 2 && a->crumb && (!a->has_laid || hypotf(a->x - a->laid[0], a->y - a->laid[1]) > 9)) {   /* (a scent trail home) */
         int i = (trail_h + trail_n) % TRAIL_MAX;
         trail[i].x = a->x; trail[i].y = a->y; trail[i].t = now;
@@ -1787,12 +1592,12 @@ static void draw_frame(void)
     }
     Ant *top = news.on && now < news_until ? news.ant : NULL;
     afx_ant(queen.x, queen.y, queen.ang, queen.phase, ANT_SIZE, 0, 0, 1);
-    if (top == &queen) afx_style(0, 0, 1);
+    afx_style(colors ? GOLD : 0, 0, top == &queen);
     for (int pass = 0; pass < 2; pass++)                         /* (the one ringed on top) */
         for (int i = 0; i < nants; i++) {
             Ant *a = &ants[i];
             if ((a == top) != pass) continue;
-            afx_ant(a->x + 0.8f * sinf((float)(now * 3) + a->seed) * (walking(a) ? 1 : 0), a->y, a->ang, a->phase, ANT_SIZE, a->carry, a->carry_rgb, a->kind);
+            afx_ant(a->x, a->y, a->ang, a->phase, ANT_SIZE, a->carry, a->carry_rgb, a->kind);
             afx_style(colors ? ROLE_COLORS[a->role] : 0, a->has_born ? (float)(1 - (now - a->born) / CALLOW_SECS) : 0, a == top);
             if (a->role == GUARD && now < a->greeting_until) {
                 float x = a->x + cosf(a->ang) * 9 * ANT_SIZE / 1.25f, y = a->y + sinf(a->ang) * 9 * ANT_SIZE / 1.25f - 6;
@@ -1800,11 +1605,7 @@ static void draw_frame(void)
             }
         }
     if (event.on && event.kind == EV_BEETLE) afx_ant(event.x, surface_y(event.x) - LIFT - 1, event.dir > 0 ? 0 : (float)PI, event.phase, 1.4f, 0, 0, 12);
-    if (event.on && event.kind == EV_RAIN)
-        for (int i = 0; i < 48; i++) {
-            float x = GX0 + 8 + (float)fmod(i * 157.3, GX1 - GX0 - 16), y = GY0 + 4 + (float)fmod(now * 230 + i * 53.7, SURF - GY0 - 12);
-            afx_ant(x + 0.2f * (y - GY0), y, 0, 0, 1, 0, 0, 11);
-        }
+    if (raining()) afx_rain(now);
     int keep = 0;
     for (int i = 0; i < nsparkles; i++) if (now - sparkles[i].t < SPARKLE_SECS) sparkles[keep++] = sparkles[i];
     nsparkles = keep;
@@ -1839,12 +1640,11 @@ int antfarm_main(void)
     if (afx_open((e = getenv("ANT_FB")) && *e ? e : "/dev/fb0") != 0) { printf("antfarm: couldn't open the screen\n"); return 1; }
     afx_rotate(kp_rotated());                                   /* (the screen upside down: Device settings > Display) */
     screen = k_view(afx_background(), W, H, W);
-    afx_sand(GX0, SURF, GX1, GY1, TUNNEL, RIM);
+    afx_sand(GX0, SURF, GX1, GY1);
     fact_i = rr(0, NFACTS); fact_at = now_();
     event_at = now_() + uni(EVENT_EVERY[0], EVENT_EVERY[1]);
     place();
     part = daypart();
-    set_dirt(part == NIGHT);
     food_kind = rr(0, 8);
     food_at = now_() + uni(FOOD_SOON[0], FOOD_SOON[1]);
     saved_at = now_();
@@ -1867,8 +1667,8 @@ int antfarm_main(void)
         ktm lt; k_local(k_wall(), &lt);
         int pt = daypart(); bool nt = pt == NIGHT;
         float spd = speed() * (nt ? 0.6f : 1.0f);
-        if (set_dirt(nt)) draw_all();                           /* (night falls, or day breaks: the dirt too) */
         if (pt != part) {
+            draw_all();
             if (pt == DAY) say("GOOD MORNING!", "The sun is up. The ants wake up, and the foragers go out to look for breakfast.", NULL, false);
             else if (pt == DUSK && part == DAY) say("GOOD EVENING", "It's getting dark. Soon the ants will snuggle up together for the night.", NULL, false);
             else if (nt) say("NIGHT-NIGHT", "Most of the ants sleep close to the queen. A few nurses stay up to look after the babies.", &queen, false);

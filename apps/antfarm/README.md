@@ -1,18 +1,20 @@
 # Ant farm
 
-One of the [apps](../../docs/apps.md): a colony in a glass farm that digs, forages and grows, day
-after day. The diggers dig tunnels and rooms (the queen's, a nursery, a pantry, more as they go) a
-grain at a time, and carry the sand up to the hill by the way in, which grows; the queen lays eggs,
-nurses look after them, and eggs become larvae, then pupae, then new ants, while there's food in the
-pantry. The farm is kept (`APP_DATA/farm.json`, saved every minute), so it's a little further on each
-day: it's full after two or three days, and then a new farm can be started. The sun and the moon are
-where they really are: they rise on the left (the east), cross the sky and set behind the hills on the
-right, low in winter and high in summer, and the moon shows its real shape (the place is the time zone's
-city). Day, dusk and night follow the sun: at night the sky goes dark and the ants slow down.
+One of the [apps](../../docs/apps.md). A new colony starts with a branching nest, a queen’s chamber,
+a nursery, a pantry and a small mound. Diggers expand the nest a grain at a time and carry sand to
+the mound. The queen lays eggs and nurses look after them. With food in the pantry, eggs become
+larvae, then pupae, then new ants. The clock keeps the farm in `APP_DATA/farm-c.bin` and the Python
+preview uses `APP_DATA/farm.json`. Existing farms keep their tunnels and rooms. A farm fills up over
+two or three days and then a new one can be started.
 
-Every ant has a name and a job, and with **colour-coded ants** (on by default; Settings) its job's colour:
-diggers orange, foragers green, nurses pink, the guard red (a broad head, at the first entrance); the queen
-wears a crown. Every ant has a pale rim to stand out against the tunnels.
+The time zone’s city determines where the sun and moon appear in the sky. The moon shows its
+current phase. The light changes at dusk, and the ants slow down at night.
+
+The ants walk in profile above ground. Underground you can see their six legs, jointed antennae
+and the highlights on their shells as they turn. Every ant has a name and a job. With **colour-coded
+ants** on, diggers have orange abdomens, foragers green, nurses pink and the guard red. The queen
+wears a crown. This is the default. Turn colour coding off in Settings for natural shell colours
+and a queen you can recognise by her longer abdomen.
 
 The farm fills the screen, but for a bar along the bottom: the time, big enough to read across the room,
 on the left; the day, how many ants (and babies) and the colour key on the right.
@@ -44,7 +46,7 @@ facts, colours, a new farm; Device settings, Apps). Settings are in `APP_DATA/an
 | `facts.py` | ant facts; the jobs and their colours; the foods; the ants' names |
 | `astro.py` | where the sun and the moon are (the same file in `sky`) |
 | `appkit.py` | what the kids' apps share (the same file in `sky`, `origami` and `aquarium`) |
-| `fx/antfx.c` | the per-frame drawing (ctypes): ants (legs stepping, a pale rim, their job's colour), eggs, larvae, pupae and food, scent, rings, sparkles, rain, the beetle; the sky's words kept over the ants; tunnels carved into the sand |
+| `fx/antfx.c` | Shared renderer for soil layers, roots and stones, tunnel depth and lighting, sky and plants, insects, food and events. Terrain is drawn when the farm loads or the light changes. Digging updates the affected wall and floor pixels. |
 | `tools/snap.py` | pictures of it on a desktop, on simulated time (`ANT_BROOD_X=20`: the brood grows faster) |
 
 On a Mac: `tools/preview/preview.py antfarm --native` (the C app; without `--native`, antfarm.py), or `python3 apps/antfarm/tools/snap.py OUT 5 600` for PNGs

@@ -19,7 +19,6 @@
 #define S1 200                                   /* the shelves (the balls' centres): top row, bottom row */
 #define S2 400
 #define RGB(r, g, b) ((uint32_t)((r) << 16 | (g) << 8 | (b)))
-#define WALL RGB(228, 232, 226)
 #define NIGHT RGB(22, 28, 50)
 
 typedef struct Item Item;

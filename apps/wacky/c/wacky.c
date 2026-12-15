@@ -17,6 +17,7 @@
 #include "kit_port.h"
 #include "kfx.h"
 #include "parts.h"
+#include "../fx/workshop.h"
 
 #define W KIT_W
 #define H KIT_H
@@ -50,7 +51,7 @@ enum { BUILD, READY, RUN, DONE, CLEAR };
 
 static krng R;
 static kconf conf, device;
-static kimg screen, bg;                         /* (bg: what's behind the moving parts now: the wall, the fixed parts, lit or dark) */
+static kimg screen, bg;                         /* bg holds the unoccupied workshop cabinet. */
 static khold hold;
 static volatile int quit_;
 void wacky_stop(void) { quit_ = 1; }
@@ -81,30 +82,20 @@ static double build_secs(void)
 static double build_each(void) { return build_secs() / nitems; }
 
 /* ---- pictures */
-/* (drawn again each time, not kept: a whole picture less, for a microcontroller) */
-static void wall_picture(kimg *wall)
-{
-    k_fill(wall, WALL);
-    for (int x = 0; x < W; x += 20) k_rect(wall, x, 0, x, H - 1, RGB(216, 222, 216));
-    for (int y = 0; y < H; y += 20) k_rect(wall, 0, y, W - 1, y, RGB(216, 222, 216));
-    for (int x = 0; x < W; x += 100) k_rect(wall, x, 0, x, H - 1, RGB(204, 212, 206));
-    for (int y = 0; y < H; y += 100) k_rect(wall, 0, y, W - 1, y, RGB(204, 212, 206));
-}
-
-/* the wall with the first n items' fixed parts on it (dark: at night) into bg */
-static void compose(int n)
-{
-    wall_picture(&bg);
-    for (int i = 0; i < n; i++) if (items[i].layer.px) k_paste_layer(&bg, &items[i].layer, items[i].layer_box[0], items[i].layer_box[1]);
-    if (!lit) k_toward(&bg, NIGHT, 0.55f);
-}
-
+/* Keep the bare cabinet cached. Rebuild only the area touched by the
+   new or departing part, including any neighbouring shadows. */
 static void show_bg(const int *box)
 {
-    if (box) {
-        kimg d = k_sub(&screen, box[0], box[1], box[2] - box[0], box[3] - box[1]), s = k_sub(&bg, box[0], box[1], d.w, d.h);
-        k_paste(&d, &s, 0, 0); kfx_dirty(box[0], box[1], d.w, d.h);
-    } else { k_paste(&screen, &bg, 0, 0); kfx_dirty(0, 0, W, H); }
+    int x = box ? box[0] : 0, y = box ? box[1] : 0;
+    int w = box ? box[2] - x : W, h = box ? box[3] - y : H;
+    kimg d = k_sub(&screen, x, y, w, h), src = k_sub(&bg, x, y, w, h);
+    k_paste(&d, &src, 0, 0);
+    for (int i = 0; i < built; i++) {
+        const Item *it = &items[i];
+        if (it->layer.px) k_paste_layer(&d, &it->layer, it->layer_box[0] - x, it->layer_box[1] - y);
+    }
+    if (!lit) k_toward(&d, NIGHT, 0.55f);
+    kfx_dirty(x, y, w, h);
     shown.ok = false;
 }
 
@@ -153,7 +144,7 @@ static void new_machine(void)
     lit = !night();
     plan_run();                                                       /* (where everything stands, before the run too) */
     phase = BUILD; phase_at = k_now(); built = 0; npoofs = 0;
-    compose(0); show_bg(NULL);
+    show_bg(NULL);
     kfx_light_k(lit ? 1.0f : 0.5f, NIGHT);
 }
 
@@ -161,7 +152,7 @@ static void set_lit(bool l)
 {
     if (l == lit) return;
     lit = l;
-    compose(phase == BUILD || phase == CLEAR ? built : nitems); show_bg(NULL);
+    show_bg(NULL);
     kfx_light_k(lit ? 1.0f : 0.5f, NIGHT);
 }
 
@@ -201,20 +192,22 @@ static void draw_top(void)
     snprintf(shown.head, sizeof shown.head, "%s", head); snprintf(shown.body, sizeof shown.body, "%s", body);
     kimg d = k_sub(&screen, HEAD[0], HEAD[1], HEAD[2] - HEAD[0], HEAD[3] - HEAD[1]), src = k_sub(&bg, HEAD[0], HEAD[1], d.w, d.h);
     k_paste(&d, &src, 0, 0);
-    uint32_t ink = lit ? RGB(40, 50, 70) : RGB(200, 206, 220);
+    if (!lit) k_toward(&d, NIGHT, 0.55f);
+    uint32_t ink = lit ? 0xfff4d6 : 0xd2ddef;
     char s[200]; snprintf(s, sizeof s, "%d:%02d %s", lt.hour % 12 ? lt.hour % 12 : 12, lt.min, lt.hour >= 12 ? "PM" : "AM");
-    k_text(&d, 6, -6, s, k_font(54, true), ink, "la");
-    snprintf(s, sizeof s, "Wacky machine no. %d  \xC2\xB7  job: %s", machine_no, items[nitems - 1].goal);
-    k_text(&d, 9, 60, s, k_font(13, true), mixc(ink, RGB(128, 128, 128), 0.3), "la");
+    k_text(&d, 24, -4, s, k_font(54, true), ink, "la");
+    snprintf(s, sizeof s, "Machine %02d   \xC2\xB7   %s", machine_no, items[nitems - 1].goal);
+    k_text(&d, 25, 55, s, k_font(13, true), 0xeac48e, "la");
     hold.kept = false; hold.shown = -1;
     kfx_dirty(HEAD[0], HEAD[1], d.w, d.h);
     d = k_sub(&screen, CARD[0], CARD[1], CARD[2] - CARD[0], CARD[3] - CARD[1]); src = k_sub(&bg, CARD[0], CARD[1], d.w, d.h);
     k_paste(&d, &src, 0, 0);
+    if (!lit) k_toward(&d, NIGHT, 0.55f);
     char lines[3][96]; const kfont *f = k_font(13, false);
-    int n = k_wrap(body, f, d.w - 24, lines, 3), bottom = 26 + 16 * n;
-    k_rrect_blend(&d, 0, 0, d.w - 1, bottom < d.h - 1 ? bottom : d.h - 1, 10, RGB(34, 44, 66), 220);
-    k_text(&d, 12, 5, head, k_font(13, true), RGB(250, 200, 90), "la");
-    for (int i = 0; i < n; i++) k_text(&d, 12, 22 + i * 16, lines[i], f, RGB(240, 244, 252), "la");
+    int n = k_wrap(body, f, d.w - 56, lines, 3);
+    int y = 8 + (3 - n) * 5;
+    k_text(&d, 27, y - 2, head, k_font(13, true), 0xffc462, "la");
+    for (int i = 0; i < n; i++) k_text(&d, 27, y + 16 + i * 16, lines[i], f, 0xfff6e7, "la");
     kfx_dirty(CARD[0], CARD[1], d.w, d.h);
 }
 
@@ -240,7 +233,7 @@ static void step(float dt)
         int n = (int)(el / each) + 1; if (n > nitems) n = nitems;
         while (built < n) {
             Item *it = &items[built++];
-            compose(built); show_bg(it->layer_box); poof(it, now);
+            show_bg(it->layer_box); poof(it, now);
         }
         if (el > nitems * each) { phase = READY; phase_at = now; }
     } else if (phase == READY && el > READY_SECS) { phase = RUN; phase_at = now; }
@@ -251,7 +244,7 @@ static void step(float dt)
         int n = nitems - (int)(el / CLEAR_EACH) - 1; if (n < 0) n = 0;
         while (built > n) {
             Item *it = &items[--built];
-            compose(built); show_bg(it->layer_box); poof(it, now);
+            show_bg(it->layer_box); poof(it, now);
         }
         if (n == 0 && el > nitems * CLEAR_EACH + 0.6) new_machine();
     }
@@ -267,6 +260,7 @@ static void step(float dt)
 static void draw(double now)
 {
     kfx_clear();
+    wk_seconds(k_wall());
     double t = phase == RUN ? now - phase_at : phase == DONE ? 1e6 : NONE;
     int n = phase == BUILD || phase == CLEAR ? built : nitems;
     for (int i = 0; i < n; i++) { items[i].now = now; item_draw(&items[i], t); }
@@ -320,6 +314,7 @@ int wacky_main(void)
     screen = kfx_screen();
     bg = k_new(W, H);
     if (!bg.px) { printf("wacky: no memory\n"); return 1; }
+    wk_wall(bg.px);
     hold.shown = -1;
     fact_i = k_randrange(&R, 0, NFACTS);
     new_machine();
