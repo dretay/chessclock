@@ -20,12 +20,9 @@ W, H = appkit.W, appkit.H
 _, DATA, PICKER, DEVICE = appkit.paths(str(HERE))
 DEVICE_CONF = str(Path(DATA).resolve().parent / "device.conf")
 
-INK = "#151823"
-PANEL = "#242334"
 WHITE = "#fff5df"
 MUTED = "#c7ccc9"
 GOLD = "#ffcf75"
-TEAL = "#84d6ca"
 
 GOALS = ("lock", "bank", "shower", "spell")         # (fx/pinballfx.c's enum, in this order)
 EFFECTS = ("streaks", "confetti", "bubbles", "embers", "snow")
@@ -92,58 +89,8 @@ def target_centers(x, y, direction):
     return [(x + offset * direction, y + offset // 3) for offset in (-18, 0, 18)]
 
 
-def rail(d, coords, radius, color):
-    x, y, xx, yy = coords
-    width = radius * 2
-    d.line(coords, fill=color, width=width)
-    for cx, cy in ((x, y), (xx, yy)):
-        d.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=color)
-
-
 def disk(d, x, y, radius, color):
     d.ellipse((x - radius, y - radius, x + radius, y + radius), fill=color)
-
-
-def screw(d, x, y):
-    disk(d, x, y + 1, 4, "#141624")
-    disk(d, x, y, 3, "#d6ae7e")
-    d.line((x - 2, y + 1, x + 2, y - 1), fill="#4d3431")
-
-
-def raised_ramp_picture(d, x, y, direction):
-    x0, y0, cx, cy, x1, y1, height = raised_ramp(x, y, direction)
-    deck, ground = [], []
-    for i in range(17):
-        t = i / 16
-        u = 1 - t
-        px = round(u * u * x0 + 2 * u * t * cx + t * t * x1)
-        py = round(u * u * y0 + 2 * u * t * cy + t * t * y1)
-        ground.append((px, py))
-        deck.append((px, py - round(4 * height * t * u)))
-    d.line([(px + 3, py + 4) for px, py in ground], fill="#183034", width=12)
-    for i in (4, 8, 12):
-        px, py = deck[i]
-        floor = ground[i][1]
-        d.line((px, py, px, floor + 3), fill="#24313d", width=7)
-        d.line((px - 1, py, px - 1, floor + 2), fill="#c19165", width=2)
-        disk(d, px, floor + 3, 4, "#634b48")
-    wires = [[], []]
-    for i, (px, py) in enumerate(deck):
-        ax, ay = deck[max(0, i - 1)]
-        bx, by = deck[min(i + 1, len(deck) - 1)]
-        length = math.hypot(bx - ax, by - ay)
-        nx, ny = (ay - by) / length, (bx - ax) / length
-        for wire, offset in zip(wires, (-6, 6)):
-            wire.append((round(px + nx * offset), round(py + ny * offset)))
-        if i % 2 == 0:
-            d.line((wires[0][-1], wires[1][-1]), fill="#bd956d", width=3)
-    for wire in wires:
-        d.line(wire, fill="#33464b", width=5, joint="curve")
-        d.line([(px, py - 1) for px, py in wire], fill="#e7d3ac", width=2, joint="curve")
-    for px, py in (deck[0], deck[-1]):
-        screw(d, px, py + 4)
-    d.line(((x0 - 7 * direction, y0 - 4), (x0 - 3 * direction, y0),
-            (x0 - 7 * direction, y0 + 4)), fill=TEAL, width=2)
 
 
 def mix(a, b, t):
@@ -154,63 +101,6 @@ def mix(a, b, t):
 
 def lighter(color, t): return mix(color, "#ffffff", t)
 def darker(color, t): return mix(color, "#000000", t)
-
-
-def part_picture(d, kind, x, y, direction, look):
-    if kind == "Bumper":
-        main, glow = look["bumper"], look["glow"]
-        disk(d, x + 3, y + 6, 19, "#11212b")
-        for offset, radius, color in ((2, 18, darker(main, 0.5)), (0, 17, main),
-                                      (-2, 14, lighter(main, 0.3)), (-2, 11, darker(main, 0.55)),
-                                      (-3, 9, darker(main, 0.3)), (-3, 4, glow)):
-            disk(d, x, y + offset, radius, color)
-        d.arc((x - 15, y - 17, x + 15, y + 13), 195, 325, fill=lighter(glow, 0.5), width=2)
-        for dx in (-10, 10):
-            disk(d, x + dx, y + 6, 2, lighter(glow, 0.5))
-    elif kind == "Bonus pad":
-        main = look["pad"]
-        disk(d, x, y + 1, 19, darker(main, 0.7))
-        disk(d, x, y, 17, lighter(main, 0.3))
-        disk(d, x, y, 15, main)
-        d.arc((x - 14, y - 14, x + 14, y + 14), 185, 335, fill=lighter(main, 0.65), width=2)
-        d.polygon(((x, y - 10), (x + 8, y), (x, y + 10), (x - 8, y)), fill=lighter(main, 0.62))
-        d.polygon(((x, y - 7), (x + 4, y), (x, y + 4), (x - 4, y)), fill=lighter(main, 0.9))
-    elif kind == "Spinner":
-        main = look["spinner"]
-        disk(d, x + 2, y + 4, 16, "#152136")
-        disk(d, x, y, 15, main)
-        disk(d, x, y, 13, darker(main, 0.55))
-        d.line((x - 12, y + 2, x + 12, y + 2), fill=darker(main, 0.75), width=5)
-        d.line((x - 12, y, x + 12, y), fill=lighter(main, 0.5), width=4)
-        disk(d, x, y, 3, WHITE)
-    elif kind == "Targets":
-        main = look["target"]
-        centers = target_centers(x, y, direction)
-        rail(d, (*centers[0], *centers[-1]), 7, darker(main, 0.7))
-        for cx, cy in centers:
-            d.rounded_rectangle((cx - 7, cy - 6, cx + 7, cy + 10), radius=3, fill=darker(main, 0.35))
-            d.rounded_rectangle((cx - 7, cy - 8, cx + 7, cy + 6), radius=3,
-                                fill=main, outline=lighter(main, 0.5))
-            d.line((cx - 3, cy + 1, cx + 3, cy + 1), fill=darker(main, 0.25), width=2)
-    elif kind == "Raised ramp":
-        raised_ramp_picture(d, x, y, direction)
-    elif kind == "Slingshot":
-        main = look["sling"]
-        points = slingshot(x, y, direction)
-        d.polygon([(px + 2, py + 4) for px, py in points], fill="#15232e")
-        d.polygon(points, fill=main, outline=mix(main, look["glow"], 0.6), width=2)
-        d.line((points[0], points[2]), fill=lighter(look["glow"], 0.5), width=3)
-        for px, py in points:
-            screw(d, px, py)
-    else:
-        main = look["guide"]
-        x0, y0, x1, y1 = guide_rail(x, y, direction)
-        rail(d, (x0 + 3, y0 + 5, x1 + 3, y1 + 5), 6, "#0d222c")
-        rail(d, (x0, y0, x1, y1), RAMP_RADIUS + 1, main)
-        rail(d, (x0, y0 - 1, x1, y1 - 1), 3, lighter(main, 0.3))
-        d.line((x0, y0 - 3, x1, y1 - 3), fill=lighter(main, 0.65), width=2)
-        for px, py in ((x0, y0), (x1, y1)):
-            screw(d, px, py)
 
 
 def guide_rail(x, y, direction):
@@ -598,22 +488,15 @@ def c_colors(theme):
 
 
 @lru_cache(maxsize=1)
-def cabinet(theme):
-    felt, trim = theme.felt, theme.trim
-    img = Image.new("RGB", (556, H), INK)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle((9, 8, 552, 472), radius=27, fill="#111822", outline="#795040", width=2)
-    d.rounded_rectangle((12, 10, 549, 467), radius=24, fill=trim, outline="#d79a68", width=2)
-    d.rounded_rectangle((17, 14, 544, 462), radius=20, outline="#f0c487", width=1)
-    d.rounded_rectangle((21, 18, 540, 457), radius=17, fill="#272230", outline="#7a4d45", width=2)
-
+def cabinet(fx, theme):
+    img = Image.new("RGB", (556, H), "#272230")
     outline = ((25, 72), (72, 23), (443, 23), (544, 89), (544, 443),
                (515, 458), (55, 458), (25, 420))
     mask = Image.new("L", img.size)
     ImageDraw.Draw(mask).polygon(outline, fill=255)
     surface = Image.new("RGB", img.size)
     art = ImageDraw.Draw(surface)
-    base = ImageColor.getrgb(felt)
+    base = ImageColor.getrgb(theme.felt)
     for y in range(H):
         light = 1.44 - 0.76 * y / H
         art.line((0, y, 555, y), fill=tuple(int(channel * light) for channel in base))
@@ -622,102 +505,54 @@ def cabinet(theme):
     theme.art(art)
     img.paste(surface, mask=mask)
 
-    aprons = (((26, 332), (217, 395), (166, 451), (52, 448), (26, 416)),
-              ((497, 328), (351, 395), (395, 451), (487, 448)))
-    for polygon in aprons:
-        d.polygon(polygon, fill="#262738", outline="#6a5863", width=2)
-    for side, pivot in ((1, 217), (-1, 351)):
-        for offset in (0, 8, 16):
-            d.line(((pivot - side * 139, 387 + offset),
-                    (pivot - side * 43, 412 + offset),
-                    (pivot - side * 57, 441 + offset // 3)),
-                   fill="#bb855e" if offset == 0 else "#705053", width=2)
-    d.rounded_rectangle((504, 131, 537, 449), radius=12, fill="#101e27", outline="#887166", width=2)
-    d.rounded_rectangle((509, 136, 533, 445), radius=9, fill="#2a4249", outline="#4f6268")
-    d.line((513, 149, 513, 429), fill="#6e8381", width=2)
-    d.line((529, 149, 529, 429), fill="#18282d", width=2)
-    for y in (169, 183, 197):
-        d.line(((516, y + 3), (521, y), (526, y + 3)), fill=TEAL, width=2)
-    for y in range(421, 442, 4):
-        d.line((516, y, 526, y), fill="#ca9a6c", width=2)
-
-    for coords in RAILS:
-        x, y, xx, yy = coords
-        rail(d, (x + 2, y + 4, xx + 2, yy + 4), 7, "#151c26")
-    for coords in RAILS:
-        x, y, xx, yy = coords
-        rail(d, coords, 5, "#9c6954")
-        d.line((x, y - 2, xx, yy - 2), fill="#e6b581", width=3)
-        d.line((x, y - 3, xx, yy - 3), fill="#ffdbac")
-    for x, y in ((25, 72), (72, 23), (443, 23), (544, 89), (25, 331), (497, 328), (497, 137)):
-        screw(d, x, y)
-
-    d.polygon(((271, 422), (296, 422), (306, 455), (260, 455)),
-              fill="#101823", outline="#66505c")
-    d.arc((260, 410, 305, 444), 295, 245, fill="#bd8e68", width=2)
-    d.line((253, 451, 313, 451), fill="#4d3441", width=3)
-    return img
+    pixels = ctypes.create_string_buffer(img.tobytes("raw", "BGRX"))
+    rails = (ctypes.c_float * 40)(*(x for segment in RAILS for x in segment))
+    fx.pfx_cabinet(pixels, rails, rgb(theme.trim), rgb(theme.look["glow"]), THEMES.index(theme))
+    return pixels.raw
 
 
+def rgb(c):
+    return int(c[1:], 16)
+
+
+KINDS = ("Raised ramp", "Spinner", "Targets", "Guide rail", "Bonus pad", "Bumper", "Slingshot")
+PAINT = ("glow", "spinner", "target", "guide", "pad", "bumper", "sling")
 INSERT_GAP = {"Bumper": 25, "Targets": 19, "Spinner": 21, "Raised ramp": 13}
 
 
-def shot_insert(d, theme, part):
-    """Lit arrows on the playfield pointing up at the featured shot (drawn under the parts)."""
-    kind, x, y, direction = part
-    if kind == "Raised ramp":
-        x, y = raised_ramp(x, y, direction)[:2]
-    if kind == "Targets":
-        centers = target_centers(x, y, direction)
-        d.rounded_rectangle((min(c[0] for c in centers) - 13, min(c[1] for c in centers) - 13,
-                             max(c[0] for c in centers) + 13, max(c[1] for c in centers) + 15),
-                            radius=8, fill=darker(theme.look["glow"], 0.62))
-    glow = theme.look["glow"]
-    top = y + INSERT_GAP[kind]
-    for k in range(3):
-        cy = top + 11 * k
-        d.polygon(((x, cy), (x + 9, cy + 9), (x + 5, cy + 9), (x, cy + 4), (x - 5, cy + 9), (x - 9, cy + 9)),
-                  fill=mix(glow, theme.felt, 0.25 + 0.25 * k))
+def board_picture(fx, theme, parts, shot=None):
+    """Pass the collider coordinates to the same renderer as the native game."""
+    pixels = ctypes.create_string_buffer(cabinet(fx, theme))
+    glow = rgb(theme.look["glow"])
 
+    def fixture(k, points, paint, letter=False):
+        shape = (ctypes.c_float * len(points))(*points)
+        fx.pfx_fixture(pixels, 556, k, shape, paint, glow, letter)
 
-def board_picture(theme, parts, shot=None):
-    image = cabinet(theme).copy()
-    draw = ImageDraw.Draw(image)
     if shot in parts:
-        shot_insert(draw, theme, shot)
-    letters = iter(theme.word)
-    for part in sorted(parts, key=lambda part: part[0] == "Raised ramp"):
-        part_picture(draw, *part, theme.look)
-        if part[0] == "Bonus pad" and theme.word:
-            _, x, y, _ = part
-            disk(draw, x, y, 12, darker(theme.look["pad"], 0.25))
-            draw.text((x, y), next(letters), font=appkit.font(17, True), fill=WHITE, anchor="mm")
-    return image
-
-
-SEGMENTS = (
-    (4, 0, 17, 0), (20, 3, 20, 16), (20, 22, 20, 35),
-    (4, 38, 17, 38), (1, 22, 1, 35), (1, 3, 1, 16), (4, 19, 17, 19),
-)
-DIGITS = ("012345", "12", "01346", "01236", "1256", "02356", "023456", "012",
-          "0123456", "012356")
-
-
-def time_display(d, clock):
-    hour = clock.tm_hour % 12 or 12
-    digits = f"{hour:2d}{clock.tm_min:02d}"
-    for x, digit in zip((47, 74, 116, 143), digits):
-        y = 182
-        lit = DIGITS[int(digit)] if digit != " " else ""
-        for j, (x0, y0, x1, y1) in enumerate(SEGMENTS):
-            coords = (x + x0, y + y0, x + x1, y + y1)
-            rail(d, coords, 2, "#ffbd69" if str(j) in lit else "#432d29")
-            if str(j) in lit:
-                d.line(coords, fill="#ffdfa2")
-    for y in (194, 209):
-        disk(d, 104, y, 2, "#ffbd69")
-    d.text((203, 216), "AM" if clock.tm_hour < 12 else "PM", font=appkit.font(13, True),
-           fill=GOLD, anchor="rs")
+        kind, x, y, direction = shot
+        if kind == "Raised ramp":
+            x, y = raised_ramp(x, y, direction)[:2]
+        fixture(7, (x, y+INSERT_GAP[kind]), 0)
+    letters = []
+    for kind, x, y, direction in sorted(parts, key=lambda part: part[0] == "Raised ramp"):
+        k = KINDS.index(kind)
+        shape = (x, y)
+        if kind == "Raised ramp":
+            shape = raised_ramp(x, y, direction)
+        elif kind == "Guide rail":
+            shape = guide_rail(x, y, direction)
+        elif kind in ("Targets", "Slingshot"):
+            path = target_centers if kind == "Targets" else slingshot
+            shape = [v for point in path(x, y, direction) for v in point]
+        elif kind == "Bonus pad":
+            letters.append((x, y))
+        fixture(k, shape, rgb(theme.look[PAINT[k]]), bool(theme.word))
+    img = Image.frombytes("RGB", (556, H), pixels.raw, "raw", "BGRX")
+    d = ImageDraw.Draw(img)
+    for pos, letter in zip(letters, theme.word):
+        d.text(pos, letter, font=appkit.font(17, True), fill=WHITE, anchor="mm")
+    return img
 
 
 class App:
@@ -725,9 +560,12 @@ class App:
         appkit.stop_splash()
         self.fx = appkit.KFx(str(HERE), "pinballfx", "PINBALL")
         self.f = self.fx.f
-        F, I = ctypes.c_float, ctypes.c_int
+        F, I, P = ctypes.c_float, ctypes.c_int, ctypes.c_void_p
         for name, args, result in (
             ("mfx_seg", [F] * 6, None), ("mfx_get", [I, I], F),
+            ("pfx_cabinet", [P, P, I, I, I], None),
+            ("pfx_fixture", [P, I, I, P, I, I, I], None),
+            ("pfx_console", [P] + [I]*8, None),
             ("pfx_table", [], None), ("pfx_flipper", [I, F, F], None),
             ("pfx_rollover", [F, F, I], None), ("pfx_pin", [F, F, F, F, I], None),
             ("pfx_ramp", [F] * 7, None), ("pfx_rides", [], I),
@@ -821,7 +659,7 @@ class App:
         self.panel_key = None
 
     def draw_board(self):
-        self.fx.blit(board_picture(self.theme, self.parts[:self.installed], self.shot), 0, 0)
+        self.fx.blit(board_picture(self.f, self.theme, self.parts[:self.installed], self.shot), 0, 0)
 
     def advance(self, dt):
         if self.replaying:
@@ -874,52 +712,33 @@ class App:
         if key == self.panel_key:
             return
         self.panel_key = key
-        img = Image.new("RGB", (W - 556, H), INK)
+        buf = ctypes.create_string_buffer(244 * H * 4)
+        self.f.pfx_console(buf, 244, rgb(theme.trim), rgb(theme.look["glow"]), clock.tm_hour, clock.tm_min,
+                           letters if theme.word else -1, self.balls, self.active)
+        img = Image.frombytes("RGB", (244, H), buf.raw, "raw", "BGRX")
         d = ImageDraw.Draw(img)
 
-        def label(x, y, text, size, fill=WHITE, bold=False, anchor="lt"):
-            d.text((x, y), text, fill=fill, font=appkit.font(size, bold), anchor=anchor)
+        def label(x, y, text, size, fill=WHITE, bold=False):
+            d.text((x, y), text, fill=fill, font=appkit.font(size, bold), anchor="mm")
 
-        d.rounded_rectangle((10, 10, 231, 467), radius=23, fill="#342937", outline="#9a6b55", width=2)
-        d.rounded_rectangle((15, 15, 226, 462), radius=18, fill=PANEL, outline="#573e49", width=2)
-        d.rounded_rectangle((24, 24, 217, 122), radius=10, fill=lighter(theme.trim, 0.12), outline="#d5966b", width=2)
-        d.line((32, 29, 209, 29), fill="#f1b882")
-        label(120, 51, "Pinball", 34, darker(theme.trim, 0.4), True, "mm")
-        label(120, 48, "Pinball", 34, "#ffe2a5", True, "mm")
-        d.line((49, 79, 191, 79), fill="#b87262")
-        label(120, 99, theme.name, 20 if len(theme.name) < 14 else 18, WHITE, True, "mm")
-        d.rounded_rectangle((24, 134, 217, 237), radius=9, fill="#3c2b34", outline="#946350", width=2)
-        d.rounded_rectangle((30, 140, 211, 231), radius=6, fill="#211a22", outline="#120f17", width=2)
-        label(42, 153, "Local time", 16, GOLD)
-        time_display(d, clock)
-        d.line((31, 283, 210, 283), fill="#6b4f57")
+        label(122, 100, theme.name, 20 if len(theme.name) < 13 else 18, WHITE, True)
+        label(122, 149, "LOCAL TIME", 12, "#ddaa7c", True)
+        label(197, 212, "AM" if clock.tm_hour < 12 else "PM", 12, GOLD, True)
         if theme.goal == "bank":
-            label(120, 260, f"{theme.counter}  {goal}/3", 18, GOLD, True, "mm")
+            label(122, 261, f"{theme.counter}  {goal}/3", 17, GOLD, True)
         elif theme.goal == "shower":
-            label(120, 260, f"{theme.counter}  {goal}", 18, GOLD, True, "mm")
+            label(122, 261, f"{theme.counter}  {goal}", 17, GOLD, True)
         for i, letter in enumerate(theme.word):
-            x = 43 + 44 * i
-            lit = letters & (1 << i)
-            d.rounded_rectangle((x-11, 245, x+21, 275), radius=5,
-                                fill="#935c38" if lit else "#253a40")
-            label(x+5, 260, letter, 20, GOLD if lit else MUTED, True, "mm")
-        label(31, 303, "Balls", 17, MUTED)
-        for i in range(BALLS_PER_TABLE):
-            x = 109 + i * 32
-            live = self.active and i == self.balls - 1
-            disk(d, x, 311, 11, "#181a24")
-            disk(d, x, 310, 9, "#b77659")
-            disk(d, x, 310, 7, GOLD if live else "#4c535b" if i >= self.balls else "#302830")
-            if live or i >= self.balls:
-                disk(d, x - 2, 308, 2, "#fff0c3" if live else "#9bb0aa")
+            label(53+46*i, 261, letter, 21, "#431c05" if letters & (1 << i) else "#c7e7ec", True)
+        label(65, 309, "BALLS", 15, WHITE, True)
         if self.installed < len(self.parts):
-            label(31, 350, "Building table", 17, WHITE, True)
+            label(122, 353 if self.installed else 364, "Building table", 16, WHITE, True)
             if self.installed:
-                label(31, 377, self.parts[self.installed - 1][0], 16, MUTED)
+                label(122, 375, self.parts[self.installed - 1][0], 15, MUTED)
         elif self.replaying:
-            label(31, 350, "Shot replay", 17, GOLD, True)
+            label(122, 364, "Shot replay", 18, GOLD, True)
         elif not self.active:
-            label(31, 350, "Changing tables" if self.balls == BALLS_PER_TABLE else "Launching next ball", 17)
+            label(122, 364, "Changing tables" if self.balls == BALLS_PER_TABLE else "Launching next ball", 16)
         if self.active:
             if theme.goal == "bank":
                 message = "Bank cleared!" if goal == 3 else theme.task
@@ -931,8 +750,8 @@ class App:
                 message = "Jackpot collected!" if jackpot else theme.shot[1]
             else:
                 message = "Light all four letters"
-            label(31, 350, message, 16, GOLD)
-        label(120, 446, "Hold for Settings", 15, MUTED, anchor="mm")
+            label(122, 364, message, 15 if len(message) > 20 else 16, GOLD)
+        label(122, 443, "Hold for Settings", 15, MUTED)
         self.fx.blit(img, 556, 0)
 
     def step(self, dt):

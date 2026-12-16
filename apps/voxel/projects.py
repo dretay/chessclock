@@ -92,6 +92,9 @@ def snow_shelter():
                 entry = y == 4 and x in (3, 4) and z in (1, 2)
                 if (boundary or z in (0, 4)) and not entry:
                     blocks[x, y, z] = "Snow block"
+    # Tie the stepped snow roof into the side walls.
+    for x in (1, 3, 5, 7):
+        blocks[x, 2, 3] = "Snow block"
     for x in (2, 5):
         blocks[x, 4, 2] = "Sea lantern"
     return blocks
@@ -156,6 +159,8 @@ def observatory():
     platform(blocks, range(2, 7), range(5), 3, "Block of lapis lazuli")
     platform(blocks, range(3, 6), range(1, 4), 4, "Block of lapis lazuli")
     for x in range(4, 8):
+        if x > 4:
+            blocks[x, 2, x] = "Block of iron"
         blocks[x, 2, x + 1] = "Block of iron"
     blocks[8, 2, 8] = "Block of gold"
     return blocks
@@ -295,7 +300,7 @@ def amphitheater(blocks, w, d, h, base, wall, trim):
             platform(blocks, range(w), (d - y,), z, wall)
     platform(blocks, range(1, w - 1), (0,), 1, trim)
     for x in (0, w - 1):
-        blocks[x, d - 1, h + 1] = trim
+        blocks[x, 1, h + 1] = trim
 
 
 def market(blocks, w, d, h, base, wall, trim):

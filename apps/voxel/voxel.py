@@ -1,6 +1,7 @@
 """An automated crafting demonstration and isometric block-building show."""
 from collections import Counter
 from dataclasses import dataclass
+import ctypes as ct
 import os
 import random
 import time
@@ -14,59 +15,30 @@ from projects import PROJECTS
 HERE = os.path.dirname(os.path.abspath(__file__))
 _, DATA, PICKER, DEVICE = appkit.paths(HERE)
 DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
-FPS = 8
+FPS = 20
 RECIPE_SECONDS = 6
 FINISHED_SECONDS = 10
-HOLD = (26, 80, 186, 83)
-BLOCK = 20
-INK = (35, 57, 51)
-SOFT_INK = (68, 90, 81)
-PAPER = (249, 243, 220)
+HOLD = (26, 91, 186, 94)
+INK = "#fff7e8"
+SOFT_INK = "#c4cdca"
+GOLD = "#ffc479"
+PAPER = "#141a1c"
 ACCENT = (183, 218, 158)
 
-COLORS = {
-    "Oak log": (142, 99, 58),
-    "Oak planks": (220, 165, 91),
-    "Stone": (153, 163, 168),
-    "Stone bricks": (121, 148, 151),
-    "Copper ingot": (218, 135, 93),
-    "Block of copper": (198, 110, 76),
-    "Birch log": (176, 168, 132),
-    "Birch planks": (236, 207, 136),
-    "Spruce log": (100, 74, 53),
-    "Spruce planks": (158, 111, 74),
-    "Brick": (178, 102, 80),
-    "Bricks": (168, 80, 62),
-    "Sand": (225, 201, 147),
-    "Sandstone": (220, 187, 112),
-    "Red sand": (219, 140, 82),
-    "Red sandstone": (190, 106, 58),
-    "Snowball": (233, 247, 251),
-    "Snow block": (222, 239, 245),
-    "Prismarine shard": (77, 163, 142),
-    "Prismarine crystals": (166, 229, 211),
-    "Prismarine": (73, 145, 131),
-    "Sea lantern": (188, 243, 220),
-    "Nether quartz": (241, 230, 218),
-    "Block of quartz": (235, 224, 204),
-    "Iron ingot": (189, 199, 203),
-    "Block of iron": (173, 189, 196),
-    "Gold ingot": (251, 207, 80),
-    "Block of gold": (235, 181, 51),
-    "Lapis lazuli": (68, 109, 191),
-    "Block of lapis lazuli": (63, 91, 172),
-    "Andesite": (150, 150, 146),
-    "Polished andesite": (160, 156, 144),
-    "Grass": (138, 174, 107),
-}
+# Order of the material and terrain enums in fx/voxelfx.h.
+MATERIALS = (
+    "Oak log", "Oak planks", "Stone", "Stone bricks",
+    "Copper ingot", "Block of copper", "Birch log", "Birch planks",
+    "Spruce log", "Spruce planks", "Brick", "Bricks",
+    "Sand", "Sandstone", "Red sand", "Red sandstone",
+    "Snowball", "Snow block", "Prismarine shard", "Prismarine crystals",
+    "Prismarine", "Sea lantern", "Nether quartz", "Block of quartz",
+    "Iron ingot", "Block of iron", "Gold ingot", "Block of gold",
+    "Lapis lazuli", "Block of lapis lazuli", "Andesite", "Polished andesite",
+    "Grass",
+)
+TERRAIN = ("grass", "desert", "snow", "water", "creek")
 
-TERRAIN = {
-    "grass": COLORS["Grass"],
-    "desert": COLORS["Sand"],
-    "snow": (201, 226, 239),
-    "water": (97, 162, 175),
-    "creek": COLORS["Grass"],
-}
 
 @dataclass(frozen=True)
 class Recipe:
@@ -104,24 +76,6 @@ RECIPES = (
 )
 
 
-def tint(rgb, factor):
-    return tuple(min(255, int(channel * factor)) for channel in rgb)
-
-
-def cube(draw, xy, size, color, highlight=False, thickness=None):
-    x, y = xy
-    rise = size // 2
-    height = size if thickness is None else thickness
-    edge = tint(color, 0.64)
-    left, right = (x - size, y + rise), (x + size, y + rise)
-    front = (x, y + size)
-    bottom = (x, y + size + height)
-    draw.polygon((left, front, bottom, (left[0], left[1] + height)), tint(color, 0.83), edge)
-    draw.polygon((front, right, (right[0], right[1] + height), bottom), tint(color, 0.68), edge)
-    draw.polygon(((x, y), right, front, left), tint(color, 1.16),
-                 (255, 242, 174) if highlight else edge)
-
-
 class App:
     def __init__(self):
         self.clock = appkit.Clock()
@@ -132,6 +86,18 @@ class App:
         self.backlight = appkit.Backlight(DEVICE_CONF)
         self.project_no = -1; self.builds = 0
         self.order = appkit.Shuffle(len(PROJECTS), random.Random(int(os.environ["APP_SEED"])) if os.environ.get("APP_SEED") else None)
+        self.render = self.fx.f
+        self.render.voxel_bench.argtypes = [ct.c_void_p, ct.c_char_p, ct.c_int]
+        self.render.voxel_model.argtypes = [ct.c_void_p, ct.c_int, ct.c_void_p, ct.c_int, ct.c_int, ct.c_int]
+        self.render.voxel_place.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_int, ct.c_void_p]
+        for func in (self.render.voxel_model, self.render.voxel_place, self.render.voxel_icon):
+            func.restype = None
+        self.render.voxel_icon.argtypes = [ct.c_void_p] + [ct.c_int] * 4
+        with open(os.path.join(HERE, "fx", "bench.bin"), "rb") as f:
+            bench = f.read()
+        self.background = ct.create_string_buffer(W * H * 4)
+        if self.render.voxel_bench(self.background, bench, len(bench)):
+            raise ValueError("Could not initialize workbench")
         self.hold = 0
         self.new_project()
 
@@ -143,79 +109,81 @@ class App:
         self.bill = Counter(blocks.values())
         self.recipes = [recipe for recipe in RECIPES if recipe.material in self.bill]
         self.started = self.clock.now()
-        self.previous = None
-        self.background = self.draw_background()
+        self.previous = self.scene_key = None
+        self.blocks = (ct.c_int * (4 * len(self.plan)))(
+            *(n for pos, name in self.plan for n in (*pos, MATERIALS.index(name))))
 
-    def anchor(self, x, y, z):
-        return 251 + (x - y) * BLOCK, 252 + (x + y) * (BLOCK // 2) - z * BLOCK
+    def scene(self, recipe, count, lift):
+        key = (len(self.plan) if recipe else count, lift >= 0)
+        if key != self.scene_key:
+            self.base = ct.create_string_buffer(self.background.raw, W * H * 4)
+            self.render.voxel_model(self.base, TERRAIN.index(self.terrain), self.blocks, len(self.plan), *key)
+            self.scene_key = key
+        pixels = ct.create_string_buffer(self.base.raw, W * H * 4)
+        if lift >= 0:
+            self.render.voxel_place(pixels, None, lift, None)
+        return Image.frombytes("RGB", (W, H), pixels.raw, "raw", "BGRX")
 
-    def draw_background(self):
-        image = Image.new("RGB", (W, H), PAPER)
-        d = ImageDraw.Draw(image)
-        d.rounded_rectangle((18, 86, 566, 459), radius=18, fill=(218, 232, 196))
-        d.rounded_rectangle((582, 86, 781, 459), radius=18, fill=(232, 224, 194))
-        for x, y in sorted(((x, y) for x in range(-1, 10) for y in range(-1, 6)), key=sum):
-            terrain = "water" if self.terrain == "creek" and 2 <= x <= 6 else self.terrain
-            color = tint(TERRAIN[terrain], 0.92 + ((x * 11 + y * 7) % 5) * 0.035)
-            cube(d, self.anchor(x, y, -1), BLOCK, color)
-        d.text((27, 58), self.title, font=font(16, True), fill=SOFT_INK)
-        d.text((777, 60), f"Build no. {self.builds}",
-               font=font(13), fill=SOFT_INK, anchor="ra")
-        return image
+    def icon(self, x, y, size, material):
+        pixels = ct.create_string_buffer(W * 4 * 48)
+        self.render.voxel_icon(pixels, size, 0, size, MATERIALS.index(material))
+        img = Image.frombytes("RGB", (size * 2, size * 2), pixels.raw, "raw", "BGRX", W * 4)
+        mask = img.convert("L").point(lambda value: 255 if value else 0)
+        self.image.paste(img, (x - size, y), mask)
 
     def draw_recipe(self, d, recipe, filled):
-        d.text((598, 105), "Crafting recipe", font=font(18, True), fill=INK)
+        d.text((598, 34), "Crafting recipe", font=font(18, True), fill=INK)
         visible = dict(recipe.slots[:filled])
         for slot in range(9):
-            x = 600 + slot % 3 * 33
-            y = 166 + slot // 3 * 33
-            d.rounded_rectangle((x, y, x + 29, y + 29), radius=4, fill=PAPER, outline=(203, 194, 162))
+            x, y = 598 + slot % 3 * 40, 100 + slot // 3 * 40
+            d.rounded_rectangle((x, y, x + 35, y + 35), radius=5, fill=PAPER, outline="#475354")
             if slot in visible:
                 ingredient = visible[slot]
                 thin = ingredient.endswith(" ingot") or ingredient == "Brick"
-                cube(d, (x + 15, y + (8 if thin else 5)), 10, COLORS[ingredient],
-                     thickness=4 if thin else None)
-        d.line((706, 212, 725, 212), fill=SOFT_INK, width=2)
-        d.polygon(((725, 207), (733, 212), (725, 217)), fill=SOFT_INK)
+                self.icon(x + 18, y + (9 if thin else 5), 13, ingredient)
+        d.line((721, 158, 733, 158), fill=GOLD, width=2)
+        d.polygon(((733, 153), (741, 158), (733, 163)), fill=GOLD)
         if filled == len(recipe.slots):
-            cube(d, (752, 194), 13, COLORS[recipe.material])
+            self.icon(763, 140, 18, recipe.material)
         output = f"{recipe.output} × {recipe.material}"
         output_font = font(15, True)
         if output_font.getlength(output) > 175:
             output_font = font(13, True)
-        d.text((598, 281), output, font=output_font, fill=INK)
+        d.text((598, 238), output, font=output_font, fill=INK)
         batches = (self.bill[recipe.material] + recipe.output - 1) // recipe.output
-        d.text((598, 307), f"Batches needed: {batches}", font=font(13), fill=SOFT_INK)
-        d.text((598, 336), "Ingredients for this build", font=font(13, True), fill=INK)
+        d.text((598, 265), f"Batches needed: {batches}", font=font(13), fill=SOFT_INK)
+        d.text((598, 305), "FOR THIS BUILD", font=font(11, True), fill=GOLD)
         for i, (ingredient, amount) in enumerate(Counter(name for _, name in recipe.slots).items()):
-            y = 360 + i * 22
-            d.rounded_rectangle((599, y + 3, 608, y + 12), radius=2, fill=COLORS[ingredient])
-            d.text((614, y), f"{amount * batches} × {ingredient}", font=font(12), fill=SOFT_INK)
+            y = 327 + i * 22
+            self.icon(606, y, 8, ingredient)
+            d.text((622, y), f"{amount * batches} × {ingredient}", font=font(13), fill=SOFT_INK)
+        d.text((598, 400), f"Recipe {self.recipes.index(recipe) + 1} of {len(self.recipes)}",
+               font=font(15, True), fill=INK)
+        d.text((598, 430), "Model preview", font=font(13), fill=SOFT_INK)
 
-    def draw(self, recipe, filled, count, finished, minute):
-        image = self.background.copy()
-        d = ImageDraw.Draw(image)
+    def draw(self, recipe, filled, count, finished, lift, minute):
+        self.image = self.scene(recipe, count, lift)
+        d = ImageDraw.Draw(self.image)
         d.text((22, -6), time.strftime("%I:%M %p", minute).lstrip("0"), font=font(54, True), fill=INK)
+        d.text((25, 61), self.title, font=font(16, True), fill=INK)
+        d.text((598, 15), f"BUILD   {self.builds:03d}", font=font(11, True), fill=GOLD)
         if recipe is not None:
             self.draw_recipe(d, recipe, filled)
         else:
-            d.text((598, 105), "Build complete" if finished else "Building", font=font(18, True), fill=INK)
+            d.text((598, 34), "Build complete" if finished else "Building", font=font(18, True), fill=INK)
             placed = Counter(material for _, material in self.plan[:count])
             for i, (material, total) in enumerate(self.bill.items()):
-                y = 148 + i * 40
-                cube(d, (612, y), 11, COLORS[material])
-                d.text((633, y), material, font=font(13, True), fill=INK)
-                d.text((633, y + 20), f"{placed[material]} / {total}", font=font(13), fill=SOFT_INK)
-            d.text((598, 344), f"{count} / {len(self.plan)} blocks", font=font(15, True), fill=INK)
-            d.rounded_rectangle((598, 373, 765, 383), radius=5, fill=PAPER)
+                y = 101 + i * 54
+                self.icon(614, y + 3, 15, material)
+                size = 12 if font(13, True).getlength(material) > 149 else 13
+                d.text((640, y), material, font=font(size, True), fill=INK)
+                d.text((640, y + 20), f"{placed[material]} / {total}", font=font(13), fill=SOFT_INK)
+            d.text((598, 400), f"{count} / {len(self.plan)} blocks", font=font(15, True), fill=INK)
+            d.rounded_rectangle((598, 434, 778, 442), radius=4, fill="#3a4241")
             if count:
-                end = 598 + max(4, round(167 * count / len(self.plan)))
-                d.rounded_rectangle((598, 373, end, 383), radius=5, fill=(100, 145, 108))
-        latest = self.plan[count - 1][0] if count and not finished else None
-        for pos, material in sorted(self.plan[:count], key=lambda item: sum(item[0])):
-            cube(d, self.anchor(*pos), BLOCK, COLORS[material], pos == latest)
-        self.image = image
-        self.fx.page(image)
+                end = 598 + max(4, round(180 * count / len(self.plan)))
+                d.rounded_rectangle((598, 434, end, 442), radius=4, fill=GOLD)
+        self.fx.page(self.image)
         if self.hold:
             self.paint_hold()
 
@@ -234,11 +202,13 @@ class App:
             filled = min(len(recipe.slots), int((elapsed % RECIPE_SECONDS) * 3))
         else:
             finished = elapsed >= crafting + building
-            count = len(self.plan) if finished else int((elapsed - crafting) * 5)
+            count = len(self.plan) if finished else 1 + int((elapsed - crafting) * 5)
         minute = time.localtime(self.clock.wall())
-        key = (recipe, filled, count, finished, minute.tm_hour, minute.tm_min)
+        phase = (elapsed - crafting) * 5 - (count - 1)
+        lift = -1 if recipe or finished else max(0, round(13 - 23 * phase * phase))
+        key = (recipe, filled, count, finished, minute.tm_hour, minute.tm_min, lift)
         if key != self.previous:
-            self.draw(recipe, filled, count, finished, minute)
+            self.draw(recipe, filled, count, finished, lift, minute)
             self.previous = key
 
     def paint_hold(self):
@@ -255,8 +225,8 @@ class App:
 
         appkit.settings_loop(self.fx.page, self.touch, self.clock,
                              [("next", lambda: "Skip to next build", next_build)],
-                             PICKER, DEVICE, ACCENT, INK)
-        self.previous = None
+                             PICKER, DEVICE, ACCENT, (35, 57, 51))
+        self.previous = self.scene_key = None
 
     def run(self):
         self.step(0)

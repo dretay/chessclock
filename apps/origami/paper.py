@@ -5,11 +5,11 @@ A fold is a line on the table, which side of it moves, and how: a valley fold br
 towards you and over (it lands on top), a mountain fold takes it away and behind (it lands
 underneath). Every piece the line crosses is cut in two along it first; that's the crease. A fold can
 move every layer on its side ("all"), or only the front half of them ("front": the top flap) or the
-back half ("back").
+back half ("back"). The cat folds just the two layers behind its ears ("back_pair").
 
 frame(step, k) gives each piece's corners in 3D part way (k: 0..1) through a step, and the order to
 draw them in; apply(step) makes the step's result the paper. Steps: ("fold", ...), ("turn",) (turn
-the paper over, left to right), ("rotate", degrees), ("face", ...) (draw on it: nothing moves).
+the paper over, left to right), ("rotate", degrees), ("face", ...) (finishing marks or opening the folded shape in the renderer).
 """
 import math
 
@@ -94,6 +94,9 @@ class Paper:
         (px, py), (dx, dy), side = fold_line(step)
         out = []
         for q in self.pieces:
+            if step.get("layers") == "back_pair" and q.layer >= 2:
+                out.append((q, False))
+                continue
             l, r = _cut(q.uv, q.world(), px, py, dx, dy)
             for part, s in ((l, 1), (r, -1)):
                 if part: out.append((Piece(part[0], q.A, q.b, q.layer), s == side))
@@ -145,9 +148,13 @@ class Paper:
 
     # -- part way through a step, in 3D
 
-    def frame(self, step, k):
+    def frame(self, step, k, reverse=None):
         """[(corners [(x, y, z)], front facing you?, how much it faces you 0..1)], in the order to draw
-        them (far first), part way (k, 0..1) through step."""
+        them (far first), part way (k, 0..1) through step. With a camera reverse test, send the sheet coordinates and layer
+        in place of the lighting for the perspective renderer."""
+        def facet(q, pts, front, lit):
+            return (pts, q.uv, q.layer) if reverse else (pts, front, lit)
+
         kind = step["kind"]
         e = 0.5 - 0.5 * math.cos(math.pi * max(0.0, min(1.0, k)))    # (eased in and out)
         if kind == "fold":
@@ -158,7 +165,9 @@ class Paper:
             else: zs = -1
             moving = sorted([q for q, m in pieces if m], key=lambda q: q.layer)
             still = sorted([q for q, m in pieces if not m], key=lambda q: q.layer)
-            if th > math.pi / 2: moving = moving[::-1]
+            d = side * zs * math.sin(th)
+            flipped = reverse(px, py, d * dy, -d * dx, math.cos(th)) if reverse else th > math.pi / 2
+            if flipped: moving = moving[::-1]
             out = []
             def lay(q, rot):
                 pts = []
@@ -171,26 +180,27 @@ class Paper:
                         pts.append((px + along * dx + r * math.cos(th) * ux, py + along * dy + r * math.cos(th) * uy, zs * r * math.sin(th)))
                     else: pts.append((x, y, 0.0))
                 f = q.front_up()
-                if rot and th > math.pi / 2: f = not f
-                return (pts, f, abs(math.cos(th)) if rot else 1.0)
+                if rot and flipped: f = not f
+                return facet(q, pts, f, abs(math.cos(th)) if rot else 1.0)
             body = [lay(q, False) for q in still]
             mov = [lay(q, True) for q in moving]
             return (mov + body) if zs < 0 else (body + mov)
         if kind == "turn":
             th = math.pi * e
             ps = sorted(self.pieces, key=lambda q: q.layer)
-            if th > math.pi / 2: ps = ps[::-1]
+            flipped = reverse(0, 0, -math.sin(th), 0, math.cos(th)) if reverse else th > math.pi / 2
+            if flipped: ps = ps[::-1]
             out = []
             for q in ps:
                 pts = [(x * math.cos(th), y, x * math.sin(th)) for x, y in q.world()]
-                f = q.front_up() if th <= math.pi / 2 else not q.front_up()
-                out.append((pts, f, abs(math.cos(th))))
+                f = not q.front_up() if flipped else q.front_up()
+                out.append(facet(q, pts, f, abs(math.cos(th))))
             return out
         if kind == "rotate":
             t = math.radians(step["angle"]) * e; c, s = math.cos(t), math.sin(t)
-            return [([(c * x - s * y, s * x + c * y, 0.0) for x, y in q.world()], q.front_up(), 1.0)
+            return [facet(q, [(c * x - s * y, s * x + c * y, 0.0) for x, y in q.world()], q.front_up(), 1.0)
                     for q in sorted(self.pieces, key=lambda q: q.layer)]
-        return [([(x, y, 0.0) for x, y in q.world()], q.front_up(), 1.0) for q in sorted(self.pieces, key=lambda q: q.layer)]
+        return [facet(q, [(x, y, 0.0) for x, y in q.world()], q.front_up(), 1.0) for q in sorted(self.pieces, key=lambda q: q.layer)]
 
     def bounds(self):
         xs = [x for q in self.pieces for x, _ in q.world()]; ys = [y for q in self.pieces for _, y in q.world()]

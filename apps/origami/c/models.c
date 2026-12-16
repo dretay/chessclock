@@ -81,7 +81,7 @@ static void classics(void)
     fold(m, "Make a triangle", "Fold the bottom corner up to the top corner. Press the fold flat.", -2, 0, 2, 0, 0, -1, V, ALL, false);
     bring(m, "The left ear", "Fold the left corner up, so its point sticks out above the side of the head.", -S2, 0, -0.62, 1.05, V, ALL, false);
     bring(m, "The right ear", "Now the right corner, the same way.", S2, 0, 0.62, 1.05, V, ALL, false);
-    fold(m, "The top of the head", "Fold the top point down behind, between the ears (not the ears).", -2, 0.86, 2, 0.86, 0, 1.3, M, BACK, false);
+    fold(m, "The top of the head", "Fold the top point down behind, between the ears (not the ears).", -2, 0.86, 2, 0.86, 0, 1.3, M, BACK_PAIR, false);
     FACE(m, "Draw the face", "Eyes, a nose and whiskers. Meow!",
          D(-0.3, 0.38, 0.08, BLACK), D(0.3, 0.38, 0.08, BLACK), D(-0.28, 0.40, 0.025, WHITE), D(0.32, 0.40, 0.025, WHITE),
          T(0, 0.16, 0.08, PINK),
@@ -91,11 +91,11 @@ static void classics(void)
     m = model("cup", "Cup", "Classics", RGB(70, 150, 220), BACKC, SQUARE, 45, false,
               "A cup you can really drink from (for a little while)! Start with a square, white side up, turned like a diamond.");
     fold(m, "Make a triangle", "Fold the bottom corner up to the top corner.", -2, 0, 2, 0, 0, -1, V, ALL, false);
-    bring(m, "Right corner across", "Fold the right corner over to touch the left edge. Its top edge should be level.", S2, 0, S2 - 2.0, 0.828, V, ALL, false);
-    bring(m, "Left corner across", "Fold the left corner over to touch the right edge, on top.", -S2, 0, 2.0 - S2, 0.828, V, ALL, false);
-    fold(m, "Front flap down", "Fold the front flap of the top point down, into the pocket in front.", -2, 0.828, 2, 0.828, 0, 1.2, V, FRONT, false);
+    bring(m, "Right corner across", "Fold the right corner over to touch the left edge. Its top edge should be level.", S2, 0, S2 - 2.0, 0.8284271247, V, ALL, false);
+    bring(m, "Left corner across", "Fold the left corner over to touch the right edge, on top.", -S2, 0, 2.0 - S2, 0.8284271247, V, ALL, false);
+    fold(m, "Front flap down", "Fold the front flap of the top point down, into the pocket in front.", -2, 0.8284271247, 2, 0.8284271247, 0, 1.2, V, FRONT, false);
     turn(m);
-    fold(m, "Back flap down", "Fold the other flap down the same way.", -2, 0.828, 2, 0.828, 0, 1.2, V, FRONT, false);
+    fold(m, "Back flap down", "Fold the other flap down the same way.", -2, 0.8284271247, 2, 0.8284271247, 0, 1.2, V, ALL, false);
     face(m, "Open it up", "Squeeze the sides to open the top. It holds water!", NULL, 0);
 
     m = model("plane", "Paper plane", "Classics", RGB(120, 190, 110), BACKC, A4, 0, true, "A dart that flies far. Start with a long sheet, coloured side up.");
@@ -106,9 +106,9 @@ static void classics(void)
     fold(m, "Right edge in", "And the right one, to match. It's a pointy nose now.", 0, 1, 0.7, -0.689, 0.65, 0.0, V, ALL, false);
     fold(m, "In half", "Fold it in half along the middle crease: the left half goes behind.", 0, -2, 0, 2, -0.3, 0, M, ALL, false);
     rotate(m, 90, "Turn it so the nose points to the left.");
-    fold(m, "The first wing", "Fold the front flap down, along the body, to make a wing.", -2, 0.35, 2, 0.35, 0, 0.6, V, FRONT, false);
+    fold(m, "The first wing", "Fold the front flap down from the nose to a point a little above the bottom edge of the tail.", -1, 0, 1, 0.2, 0, 0.6, V, FRONT, false);
     turn(m);
-    fold(m, "The second wing", "Fold this flap down the same way, to make the other wing.", -2, 0.35, 2, 0.35, 0, 0.6, V, FRONT, false);
+    fold(m, "The second wing", "Fold this flap down the same way, to make the other wing.", -1, 0.2, 1, 0, 0, 0.6, V, ALL, false);
     face(m, "Ready to fly", "Open the wings out flat, hold it under the middle and throw it gently!", NULL, 0);
 
     m = model("tulip", "Tulip", "Classics", RGB(222, 84, 125), RGB(255, 197, 201), SQUARE, 45, false,

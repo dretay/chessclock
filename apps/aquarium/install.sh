@@ -10,7 +10,7 @@ KIT=$SRC/../../kit
 DEST=$1
 rm -rf "$DEST"
 mkdir -p "$DEST"
-${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/aquarium" \
+${CC:-arm-linux-gcc} -DAQ_ART=\""$SRC/fx/lagoon.bin"\" -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/aquarium" \
     "$SRC/c/aquarium.c" "$SRC/c/main_posix.c" "$SRC/fx/aquafx.c" \
     "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/app.json" "$DEST/"

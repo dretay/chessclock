@@ -10,8 +10,8 @@ KIT=$SRC/../../kit
 DEST=$1
 rm -rf "$DEST"
 mkdir -p "$DEST"
-${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/tree" \
-    "$SRC/c/tree.c" "$SRC/c/main_posix.c" "$SRC/fx/kidfx.c" \
+${CC:-arm-linux-gcc} -DTREE_ART=\""$SRC/fx/meadow.bin"\" -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/tree" \
+    "$SRC/c/tree.c" "$SRC/c/main_posix.c" "$SRC/fx/treefx.c" \
     "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"

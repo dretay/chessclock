@@ -1,8 +1,8 @@
 """Origami: paper models folded step by step on the screen, with what to do at each step, slowly
 enough to fold along.
 
-The left of the screen is the paper on a cutting mat, folding (drawn by fx/origamifx.c, from
-paper.py's pieces); the right is the step: which step it is, what to do, and dots for the steps. It
+The left of the screen is the paper on the desk, folding (drawn by fx/origamifx.c, from
+paper.py's pieces); the right is the step: which step it is, what to do, and a progress bar and a folded example. It
 plays by itself, hands off, a model at a time (models.py: a dog, a cat, a cup, a paper plane), then
 the next; taps do nothing. Press and hold two seconds for Settings (which models, speed; Device settings, Apps).
 
@@ -25,22 +25,15 @@ import paper, models                                            # noqa: E402
 CONF = os.path.join(DATA, "origami.conf")
 DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
 
-# the layout: the mat and the paper on the left, the step's panel on the right
-MAT = (14, 14, 466, 466)
-PAPER_CX, PAPER_CY, SCALE = 240, 252, 148.0
-CLOCK_AT = (480 + 22, 22)                       # (the time: top of the card, above the step)
-HOLD_BAR = (480 + 22, 76, 480 + 182, 79)
-PX0, PY0, PX1, PY1 = 480, 14, 786, 466
-TX, TW = PX0 + 22, PX1 - PX0 - 44
-AREA_HEAD = (PX0 + 6, 84, PX1 - 6, 330)
-AREA_DOTS = (PX0 + 6, 334, PX1 - 6, 404)
-AREA_CONTROLS = (PX0 + 6, 406, PX1 - 6, 462)
+CLOCK_AT = (506, 19)
+HOLD_BAR = (506, 76, 666, 79)
+TX, TW = 506, 268
+AREA_HEAD = (485, 91, 796, 332)
+AREA_DOTS = (485, 332, 796, 363)
+AREA_CONTROLS = (485, 369, 796, 480)
 
-BG = (34, 38, 48)
-PANEL = (250, 246, 236)
-INK, INK_DIM, INK_FAINT = (40, 40, 52), (80, 84, 100), (150, 150, 162)
-MAT_GREEN, MAT_LINE, MAT_LINE_BOLD = (46, 118, 96), (74, 148, 124), (100, 170, 146)
-RED, RED_TEXT = (226, 76, 64), (255, 255, 255)
+INK, INK_DIM, INK_FAINT = (36, 44, 48), (69, 65, 59), (118, 105, 87)
+RED, RED_TEXT = (185, 61, 40), (255, 255, 255)
 
 SPEEDS = {  # reading a step before it moves, the fold, looking at it after
     "slow": (4.0, 4.0, 5.0), "normal": (3.0, 2.8, 3.5), "fast": (1.8, 1.8, 2.0)}
@@ -49,7 +42,6 @@ INTRO_SECS, DONE_SECS = 4.0, 9.0
 FPS = 25
 
 
-def mix(a, b, t): return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
 def rgb32(c): return (c[0] << 16) | (c[1] << 8) | c[2]
 
 
@@ -61,37 +53,35 @@ class Fx:
         fx.ofx_open.argtypes = [ctypes.c_char_p]
         fx.ofx_blit.argtypes = [I, I, I, I, ctypes.c_char_p, I]
         fx.ofx_show.argtypes = [I, I, I, I]
-        fx.ofx_region.argtypes = [I, I, I, I]
-        fx.ofx_view.argtypes = [F, F, F, I, I, F]
-        fx.ofx_poly.argtypes = [I, ctypes.POINTER(F), U, U, I]
+        coords = ctypes.POINTER(F)
+        fx.ofx_desk.argtypes = [ctypes.c_void_p, ctypes.c_char_p, I]
+        fx.ofx_guide.argtypes = [F, F, F, F]
+        fx.ofx_finish.argtypes = [ctypes.c_char_p, F]
+        fx.ofx_reverse.argtypes = [F] * 5
+        fx.ofx_camera.argtypes = [coords, F, I]
+        fx.ofx_sheet.argtypes = [I, coords, coords, U, U, I]
+        fx.ofx_poly.argtypes = [I, coords, U]
         if fx.ofx_open(os.environ.get("ORIGAMI_FB", "/dev/fb0").encode()) != 0: sys.exit("origami: couldn't open the screen")
         fx.ofx_rotate(int(appkit.rotated(DEVICE_CONF)))                 # (the screen upside down: Device settings > Display)
-        fx.ofx_region(MAT[0] + 4, MAT[1] + 4, MAT[2] - 4, MAT[3] - 4)
-        fx.ofx_view(-0.07, 0.12, SCALE, PAPER_CX, PAPER_CY, 14.0)
 
     def blit(self, img, x, y, to_screen=True):
         img = img.convert("RGB"); self.fx.ofx_blit(x, y, img.width, img.height, img.tobytes(), 1 if to_screen else 0)
 
-    def poly(self, pts, rgb, edge, shadow=True):
+    @staticmethod
+    def coords(pts):
         flat = [c for p in pts for c in p]
-        self.fx.ofx_poly(len(pts), (ctypes.c_float * len(flat))(*flat), rgb32(rgb), rgb32(edge), 1 if shadow else 0)
+        return (ctypes.c_float * len(flat))(*flat)
 
+    def poly(self, pts, rgb):
+        self.fx.ofx_poly(len(pts), self.coords(pts), rgb32(rgb))
 
-def background():
-    """The cutting mat (a grid, every fifth line bolder, a ruler's numbers) and the panel."""
-    img = Image.new("RGB", (W, H), BG); d = ImageDraw.Draw(img)
-    x0, y0, x1, y1 = MAT
-    d.rounded_rectangle(MAT, radius=16, fill=MAT_GREEN)
-    step = 22
-    for i, x in enumerate(range(x0 + 16, x1 - 8, step)):
-        d.line((x, y0 + 8, x, y1 - 8), fill=MAT_LINE_BOLD if i % 5 == 0 else MAT_LINE, width=1)
-    for i, y in enumerate(range(y0 + 16, y1 - 8, step)):
-        d.line((x0 + 8, y, x1 - 8, y), fill=MAT_LINE_BOLD if i % 5 == 0 else MAT_LINE, width=1)
-    for i, x in enumerate(range(x0 + 16, x1 - 8, step * 5)):
-        d.text((x + 3, y1 - 22), str(i * 5), font=font(10), fill=MAT_LINE_BOLD)
-    d.line((x0 + 16, y1 - 30, x1 - 30, y0 + 16), fill=MAT_LINE, width=1)          # (the mat's 45-degree guide)
-    d.rounded_rectangle((PX0, PY0, PX1, PY1), radius=18, fill=PANEL)
-    return img
+    def background(self):
+        with open(os.path.join(HERE, "fx", "desk.bin"), "rb") as f:
+            art = f.read()
+        pixels = ctypes.create_string_buffer(W * H * 4)
+        if self.fx.ofx_desk(pixels, art, len(art)):
+            raise RuntimeError("Unable to initialize Origami desk")
+        return Image.frombytes("RGB", (W, H), pixels.raw, "raw", "BGRX")
 
 
 class App:
@@ -100,7 +90,7 @@ class App:
         self.clock = appkit.Clock()
         appkit.stop_splash()
         self.fx = Fx()
-        self.bg = background()
+        self.bg = self.fx.background()
         self.fx.blit(self.bg, 0, 0)
         self.touch = appkit.open_touch(DEVICE_CONF, "origami")
         self.presses = appkit.Presses(self.touch, self.clock)
@@ -170,37 +160,27 @@ class App:
 
     # -- drawing the paper
 
-    def draw_paper(self):
-        fx = self.fx; m = self.model
-        st = self.step()
-        if self.phase == "anim" and st is not None:
-            k = min(1.0, (self.clock.now() - self.phase_at) / self.phase_len())
-            pieces = self.states[self.si].frame(st, k)
-            done = self.si
-        else:
-            k = 1.0
-            done = max(0, self.si) + (1 if self.phase in ("hold",) else 0)
-            if self.phase == "done": done = len(m["steps"])
-            pieces = self.states[max(0, min(len(self.states) - 1, done))].frame({"kind": "face"}, 1)
-        # (the view follows the paper's middle, easing from where it was to where it'll be during a fold)
-        def mid(i):
-            x0, y0, x1, y1 = self.states[max(0, min(len(self.states) - 1, i))].bounds(); return (x0 + x1) / 2, (y0 + y1) / 2
-        if self.phase == "anim" and st is not None and st["kind"] != "rotate":
-            e = 0.5 - 0.5 * math.cos(math.pi * k)
-            (ax, ay), (bx, by) = mid(self.si), mid(self.si + 1); cx, cy = ax + (bx - ax) * e, ay + (by - ay) * e
-        elif self.phase == "anim" and st is not None: cx, cy = mid(self.si)
-        else: cx, cy = mid(done)
-        fx.fx.ofx_view(-0.07, 0.12, SCALE, int(PAPER_CX - cx * SCALE), int(PAPER_CY + cy * SCALE), 14.0)
+    def draw_paper(self, preview=False):
+        fx, m, st = self.fx, self.model, self.step()
+        moving = not preview and self.phase == "anim" and st is not None
+        k = min(1.0, (self.clock.now() - self.phase_at) / self.phase_len()) if moving else 1
+        done = len(m["steps"]) if preview or self.phase == "done" else max(0, self.si) + (self.phase == "hold")
+        state = self.states[done]
+        box = state.bounds() + self.states[done + moving].bounds()
+        fx.fx.ofx_camera((ctypes.c_float * 8)(*box), k if moving else 0, preview)
         fx.fx.ofx_clear()
-        for pts, front, lit in pieces:
-            base = m["colour"] if front else m["back"]
-            col = mix((0, 0, 0), base, 0.80 + 0.20 * lit)
-            fx.poly(pts, col, mix((0, 0, 0), base, 0.55))
-        # marks drawn on it (a face): grown in during their step, kept after
-        faces = [s for i, s in enumerate(m["steps"]) if s["kind"] == "face" and (i < self.si or (i == self.si and self.phase != "read"))]
-        for s in faces:
-            g = k if (s is st and self.phase == "anim") else 1.0
-            for mk in s["marks"]: self.mark(mk, g)
+        pieces = state.frame(st if moving else {"kind": "face"}, k, reverse=fx.fx.ofx_reverse)
+        for pts, uv, layer in pieces:
+            fx.fx.ofx_sheet(len(pts), fx.coords(pts), fx.coords(uv), rgb32(m["colour"]), rgb32(m["back"]), layer)
+        for i, s in enumerate(m["steps"]):
+            if s["kind"] != "face" or not (i < done or (moving and i == self.si)): continue
+            if not s["marks"]: fx.fx.ofx_finish(m["id"].encode(), 1 if i < done else k)
+            for j, mk in enumerate(s["marks"]):
+                g = 1 if i < done else min(1, k * (1 + .26 * (len(s["marks"]) - 1)) - .26 * j)
+                self.mark(mk, g)
+        if not preview and self.phase == "read" and st["kind"] == "fold":
+            origin, direction, _ = paper.fold_line(st)
+            fx.fx.ofx_guide(*origin, *direction)
         fx.fx.ofx_draw()
 
     def mark(self, mk, g):
@@ -210,16 +190,16 @@ class App:
         if kind == "dot":
             _, x, y, r, rgb = mk; r *= g
             pts = [(x + r * math.cos(a * math.pi / 8), y + r * math.sin(a * math.pi / 8), 0.002) for a in range(16)]
-            self.fx.poly(pts, rgb, rgb, False)
+            self.fx.poly(pts, rgb)
         elif kind == "tri":
             _, x, y, r, rgb = mk; r *= g
-            self.fx.poly([(x - r, y + r * 0.6, 0.002), (x, y - r * 0.7, 0.002), (x + r, y + r * 0.6, 0.002)], rgb, rgb, False)
+            self.fx.poly([(x - r, y + r * 0.6, 0.002), (x, y - r * 0.7, 0.002), (x + r, y + r * 0.6, 0.002)], rgb)
         elif kind == "line":
             _, x0, y0, x1, y1, w, rgb = mk
             x1, y1 = x0 + (x1 - x0) * g, y0 + (y1 - y0) * g
             dx, dy = x1 - x0, y1 - y0; n = math.hypot(dx, dy) or 1
             ox, oy = -dy / n * w / 2, dx / n * w / 2
-            self.fx.poly([(x0 + ox, y0 + oy, 0.002), (x1 + ox, y1 + oy, 0.002), (x1 - ox, y1 - oy, 0.002), (x0 - ox, y0 - oy, 0.002)], rgb, rgb, False)
+            self.fx.poly([(x0 + ox, y0 + oy, 0.002), (x1 + ox, y1 + oy, 0.002), (x1 - ox, y1 - oy, 0.002), (x0 - ox, y0 - oy, 0.002)], rgb)
 
     # -- the panel
 
@@ -233,52 +213,61 @@ class App:
     def redraw_panel(self):
         self.draw_area("head", AREA_HEAD, (self.model_i, self.si, self.phase == "done"), self.paint_head)
         self.draw_area("dots", AREA_DOTS, (self.model_i, self.si, self.phase), self.paint_dots)
-        self.draw_area("controls", AREA_CONTROLS, (), self.paint_controls)
+        if self.shown.get("controls") != self.model_i:
+            self.draw_area("controls", AREA_CONTROLS, self.model_i, self.paint_controls)
+            self.draw_paper(True)
 
     def paint_head(self, d, box):
-        m = self.model; ox, oy = box[0], box[1]; x = TX - ox
+        m = self.model
+        x = TX - box[0]
         n = len(m["steps"])
         if self.si < 0:
             kicker, title, text = "LET'S FOLD", m["name"], m["intro"]
         elif self.si >= n:
-            kicker, title, text = "DONE!", m["name"] + "!", "You made it! The next one starts in a moment."
+            kicker, title, text = "FINISHED", m["name"], "You made it! The next model starts in a moment."
         else:
             st = m["steps"][self.si]
-            kicker, title, text = "STEP %d OF %d" % (self.si + 1, n), st["title"], st["text"]
-            extra = {"valley": " (a valley fold: towards you)", "mountain": " (a mountain fold: away, behind)"}
-            if st["kind"] == "fold" and st.get("mode") == "mountain": text += extra["mountain"]
-        d.text((x, 90 - oy), kicker, font=font(15, True), fill=RED)
-        kw = d.textlength(kicker, font=font(15, True))
-        if self.si >= 0: d.text((x + kw, 92 - oy), "  ·  %s" % m["name"].upper(), font=font(13, True), fill=INK_FAINT)
-        f = next((font(size, True) for size in (30, 26, 24, 20) if d.textlength(title, font=font(size, True)) <= TW), font(18, True))
-        d.text((x, 112 - oy), title, font=f, fill=INK)
-        y = 158 - oy
-        for line in wrap(d, text, font(19), TW)[:6]:
-            d.text((x, y), line, font=font(19), fill=INK_DIM); y += 27
+            actions = {"turn": "TURN OVER", "rotate": "ROTATE", "face": "DRAW" if st.get("marks") else "FINISH",
+                       "fold": "MOUNTAIN FOLD" if st.get("mode") == "mountain" else "CREASE" if st.get("unfold") else "VALLEY FOLD"}
+            kicker = "STEP %d OF %d   /   %s" % (self.si + 1, n, actions[st["kind"]])
+            title, text = st["title"], st["text"]
+        d.text((x, 15), kicker, font=font(13, True), fill=RED)
+        size = 28
+        while size > 15 and d.textlength(title, font=font(size, True)) > TW: size -= 1
+        d.text((x - 1, 41), title, font=font(size, True), fill=INK)
+        for j, line in enumerate(wrap(d, text, font(18), TW)):
+            d.text((x, 87 + j * 25), line, font=font(18), fill=INK_DIM)
 
     def paint_dots(self, d, box):
-        m = self.model; ox, oy = box[0], box[1]; n = len(m["steps"])
-        gap = min(40, (TW - 16) // max(1, n - 1))
-        cy = 368 - oy
+        n = len(self.model["steps"])
         for i in range(n):
-            cx = TX - ox + 9 + i * gap
-            col = RED if i == self.si else ((120, 180, 120) if i < self.si else (214, 210, 200))
-            if i < n - 1: d.line((cx + 9, cy, cx + gap - 9, cy), fill=(214, 210, 200), width=2)
-            d.ellipse((cx - 8, cy - 8, cx + 8, cy + 8), fill=col)
+            x = TX - box[0] + i * (TW + 4) // n
+            end = TX - box[0] + (i + 1) * (TW + 4) // n - 5
+            col = RED if i == self.si else "#3a625f" if i < self.si else "#d9cfc0"
+            d.rounded_rectangle((x, 10, end, 14), radius=2, fill=col)
 
     def paint_controls(self, d, box):
-        d.text((TX - box[0], 434 - box[1]), "Get a square of paper and fold along", font=font(15), fill=INK_FAINT, anchor="lm")
+        x = 608 - box[0]
+        d.text((x, 25), self.model.get("group", "Classics"), font=font(13), fill=INK_FAINT)
+        size, name = 19, self.model["name"]
+        while size > 13 and d.textlength(name, font=font(size, True)) > 174: size -= 1
+        d.text((x, 46), name, font=font(size, True), fill=INK)
 
     def draw_clock(self):
         lt = time.localtime(self.clock.wall())
         if (lt.tm_hour, lt.tm_min) == self.shown_min: return
         self.shown_min = (lt.tm_hour, lt.tm_min)
-        box = (CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 260, CLOCK_AT[1] + 52)
-        img = self.bg.crop(box); d = ImageDraw.Draw(img)
-        d.text((2, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(50, True), fill=INK)
-        self.fx.blit(img, box[0], box[1], to_screen=False)
-        self.fx.fx.ofx_show(box[0], box[1], box[2] - box[0], box[3] - box[1])
-        self.draw_paper()
+        box = (CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 270, CLOCK_AT[1] + 55)
+        img = self.bg.crop(box)
+        d = ImageDraw.Draw(img)
+        clock = "%d:%02d" % (lt.tm_hour % 12 or 12, lt.tm_min)
+        d.text((1, -6), clock, font=font(48, True), fill=INK)
+        d.text((d.textlength(clock, font=font(48, True)) + 8, 22), "PM" if lt.tm_hour >= 12 else "AM", font=font(18, True), fill=INK)
+        wings = [(219,14,245,34,238,42), (245,34,271,10,253,42), (238,42,245,34,253,42),
+                 (227,38,239,36,242,44), (227,38,222,44,228,41), (242,44,265,39,252,46)]
+        for pts, col in zip(wings, ("#d55535", "#ba351e", "#802f20", "#b0321d", "#8e291a", "#ed7850")):
+            d.polygon(pts, fill=col)
+        self.fx.blit(img, box[0], box[1])
 
     def settings(self):
         def show(img): self.fx.fx.ofx_hide(); self.fx.blit(img, 0, 0)

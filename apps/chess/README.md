@@ -6,7 +6,8 @@ full-screen clock for the Lichee Pi Nano's 5" 800x480 touch screen.
 ![The chess clock](../../docs/clock.png)
 
 * **Left:** a chessboard replaying famous games, one sliding move every 3
-  seconds. Each game starts with its name and players in a caption.
+  seconds. Each game opens with its name and players between the two armies.
+  The caption clears on the first move.
   Captured pieces arc off the board into the tray; a pawn promoting gets a
   gold ring burst; and when a game ends in checkmate, the beaten king topples
   over and a caption names the winner.
@@ -50,6 +51,7 @@ and log are in `/apps/data/chess`.
 | In this folder | | |
 |---|---|---|
 | `c/chess.c` | `chess` | **the clock**: the board, the games, the clock case and its animations, touch, Settings. `c/build.sh` builds it for this machine (`build/native/chess`) |
+| `c/chess.bin` | built into `chess` | Shared board and clock artwork, plunger, and shaded chess pieces |
 | `fx/chessfx.c` | | its screen: the framebuffer (on a desktop a plain file, `CHESS_FB`), or the STM32's panel |
 | `c/games.c` | | `games.pgn` built in, for a board without files (the STM32); made by `tools/make_games_c.py` |
 | `fbclock.py` | | the Python clock it was ported from (not installed): the reference, and `--make-splash` |
@@ -119,6 +121,29 @@ FBCLOCK_FONTS=/path/to/dejavu/ttf FBCLOCK_GAMES=apps/chess/games.pgn \
 FBCLOCK_PREVIEW=preview.png python3 apps/chess/fbclock.py
 ```
 
-The splash images are regenerated with
-`python3 apps/chess/fbclock.py --make-splash apps/chess/splash 800x480x32` (on the board,
-for pixel-exact output, then copied back).
+## Rebuilding the artwork
+
+Normal builds use the checked-in artwork. To change the models or lighting,
+run these commands from the repository root with Blender 5, NumPy and Pillow.
+The splash generator also needs the same DejaVu fonts as the Python preview.
+
+```sh
+export CHESS_OUTPUT="$PWD/build/chess-set"
+blender -b --factory-startup --python-exit-code 1 -P apps/chess/tools/render_set.py
+python3 apps/chess/tools/bake.py
+python3 apps/chess/fbclock.py --make-splash apps/chess/splash 800x480x32
+sh apps/chess/c/build.sh
+```
+
+`render_set.py` builds the turned profiles, carves the knight, cuts the rook and
+bishop, and renders both finishes in Cycles. It also renders both kings on
+their sides for checkmate. `bake.py` creates the veneers and clock case, adds
+contact shadows, saves the full-size splash knight in `tools/knight.png`, and
+packs the display artwork into `c/chess.bin`. Each board square has its own
+16-colour palette. The plunger and pieces share a 256-colour palette with
+a separate byte of coverage per pixel. The native clock expands the visible
+part of a square on demand, keeping the full board out of the animation heap.
+
+Run `python3 apps/chess/tools/simulate.py FONT_DIR build/chess-sim` to check
+the opening caption, minute flip, checkmate, capture tray, promotion and touch
+feedback on a desktop.

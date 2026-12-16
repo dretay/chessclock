@@ -19,7 +19,7 @@ if native:
     prog = subprocess.run([os.path.join(APP, "c", "build.sh")], check=True, capture_output=True, text=True).stdout.split()[-1]
 lib = os.path.join(out, "libaquafx.dylib")
 src = os.path.join(APP, "fx", "aquafx.c")
-if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+if not os.path.exists(lib) or any(os.path.getmtime(lib) < p.stat().st_mtime for p in os.scandir(os.path.dirname(src)) if p.name.endswith(".c")):
     subprocess.run(["cc", "-O2", "-Wall", "-shared", "-fPIC", "-o", lib, src], check=True)
 fonts = os.environ.get("APP_FONTS") or os.path.join(REPO, "build", "preview", "fonts")
 data = os.path.join(out, "data"); os.makedirs(data, exist_ok=True)

@@ -49,10 +49,10 @@ VIEWER_SRC = os.path.join(HERE, "viewer.swift")
 VIEWER = os.path.join(STATE, "App Preview")
 W, H = 800, 480
 KIDS_APPS = {"sky": ("sky.py", "skyfx.c", "SKY"), "antfarm": ("antfarm.py", "antfx.c", "ANT"), "origami": ("origami.py", "origamifx.c", "ORIGAMI"),
-             "aquarium": ("aquarium.py", "aquafx.c", "AQUA"), "butterfly": ("butterfly.py", "kidfx.c", "BUTTERFLY"),
-             "tree": ("tree.py", "kidfx.c", "TREE"), "build": ("build.py", "kidfx.c", "BUILD"),
+             "aquarium": ("aquarium.py", "aquafx.c", "AQUA"), "butterfly": ("butterfly.py", "butterflyfx.c", "BUTTERFLY"),
+             "tree": ("tree.py", "treefx.c", "TREE"), "build": ("build.py", "buildfx.c", "BUILD"),
              "marbles": ("marbles.py", "marblefx.c", "MARBLE"), "earth": ("earth.py", "earthfx.c", "EARTH"),
-             "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "kidfx.c", "VOXEL"),
+             "wacky": ("wacky.py", "kidfx.c", "WACKY"), "voxel": ("voxel.py", "voxelfx.c", "VOXEL"),
              "pinball": ("pinball.py", "pinballfx.c", "PINBALL"), "planetarium": ("planetarium.py", "kidfx.c", "PLANET")}
 SHARED_SOURCES = {"pinball": ("marbles",)}
 KIT = os.path.join(REPO, "kit")

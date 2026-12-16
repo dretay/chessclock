@@ -15,6 +15,7 @@
 #include "kit.h"
 #include "kit_port.h"
 #include "kfx.h"
+#include "../fx/playfield.h"
 
 /* fx/pinballfx.c (and the marble run's fx/marblefx.c under it) */
 void mfx_seg(float x0, float y0, float x1, float y1, float th, float e);
@@ -47,12 +48,9 @@ void pfx_draw(int ready);
 #define H KIT_H
 #define NONE 0xffffffffu                                  /* (no fill, no outline) */
 
-#define INK 0x151823
-#define PANEL 0x242334
 #define WHITE 0xfff5df
 #define MUTED 0xc7ccc9
 #define GOLD 0xffcf75
-#define TEAL 0x84d6ca
 
 enum { LOCK, BANK, SHOWER, SPELL };                       /* (GOALS: fx/pinballfx.c's, in this order) */
 enum { STREAKS, CONFETTI, BUBBLES, EMBERS, SNOW };        /* (EFFECTS) */
@@ -60,7 +58,6 @@ enum { FLIP_BODY, FLIP_TOP, FLIP_SHINE, FLIP_PIVOT, BUMP_FLASH, BUMP_CORE, HIT_R
        LIT_RING, AIM_ON, AIM_OFF, FX_HEAD, FX_TAIL, GATE, BANK_DOWN, NSLOTS };   /* (COLOR_SLOTS) */
 
 /* the parts */
-enum { RAMP, SPINNER, TARGETS, GUIDE, PAD, BUMPER, SLING };
 static const char *const KIND_NAME[] = { "Raised ramp", "Spinner", "Targets", "Guide rail", "Bonus pad", "Bumper", "Slingshot" };
 typedef struct { int kind, x, y, dir; } Part;
 
@@ -150,60 +147,6 @@ static void polygon(kimg *d, const float *p, int n, uint32_t fill, uint32_t outl
 }
 static void text(kimg *d, float x, float y, const char *s, int size, bool bold, uint32_t c, const char *anchor) { k_text(d, x, y, s, k_font(size, bold), c, anchor); }
 
-static void rail(kimg *d, float x, float y, float xx, float yy, float radius, uint32_t color)
-{
-    line(d, x, y, xx, yy, radius * 2, color);
-    disk(d, x, y, radius, color); disk(d, xx, yy, radius, color);
-}
-
-static void screw(kimg *d, float x, float y)
-{
-    disk(d, x, y + 1, 4, 0x141624);
-    disk(d, x, y, 3, 0xd6ae7e);
-    line(d, x - 2, y + 1, x + 2, y - 1, 1, 0x4d3431);
-}
-
-static void raised_ramp_picture(kimg *d, int x, int y, int direction)
-{
-    float r[7]; raised_ramp(x, y, direction, r);
-    float x0 = r[0], y0 = r[1], cx = r[2], cy = r[3], x1 = r[4], y1 = r[5], height = r[6];
-    float deck[17][2], ground[17][2], shade[34];
-    for (int i = 0; i < 17; i++) {
-        float t = i / 16.0f, u = 1 - t;
-        float px = rintf(u * u * x0 + 2 * u * t * cx + t * t * x1), py = rintf(u * u * y0 + 2 * u * t * cy + t * t * y1);
-        ground[i][0] = px; ground[i][1] = py;
-        deck[i][0] = px; deck[i][1] = py - rintf(4 * height * t * u);
-        shade[2 * i] = px + 3; shade[2 * i + 1] = py + 4;
-    }
-    lines(d, shade, 17, 12, 0x183034, false);
-    for (int i = 4; i <= 12; i += 4) {
-        float px = deck[i][0], py = deck[i][1], floor = ground[i][1];
-        line(d, px, py, px, floor + 3, 7, 0x24313d);
-        line(d, px - 1, py, px - 1, floor + 2, 2, 0xc19165);
-        disk(d, px, floor + 3, 4, 0x634b48);
-    }
-    float wires[2][34];
-    for (int i = 0; i < 17; i++) {
-        float px = deck[i][0], py = deck[i][1];
-        int a = i > 0 ? i - 1 : 0, b = i + 1 < 17 ? i + 1 : 16;
-        float ax = deck[a][0], ay = deck[a][1], bx = deck[b][0], by = deck[b][1];
-        float length = hypotf(bx - ax, by - ay), nx = (ay - by) / length, ny = (bx - ax) / length;
-        for (int w = 0; w < 2; w++) {
-            float offset = w ? 6 : -6;
-            wires[w][2 * i] = rintf(px + nx * offset); wires[w][2 * i + 1] = rintf(py + ny * offset);
-        }
-        if (i % 2 == 0) line(d, wires[0][2 * i], wires[0][2 * i + 1], wires[1][2 * i], wires[1][2 * i + 1], 3, 0xbd956d);
-    }
-    for (int w = 0; w < 2; w++) {
-        lines(d, wires[w], 17, 5, 0x33464b, true);
-        float up[34]; for (int i = 0; i < 17; i++) { up[2 * i] = wires[w][2 * i]; up[2 * i + 1] = wires[w][2 * i + 1] - 1; }
-        lines(d, up, 17, 2, 0xe7d3ac, true);
-    }
-    screw(d, deck[0][0], deck[0][1] + 4); screw(d, deck[16][0], deck[16][1] + 4);
-    float arrow[6] = { x0 - 7 * direction, y0 - 4, x0 - 3 * direction, y0, x0 - 7 * direction, y0 + 4 };
-    lines(d, arrow, 3, 2, TEAL, false);
-}
-
 /* Color a moved fraction t of the way toward b. */
 static uint32_t mix(uint32_t a, uint32_t b, double t)
 {
@@ -225,64 +168,25 @@ static void slingshot(int x, int y, int direction, float *p)
     p[4] = (float)(x + 6 * direction); p[5] = (float)(y + 20);
 }
 
-static void part_picture(kimg *d, const Part *pt, const Look *look)
+static void part_picture(kimg *d, const Part *pt, const Look *look, bool letter)
 {
-    float x = (float)pt->x, y = (float)pt->y;
-    if (pt->kind == BUMPER) {
-        uint32_t main = look->bumper, glow = look->glow;
-        disk(d, x + 3, y + 6, 19, 0x11212b);
-        const struct { float offset, radius; uint32_t color; } RINGS[6] = {
-            { 2, 18, darker(main, 0.5) }, { 0, 17, main }, { -2, 14, lighter(main, 0.3) }, { -2, 11, darker(main, 0.55) },
-            { -3, 9, darker(main, 0.3) }, { -3, 4, glow } };
-        for (int i = 0; i < 6; i++) disk(d, x, y + RINGS[i].offset, RINGS[i].radius, RINGS[i].color);
-        k_arc(d, x - 15, y - 17, x + 15, y + 13, 195, 325, lighter(glow, 0.5), 2);
-        for (int dx = -10; dx <= 10; dx += 20) disk(d, x + dx, y + 6, 2, lighter(glow, 0.5));
-    } else if (pt->kind == PAD) {
-        uint32_t main = look->pad;
-        disk(d, x, y + 1, 19, darker(main, 0.7));
-        disk(d, x, y, 17, lighter(main, 0.3));
-        disk(d, x, y, 15, main);
-        k_arc(d, x - 14, y - 14, x + 14, y + 14, 185, 335, lighter(main, 0.65), 2);
-        float a[8] = { x, y - 10, x + 8, y, x, y + 10, x - 8, y }, b[8] = { x, y - 7, x + 4, y, x, y + 4, x - 4, y };
-        k_poly(d, a, 4, lighter(main, 0.62)); k_poly(d, b, 4, lighter(main, 0.9));
-    } else if (pt->kind == SPINNER) {
-        uint32_t main = look->spinner;
-        disk(d, x + 2, y + 4, 16, 0x152136);
-        disk(d, x, y, 15, main);
-        disk(d, x, y, 13, darker(main, 0.55));
-        line(d, x - 12, y + 2, x + 12, y + 2, 5, darker(main, 0.75));
-        line(d, x - 12, y, x + 12, y, 4, lighter(main, 0.5));
-        disk(d, x, y, 3, WHITE);
-    } else if (pt->kind == TARGETS) {
-        uint32_t main = look->target;
+    float shape[7] = { pt->x, pt->y };
+    uint32_t paint = look->glow;
+    switch (pt->kind) {
+    case RAMP: raised_ramp(pt->x, pt->y, pt->dir, shape); break;
+    case TARGETS: {
         int c[3][2]; target_centers(pt->x, pt->y, pt->dir, c);
-        rail(d, c[0][0], c[0][1], c[2][0], c[2][1], 7, darker(main, 0.7));
-        for (int i = 0; i < 3; i++) {
-            float cx = c[i][0], cy = c[i][1];
-            rrect(d, cx - 7, cy - 6, cx + 7, cy + 10, 3, darker(main, 0.35), NONE, 1);
-            rrect(d, cx - 7, cy - 8, cx + 7, cy + 6, 3, main, lighter(main, 0.5), 1);
-            line(d, cx - 3, cy + 1, cx + 3, cy + 1, 2, darker(main, 0.25));
-        }
-    } else if (pt->kind == RAMP) {
-        raised_ramp_picture(d, pt->x, pt->y, pt->dir);
-    } else if (pt->kind == SLING) {
-        uint32_t main = look->sling;
-        float p[6], s[6]; slingshot(pt->x, pt->y, pt->dir, p);
-        for (int i = 0; i < 3; i++) { s[2 * i] = p[2 * i] + 2; s[2 * i + 1] = p[2 * i + 1] + 4; }
-        k_poly(d, s, 3, 0x15232e);
-        polygon(d, p, 3, main, mix(main, look->glow, 0.6), 2);
-        line(d, p[0], p[1], p[4], p[5], 3, lighter(look->glow, 0.5));
-        for (int i = 0; i < 3; i++) screw(d, p[2 * i], p[2 * i + 1]);
-    } else {
-        uint32_t main = look->guide;
-        float g[4]; guide_rail(pt->x, pt->y, pt->dir, g);
-        float x0 = g[0], y0 = g[1], x1 = g[2], y1 = g[3];
-        rail(d, x0 + 3, y0 + 5, x1 + 3, y1 + 5, 6, 0x0d222c);
-        rail(d, x0, y0, x1, y1, RAMP_RADIUS + 1, main);
-        rail(d, x0, y0 - 1, x1, y1 - 1, 3, lighter(main, 0.3));
-        line(d, x0, y0 - 3, x1, y1 - 3, 2, lighter(main, 0.65));
-        screw(d, x0, y0); screw(d, x1, y1);
+        for (int i=0;i<3;i++) { shape[2*i]=c[i][0]; shape[2*i+1]=c[i][1]; }
+        paint = look->target;
+        break;
     }
+    case GUIDE: guide_rail(pt->x, pt->y, pt->dir, shape); paint = look->guide; break;
+    case SLING: slingshot(pt->x, pt->y, pt->dir, shape); paint = look->sling; break;
+    case PAD: paint = look->pad; break;
+    case BUMPER: paint = look->bumper; break;
+    case SPINNER: paint = look->spinner; break;
+    }
+    pfx_fixture(d->px, d->stride, pt->kind, shape, paint, look->glow, letter);
 }
 
 /* ---------------------------------------------------------------------- the printed playfield art */
@@ -710,7 +614,7 @@ static void c_colors(const Theme *theme, uint32_t *c)
 }
 
 #define CAB_W 556
-static kimg cab;                  /* (the cabinet: kept for its theme, as pinball.py's lru_cache) */
+static kimg cab;                  /* the cabinet is kept for its theme */
 static int cab_theme = -1;
 static const kimg *cabinet(int ti)
 {
@@ -721,12 +625,7 @@ static const kimg *cabinet(int ti)
     cab_theme = ti;
     kimg *d = &cab;
     uint32_t felt = theme->felt, trim = theme->trim;
-    k_fill(d, INK);
-    rrect(d, 9, 8, 552, 472, 27, 0x111822, 0x795040, 2);
-    rrect(d, 12, 10, 549, 467, 24, trim, 0xd79a68, 2);
-    rrect(d, 17, 14, 544, 462, 20, NONE, 0xf0c487, 1);
-    rrect(d, 21, 18, 540, 457, 17, 0x272230, 0x7a4d45, 2);
-
+    k_fill(d, 0x272230);
     /* the playfield, through its outline: lit from the back, the printed art on it */
     const float outline[16] = { 25, 72, 72, 23, 443, 23, 544, 89, 544, 443, 515, 458, 55, 458, 25, 420 };
     kimg surface = k_new_layer(CAB_W, H), mask = k_new_mask(CAB_W, H);
@@ -744,36 +643,7 @@ static const kimg *cabinet(int ti)
     }
     k_free(&surface); k_free(&mask);
 
-    const float AP1[10] = { 26, 332, 217, 395, 166, 451, 52, 448, 26, 416 }, AP2[8] = { 497, 328, 351, 395, 395, 451, 487, 448 };
-    polygon(d, AP1, 5, 0x262738, 0x6a5863, 2); polygon(d, AP2, 4, 0x262738, 0x6a5863, 2);
-    for (int s = 0; s < 2; s++) {
-        int side = s ? -1 : 1, pivot = s ? 351 : 217;
-        for (int offset = 0; offset <= 16; offset += 8) {
-            float p[6] = { pivot - side * 139, 387 + offset, pivot - side * 43, 412 + offset, pivot - side * 57, 441 + offset / 3 };
-            lines(d, p, 3, 2, offset == 0 ? 0xbb855e : 0x705053, false);
-        }
-    }
-    rrect(d, 504, 131, 537, 449, 12, 0x101e27, 0x887166, 2);
-    rrect(d, 509, 136, 533, 445, 9, 0x2a4249, 0x4f6268, 1);
-    line(d, 513, 149, 513, 429, 2, 0x6e8381);
-    line(d, 529, 149, 529, 429, 2, 0x18282d);
-    for (int y = 169; y <= 197; y += 14) { float p[6] = { 516, y + 3, 521, y, 526, y + 3 }; lines(d, p, 3, 2, TEAL, false); }
-    for (int y = 421; y < 442; y += 4) line(d, 516, y, 526, y, 2, 0xca9a6c);
-
-    for (int i = 0; i < 10; i++) { const float *c = RAILS[i]; rail(d, c[0] + 2, c[1] + 4, c[2] + 2, c[3] + 4, 7, 0x151c26); }
-    for (int i = 0; i < 10; i++) {
-        const float *c = RAILS[i];
-        rail(d, c[0], c[1], c[2], c[3], 5, 0x9c6954);
-        line(d, c[0], c[1] - 2, c[2], c[3] - 2, 3, 0xe6b581);
-        line(d, c[0], c[1] - 3, c[2], c[3] - 3, 1, 0xffdbac);
-    }
-    const int SC[7][2] = { { 25, 72 }, { 72, 23 }, { 443, 23 }, { 544, 89 }, { 25, 331 }, { 497, 328 }, { 497, 137 } };
-    for (int i = 0; i < 7; i++) screw(d, SC[i][0], SC[i][1]);
-
-    const float DR[8] = { 271, 422, 296, 422, 306, 455, 260, 455 };
-    polygon(d, DR, 4, 0x101823, 0x66505c, 1);
-    k_arc(d, 260, 410, 305, 444, 295, 245, 0xbd8e68, 2);
-    line(d, 253, 451, 313, 451, 3, 0x4d3441);
+    pfx_cabinet(d->px, RAILS, trim, theme->look.glow, ti);
     return &cab;
 }
 
@@ -784,23 +654,8 @@ static void shot_insert(kimg *d, const Theme *theme, const Part *part)
 {
     float x = part->x, y = part->y;
     if (part->kind == RAMP) { float r[7]; raised_ramp(part->x, part->y, part->dir, r); x = r[0]; y = r[1]; }
-    if (part->kind == TARGETS) {
-        int c[3][2]; target_centers(part->x, part->y, part->dir, c);
-        int x0 = c[0][0], x1 = c[0][0], y0 = c[0][1], y1 = c[0][1];
-        for (int i = 1; i < 3; i++) {
-            if (c[i][0] < x0) x0 = c[i][0];
-            if (c[i][0] > x1) x1 = c[i][0];
-            if (c[i][1] < y0) y0 = c[i][1];
-            if (c[i][1] > y1) y1 = c[i][1];
-        }
-        rrect(d, x0 - 13, y0 - 13, x1 + 13, y1 + 15, 8, darker(theme->look.glow, 0.62), NONE, 1);
-    }
-    uint32_t glow = theme->look.glow;
-    float top = y + insert_gap(part->kind);
-    for (int k = 0; k < 3; k++) {
-        float cy = top + 11 * k, p[12] = { x, cy, x + 9, cy + 9, x + 5, cy + 9, x, cy + 4, x - 5, cy + 9, x - 9, cy + 9 };
-        k_poly(d, p, 6, mix(glow, theme->felt, 0.25 + 0.25 * k));
-    }
+    float p[2] = { x, y + insert_gap(part->kind) };
+    pfx_fixture(d->px, d->stride, ARROWS, p, 0, theme->look.glow, false);
 }
 
 static void board_picture(kimg *d, int ti, const Part *parts, int n, const Part *shot)
@@ -816,38 +671,12 @@ static void board_picture(kimg *d, int ti, const Part *parts, int n, const Part 
         for (int i = 0; i < n; i++) {
             const Part *part = &parts[i];
             if ((part->kind == RAMP) != ramps) continue;
-            part_picture(d, part, &theme->look);
+            part_picture(d, part, &theme->look, wl && letter < wl);
             if (part->kind == PAD && wl && letter < wl) {
-                disk(d, part->x, part->y, 12, darker(theme->look.pad, 0.25));
                 char s[2] = { theme->word[letter++], 0 };
                 text(d, part->x, part->y, s, 17, true, WHITE, "mm");
             }
         }
-}
-
-static const int SEGMENTS[7][4] = {
-    { 4, 0, 17, 0 }, { 20, 3, 20, 16 }, { 20, 22, 20, 35 },
-    { 4, 38, 17, 38 }, { 1, 22, 1, 35 }, { 1, 3, 1, 16 }, { 4, 19, 17, 19 },
-};
-static const char *const DIGITS[10] = { "012345", "12", "01346", "01236", "1256", "02356", "023456", "012", "0123456", "012356" };
-
-static void time_display(kimg *d, const ktm *clock)
-{
-    int hour = clock->hour % 12 ? clock->hour % 12 : 12;
-    char digits[8]; snprintf(digits, sizeof digits, "%2d%02d", hour, clock->min);
-    const int XS[4] = { 47, 74, 116, 143 };
-    for (int k = 0; k < 4; k++) {
-        int x = XS[k], y = 182;
-        const char *lit = digits[k] != ' ' ? DIGITS[digits[k] - '0'] : "";
-        for (int j = 0; j < 7; j++) {
-            const int *s = SEGMENTS[j];
-            bool on = strchr(lit, '0' + j) != NULL;
-            rail(d, x + s[0], y + s[1], x + s[2], y + s[3], 2, on ? 0xffbd69 : 0x432d29);
-            if (on) line(d, x + s[0], y + s[1], x + s[2], y + s[3], 1, 0xffdfa2);
-        }
-    }
-    disk(d, 104, 194, 2, 0xffbd69); disk(d, 104, 209, 2, 0xffbd69);
-    text(d, 203, 216, clock->hour < 12 ? "AM" : "PM", 13, true, GOLD, "rs");
 }
 
 /* ---- the app */
@@ -998,43 +827,25 @@ static void draw_panel(void)
     if (panel_ok && !memcmp(key, panel_key, sizeof key)) return;
     memcpy(panel_key, key, sizeof key); panel_ok = true;
     kimg img = k_sub(&screen, CAB_W, 0, W - CAB_W, H), *d = &img;
-    k_fill(d, INK);
     #define label(x, y, s, size, fill, bold, anchor) text(d, x, y, s, size, bold, fill, anchor)
-    rrect(d, 10, 10, 231, 467, 23, 0x342937, 0x9a6b55, 2);
-    rrect(d, 15, 15, 226, 462, 18, PANEL, 0x573e49, 2);
-    rrect(d, 24, 24, 217, 122, 10, lighter(theme->trim, 0.12), 0xd5966b, 2);
-    line(d, 32, 29, 209, 29, 1, 0xf1b882);
-    label(120, 51, "Pinball", 34, darker(theme->trim, 0.4), true, "mm");
-    label(120, 48, "Pinball", 34, 0xffe2a5, true, "mm");
-    line(d, 49, 79, 191, 79, 1, 0xb87262);
-    label(120, 99, theme->name, strlen(theme->name) < 14 ? 20 : 18, WHITE, true, "mm");
-    rrect(d, 24, 134, 217, 237, 9, 0x3c2b34, 0x946350, 2);
-    rrect(d, 30, 140, 211, 231, 6, 0x211a22, 0x120f17, 2);
-    label(42, 153, "Local time", 16, GOLD, false, "lt");
-    time_display(d, &clock);
-    line(d, 31, 283, 210, 283, 1, 0x6b4f57);
+    pfx_console(d->px, d->stride, theme->trim, theme->look.glow, clock.hour, clock.min,
+                theme->word[0] ? letters : -1, balls, active);
+    label(122, 100, theme->name, strlen(theme->name) < 13 ? 20 : 18, WHITE, true, "mm");
+    label(122, 149, "LOCAL TIME", 12, 0xddaa7c, true, "mm");
+    label(197, 212, clock.hour < 12 ? "AM" : "PM", 12, GOLD, true, "mm");
     char s[96];
-    if (theme->goal == BANK) { snprintf(s, sizeof s, "%s  %d/3", theme->counter, goal); label(120, 260, s, 18, GOLD, true, "mm"); }
-    else if (theme->goal == SHOWER) { snprintf(s, sizeof s, "%s  %d", theme->counter, goal); label(120, 260, s, 18, GOLD, true, "mm"); }
+    if (theme->goal == BANK) { snprintf(s, sizeof s, "%s  %d/3", theme->counter, goal); label(122, 261, s, 17, GOLD, true, "mm"); }
+    else if (theme->goal == SHOWER) { snprintf(s, sizeof s, "%s  %d", theme->counter, goal); label(122, 261, s, 17, GOLD, true, "mm"); }
     for (int i = 0; theme->word[i]; i++) {
-        int x = 43 + 44 * i; bool lit = letters & (1 << i);
-        rrect(d, x - 11, 245, x + 21, 275, 5, lit ? 0x935c38 : 0x253a40, NONE, 1);
         char l[2] = { theme->word[i], 0 };
-        label(x + 5, 260, l, 20, lit ? GOLD : MUTED, true, "mm");
+        label(53+46*i, 261, l, 21, (letters & (1<<i)) ? 0x431c05 : 0xc7e7ec, true, "mm");
     }
-    label(31, 303, "Balls", 17, MUTED, false, "lt");
-    for (int i = 0; i < BALLS_PER_TABLE; i++) {
-        int x = 109 + i * 32; bool live = active && i == balls - 1;
-        disk(d, x, 311, 11, 0x181a24);
-        disk(d, x, 310, 9, 0xb77659);
-        disk(d, x, 310, 7, live ? GOLD : i >= balls ? 0x4c535b : 0x302830);
-        if (live || i >= balls) disk(d, x - 2, 308, 2, live ? 0xfff0c3 : 0x9bb0aa);
-    }
+    label(65, 309, "BALLS", 15, WHITE, true, "mm");
     if (installed < nparts) {
-        label(31, 350, "Building table", 17, WHITE, true, "lt");
-        if (installed) label(31, 377, KIND_NAME[parts[installed - 1].kind], 16, MUTED, false, "lt");
-    } else if (replaying) label(31, 350, "Shot replay", 17, GOLD, true, "lt");
-    else if (!active) label(31, 350, balls == BALLS_PER_TABLE ? "Changing tables" : "Launching next ball", 17, WHITE, false, "lt");
+        label(122, installed?353:364, "Building table", 16, WHITE, true, "mm");
+        if (installed) label(122, 375, KIND_NAME[parts[installed - 1].kind], 15, MUTED, false, "mm");
+    } else if (replaying) label(122, 364, "Shot replay", 18, GOLD, true, "mm");
+    else if (!active) label(122, 364, balls == BALLS_PER_TABLE ? "Changing tables" : "Launching next ball", 16, WHITE, false, "mm");
     if (active) {
         static const char *const LOCKS[3] = { "Locking ball", "Ramp releases lock", "Multiball awarded!" };
         const char *message;
@@ -1043,9 +854,9 @@ static void draw_panel(void)
         else if (theme->goal == LOCK && goal) message = LOCKS[(goal - 1) % 3];
         else if (letters == 15) message = jackpot ? "Jackpot collected!" : theme->shot_name;
         else message = "Light all four letters";
-        label(31, 350, message, 16, GOLD, false, "lt");
+        label(122, 364, message, strlen(message)>20 ? 15 : 16, GOLD, false, "mm");
     }
-    label(120, 446, "Hold for Settings", 15, MUTED, false, "mm");
+    label(122, 443, "Hold for Settings", 15, MUTED, false, "mm");
     #undef label
     kfx_dirty(CAB_W, 0, W - CAB_W, H);
 }

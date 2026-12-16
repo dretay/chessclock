@@ -49,27 +49,19 @@ static const double PROMOTE_SECS[4] = { 0.35, 0.9, 0.4, 0.45 };
 
 #define BG 0x161310
 #define ACCENT 0xe8b65c
-#define CASE_WOOD 0x5c3a22
-#define CASE_GRAIN 0x623f26
 #define CASE_DARK 0x281e16
 #define FACE 0xece2cd
-#define FELT 0x5c8864
-#define FELT_SHADOW 0x3a5c42
-#define HOUR_INK 0x281e16
-#define MINUTE_INK 0xb03a2e
-#define CAPTION_BG 0x14100c
-#define CAPTION_BG_A 205
-#define CAPTION_EDGE 0xe8b65c
-#define CAPTION_EDGE_A 220
-#define LIGHT_SQ 0xf0d9b5
-#define DARK_SQ 0xb58863
-#define LIGHT_HL 0xd6d678
-#define DARK_HL 0xb2a846
-#define CHECK_SQ 0xeb6150
-#define WHITE_PIECE 0xffffff
-#define BLACK_PIECE 0x181818
-#define BLACK_DETAIL 0x969696
-#define PIECE_EDGE 0x141414
+#define HOUR_INK 0x262322
+#define MINUTE_INK 0x992f23
+#define CAPTION_BG 0x122622
+#define CAPTION_BG_A 246
+#define CAPTION_EDGE 0xd4ae67
+#define CAPTION_EDGE_A 255
+#define LIGHT_SQ 0xf3d6a3
+#define DARK_SQ 0x724022
+#define LIGHT_HL 0xffdf5d
+#define DARK_HL 0xf3b332
+#define CHECK_SQ 0xe8412e
 #define TEXT 0xf5eee4
 #define PRESSED_TEXT 0x1e1812
 
@@ -337,47 +329,59 @@ static Captured captured_pieces(const char *b)
     return c;
 }
 
-/* ---------------------------------------------------------------- pieces: drawn from the font's chess glyphs */
-static const char *GLYPH_OUTLINE[6] = { "\xE2\x99\x94", "\xE2\x99\x95", "\xE2\x99\x96", "\xE2\x99\x97", "\xE2\x99\x98", "\xE2\x99\x99" };
-static int kind_index(char p) { const char *k = strchr("KQRBNP", upper(p)); return k ? (int)(k - "KQRBNP") : 5; }
-typedef struct { int cell; kfont *font, *coord; kimg sprite[12]; bool made[12]; } Pieces;
-static Pieces board_pieces, tray_pieces, promo_pieces;
-static void pieces_init(Pieces *ps, int cell) { memset(ps, 0, sizeof *ps); ps->cell = cell; ps->font = k_font((int)(cell * 0.90), false); ps->coord = k_font(cell / 6 > 9 ? cell / 6 : 9, true); }
+/* Read-only artwork from tools/bake.py, in flash even on a board without a filesystem. */
+#ifndef CHESS_ART
+#define CHESS_ART "apps/chess/c/chess.bin"
+#endif
+typedef struct {
+    struct { uint32_t palette[16]; uint8_t pixels[60][30]; } square[64];
+    uint32_t case_palette[256];
+    uint8_t cabinet[480*320 - 120*240];
+    uint32_t palette[256];
+    uint8_t pixels[28*90 + 14*60*60], alpha[28*90 + 14*60*60];
+} Artwork;
+extern const Artwork chess_art;
+__asm__(
+#ifdef __APPLE__
+    ".section __TEXT,__const\n.balign 4\n_chess_art:\n"
+#else
+    ".section .rodata.chess_art,\"a\"\n.balign 4\nchess_art:\n"
+#endif
+    ".incbin \"" CHESS_ART "\"\n.text\n");
 
-/* the inside of an outline glyph: everything "outside" can't reach from the edges (a flood fill) */
-static void silhouette(const kimg *outline, kimg *solid)
+static kimg unpack(int start, int w, int h)
 {
-    int w = outline->w, h = outline->h, *stack = malloc(sizeof(int) * w * h), n = 0;
-    uint8_t *reach = calloc((size_t)w * h, 1);
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
-        if ((x == 0 || y == 0 || x == w - 1 || y == h - 1) && outline->a[y * outline->stride + x] <= 60) { reach[y * w + x] = 1; stack[n++] = y * w + x; }
-    while (n) {
-        int i = stack[--n], x = i % w, y = i / w;
-        static const int D[4][2] = { {1,0},{-1,0},{0,1},{0,-1} };
-        for (int d = 0; d < 4; d++) {
-            int xx = x + D[d][0], yy = y + D[d][1];
-            if (xx < 0 || yy < 0 || xx >= w || yy >= h || reach[yy * w + xx] || outline->a[yy * outline->stride + xx] > 60) continue;
-            reach[yy * w + xx] = 1; stack[n++] = yy * w + xx;
-        }
+    kimg img = k_new_layer(w,h);
+    if (img.px && img.a) for (int i = 0; i < w*h; i++) {
+        img.px[i] = chess_art.palette[chess_art.pixels[start+i]];
+        img.a[i] = chess_art.alpha[start+i];
     }
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) solid->a[y * solid->stride + x] = reach[y * w + x] ? 0 : 255;
-    free(stack); free(reach);
+    return img;
 }
-/* a piece, cell-sized and centred: a layer (colour and how much of it covers) */
+
+typedef struct { int cell; kfont *coord; kimg sprite[14]; } Pieces;
+static Pieces board_pieces, tray_pieces, promo_pieces;
+static void pieces_init(Pieces *ps, int cell)
+{
+    memset(ps, 0, sizeof *ps);
+    ps->cell = cell;
+    ps->coord = k_font(cell / 6 > 9 ? cell / 6 : 9, true);
+}
+
+static void resample(const kimg *, int, int, int, int, kimg *);
 static const kimg *sprite(Pieces *ps, char piece)
 {
-    int i = kind_index(piece) + (is_upper(piece) ? 0 : 6), c = ps->cell;
-    if (!ps->made[i]) {
-        kimg outline = k_new_mask(c, c), solid = k_new_mask(c, c), sp = k_new_layer(c, c);
-        k_text(&outline, c / 2.0f, c * 0.53f, GLYPH_OUTLINE[kind_index(piece)], ps->font, 255, "mm");
-        silhouette(&outline, &solid);
-        for (int y = 0; y < c; y++) for (int x = 0; x < c; x++) {
-            int o = outline.a[y * c + x], s = solid.a[y * c + x];
-            sp.px[y * c + x] = is_upper(piece) ? mix8(WHITE_PIECE, PIECE_EDGE, o) : mix8(BLACK_PIECE, BLACK_DETAIL, o * 2 / 5);
-            sp.a[y * c + x] = (uint8_t)(o > s ? o : s);
+    static const char codes[] = "KQRBNPkqrbnpFf";
+    const char *code = strchr(codes, piece);
+    int i = code && *code ? (int)(code - codes) : 5, c = ps->cell;
+    if (!ps->sprite[i].px) {
+        if (ps == &board_pieces) ps->sprite[i] = unpack(28*90 + i*60*60, c, c);
+        else {
+            const kimg *original = sprite(&board_pieces, piece);
+            ps->sprite[i] = k_new_layer(c, c);
+            if (original->px && ps->sprite[i].px)
+                resample(original, 0, 0, original->w, original->h, &ps->sprite[i]);
         }
-        k_free(&outline); k_free(&solid);
-        ps->sprite[i] = sp; ps->made[i] = true;
     }
     return &ps->sprite[i];
 }
@@ -453,8 +457,7 @@ static int fit(const char *text, float max_width, int start, bool bold)   /* fit
 {
     return fit_size(k_textlength(k_font(100, bold), text), max_width, start);
 }
-/* a rounded label: title over a smaller second line, near the bottom of the board (or the top). As Pillow draws it on
-   a clear RGBA picture, pasted through its own alpha. */
+/* Opening nameplate between the ranks. Keep the winning caption clear of the fallen king. */
 static void make_caption(const char *title, const char *players, bool top)
 {
     k_free(&cap.layer); cap.on = false;
@@ -467,8 +470,8 @@ static void make_caption(const char *title, const char *players, bool top)
     kimg fill = k_new_mask(cw, ch), edge = k_new_mask(cw, ch), t1 = k_new_mask(cw, ch), t2 = k_new_mask(cw, ch);
     cap.layer = k_new_layer(cw, ch);
     if (!cap.layer.px || !fill.a || !edge.a || !t1.a || !t2.a) { k_free(&fill); k_free(&edge); k_free(&t1); k_free(&t2); k_free(&cap.layer); return; }
-    k_rrect(&fill, 0, 0, cw - 1, ch - 1, ch / 4, 255);
-    k_rrect_outline(&edge, 0, 0, cw - 1, ch - 1, ch / 4, 255, 2);
+    k_rrect(&fill, 0, 0, cw - 1, ch - 1, 8, 255);
+    k_rrect_outline(&edge, 3, 3, cw - 4, ch - 4, 5, 255, 1);
     k_text(&t1, cw / 2.0f, pad_y, title, tf, 255, "mt");
     k_text(&t2, cw / 2.0f, pad_y + ts + gap, players, pf, 255, "mt");
     for (int i = 0; i < cw * ch; i++) {
@@ -496,7 +499,10 @@ static void game_caption(void)
     if (year[0]) { char t[128]; snprintf(t, sizeof t, title[0] ? "%s, %s" : "%s%s", title, year); memcpy(title, t, sizeof t); }
     snprintf(players, sizeof players, "%s vs %s", game->white[0] ? game->white : "?", game->black[0] ? game->black : "?");
     k_free(&cap.layer); cap.on = false;
-    if (title[0]) make_caption(title, players, false);
+    if (title[0]) {
+        make_caption(title, players, false);
+        if (!ply) cap.y = (H - cap.layer.h) / 2;
+    }
 }
 
 /* ---------------------------------------------------------------- the board */
@@ -506,8 +512,24 @@ typedef struct { char piece; int x, y; } Moving;
 static void tile(kimg *dst, int x, int y, int s, const View *v)
 {
     int f = s % 8, r = s / 8; bool light = (f + r) % 2 == 1;
-    uint32_t bg = s == v->check ? CHECK_SQ : (s == v->hl1 || s == v->hl2) ? (light ? LIGHT_HL : DARK_HL) : (light ? LIGHT_SQ : DARK_SQ);
-    k_rect(dst, x, y, x + CELL - 1, y + CELL - 1, bg);
+    bool marked = s == v->check || s == v->hl1 || s == v->hl2;
+    uint32_t tint = s == v->check ? CHECK_SQ : light ? LIGHT_HL : DARK_HL;
+    /* The view can begin in the middle of a square during slides. Expand
+       only its visible span from the indexed veneer, directly into dst. */
+    int index = (7-r)*8+f;
+    for (int j = y < 0 ? -y : 0; j < CELL && y+j < dst->h; j++) {
+        const uint8_t *row = chess_art.square[index].pixels[j];
+        for (int i = x < 0 ? -x : 0; i < CELL && x+i < dst->w; i++) {
+            uint32_t col = chess_art.square[index].palette[(row[i/2] >> (4*(i&1))) & 15];
+            if (marked) {
+                col = mix8(col, tint, 147);
+                if (i >= 2 && i < CELL-2 && j >= 2 && j < CELL-2 &&
+                    (i == 2 || j == 2 || i == CELL-3 || j == CELL-3))
+                    col = s == v->check ? 0xff9681 : 0xffdf87;
+            }
+            dst->px[(y+j)*dst->stride+x+i] = col;
+        }
+    }
     uint32_t coord = light ? DARK_SQ : LIGHT_SQ; int pad = CELL / 20 > 2 ? CELL / 20 : 2;
     char t[2] = { 0, 0 };
     if (f == 0) { t[0] = (char)('1' + r); k_text(dst, x + pad, y + pad, t, board_pieces.coord, coord, "lt"); }
@@ -518,7 +540,9 @@ static void tile(kimg *dst, int x, int y, int s, const View *v)
     if (s == v->fallen && v->angle != 0) {
         static kimg turned;
         if (!turned.px) turned = k_new_layer(CELL, CELL);
-        tilted(sp, &turned, v->angle, v->drop);
+        if (v->angle < -78)
+            tilted(sprite(&board_pieces, is_upper(piece) ? 'F' : 'f'), &turned, v->angle - FALLEN_ANGLE, 0);
+        else tilted(sp, &turned, v->angle, v->drop);
         k_paste_layer(dst, &turned, x, y);
     } else k_paste_layer(dst, sp, x, y);
 }
@@ -562,7 +586,7 @@ static void hide_caption(void)
 }
 
 /* ---------------------------------------------------------------- the clock case */
-static kimg case_img, snap;                                 /* (snap: the case as it's on screen, behind a flying piece) */
+static kimg case_img, button, snap;                                 /* (snap: the case as it's on screen, behind a flying piece) */
 static int faces[2][4], tray[4], hold_rect[4], plunger_rect[4], border, bar_h, bar_y, press_depth, tray_piece;
 static kfont *digit_font; static float cap_h;
 enum { HOUR, MINUTE };
@@ -583,11 +607,15 @@ static void panel_init(void)
     int size = (a < b ? a : b) & ~1;
     digit_font = k_font(size, true); cap_h = cap_ratio * size;
     int tray_h = tray[3] - tray[1]; tray_piece = 16 > (tray_h - 6) / 2 ? 16 : (tray_h - 6) / 2;
-    /* the case: walnut, a faint grain, a dark edge against the board (the plunger drawn on whenever it's shown) */
     case_img = k_new(w, h);
-    k_fill(&case_img, CASE_WOOD);
-    for (int y = 0; y < h; y += 6) { float l[4] = { 0, (float)y, (float)w, (float)(y + 3) }; k_line(&case_img, l, 2, 1, CASE_GRAIN); }
-    { float l[4] = { 0, 0, 0, (float)h }; k_line(&case_img, l, 2, 3, CASE_DARK); }
+    button = unpack(0, 90, 28);
+    const uint8_t *veneer = chess_art.cabinet;
+    if (case_img.px) for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        /* The two dial inserts are identical. Only store the first one. */
+        if (y >= 235 && y < 355 && x >= 40 && x < 280)
+            case_img.px[y*w+x] = case_img.px[(y-fh-gap)*w+x];
+        else case_img.px[y*w+x] = chess_art.case_palette[*veneer++];
+    }
     bar_h = 8 > h / 30 ? 8 : h / 30;
     bar_y = 4 > top - bar_h - h / 40 ? 4 : top - bar_h - h / 40;
     press_depth = top - bar_y - bar_h - 2;
@@ -602,11 +630,11 @@ static void case_crop(kimg *dst, const int r[4], int x, int y)
     k_paste(dst, &c, x, y);
 }
 /* the plunger pushed down offset pixels, into dst whose top left is (ox, oy) in the case */
-static void draw_plunger(kimg *dst, int offset, float ox, float oy)
+static void draw_plunger(kimg *dst, int offset, int ox, int oy)
 {
-    float w = PW, top = (float)faces[HOUR][1], cx = w / 2 - ox, y = bar_y + offset - oy;
-    k_rrect(dst, cx - w * 0.12f, y, cx + w * 0.12f, y + bar_h, (float)(bar_h / 2), CASE_DARK);
-    k_rect(dst, cx - w * 0.03f, y + bar_h - 2, cx + w * 0.03f, top - oy, CASE_DARK);
+    kimg visible = button;
+    visible.h -= offset;
+    k_paste_layer(dst, &visible, plunger_rect[0] - ox, bar_y + offset - oy);
 }
 /* the plunger pressed (0..1) of the way in, onto the screen */
 static void plunger(float pressed)
@@ -614,7 +642,7 @@ static void plunger(float pressed)
     const int *r = plunger_rect;
     kimg sub = k_sub(&screen, PX0 + r[0], r[1], r[2] - r[0], r[3] - r[1]);
     case_crop(&sub, r, 0, 0);
-    draw_plunger(&sub, (int)(press_depth * pressed), (float)r[0], (float)r[1]);
+    draw_plunger(&sub, (int)(press_depth * pressed), r[0], r[1]);
     show(PX0 + r[0], r[1], PX0 + r[2], r[3]);
 }
 /* the hold bar k of the way full (k < 0: just the case, as it was), onto the screen */
@@ -637,14 +665,25 @@ static void hold_bar(float k)
 static void face_base(kimg *dst, int key)
 {
     case_crop(dst, faces[key], 0, 0);
-    float r = (float)((dst->w < dst->h ? dst->w : dst->h) / 6);
-    k_rrect(dst, 0, 0, dst->w - 1, dst->h - 1, r, FACE);
-    k_rrect_outline(dst, 0, 0, dst->w - 1, dst->h - 1, r, CASE_DARK, border);
+}
+static void seam(kimg *dst)
+{
+    int y = dst->h / 2;
+    k_rect(dst, 19, y-1, dst->w-20, y, 0x36291e);
+    k_rrect_blend(dst, 19, y+1, dst->w-20, y+1, 0, 0xfff5dd, 76);
 }
 static void face(kimg *dst, int key, const char *text)
 {
     face_base(dst, key);
     k_text(dst, dst->w / 2.0f, dst->h / 2.0f + cap_h / 2, text, digit_font, key == HOUR ? HOUR_INK : MINUTE_INK, "ms");
+    /* Oblique window reflection in the glass over the printed digits. */
+    for (int y = 12; y < dst->h - 12; y++) {
+        int x = 115 - y/2;
+        k_rrect_blend(dst, x, y, x+39, y, 0, 0xfff9eb, 23);
+        k_rrect_blend(dst, x+46, y, x+55, y, 0, 0xfff9eb, 16);
+        if (y > dst->h/2) k_rrect_blend(dst, 19, y, dst->w-20, y, 0, 0x2f1c12, 9);
+    }
+    seam(dst);
 }
 static void face_show(int key, const kimg *img)
 {
@@ -673,14 +712,9 @@ static void tray_slots(const Captured *c, int xy[2][16][2])
 static Captured shown_captured; static bool tray_shown;
 static void draw_tray(const Captured *c)
 {
-    int tw = tray[2] - tray[0], th = tray[3] - tray[1], mn = tw < th ? tw : th;
+    int tw = tray[2] - tray[0], th = tray[3] - tray[1];
     kimg sub = k_sub(&screen, PX0 + tray[0], tray[1], tw, th);
     case_crop(&sub, tray, 0, 0);
-    int r = 3 > mn / 14 ? 3 : mn / 14, ew = 2 > border / 2 ? 2 : border / 2, inset = ew;
-    k_rrect(&sub, 0, 0, tw - 1, th - 1, (float)r, FELT);
-    k_rrect_outline(&sub, 0, 0, tw - 1, th - 1, (float)r, CASE_DARK, ew);
-    float l1[4] = { inset + r, inset, tw - inset - r, inset }, l2[4] = { inset, inset + r, inset, th - inset - r };
-    k_line(&sub, l1, 2, 3, FELT_SHADOW); k_line(&sub, l2, 2, 3, FELT_SHADOW);
     int xy[2][16][2]; tray_slots(c, xy);
     for (int row = 0; row < 2; row++) for (int i = 0; i < c->n[row]; i++) k_paste_layer(&sub, sprite(&tray_pieces, c->p[row][i]), xy[row][i][0], xy[row][i][1]);
     show(PX0 + tray[0], tray[1], PX0 + tray[2], tray[3]);
@@ -871,24 +905,26 @@ static kimg face_a, face_b, face_c, face_d;                 /* face-sized: old, 
 static void flip_minute(const char *old, const char *new_)
 {
     face(&face_a, MINUTE, old); face(&face_b, MINUTE, new_);
-    int w = face_w(), h = face_h(), mid = h / 2, seam = 2 > border / 2 ? 2 : border / 2;
+    int w = face_w(), h = face_h(), mid = h / 2, inset = 19, half = mid - 11;
     double t0 = k_now();
     for (int i = 1; i <= 3; i++) { wait_until(t0 + PRESS_SECS * i / 3); plunger(i / 3.0f); }
-    kimg flap = k_new(w, h);
+    kimg flap = k_new(w-2*inset, half);
     for (int i = 1; i <= FLIP_FRAMES; i++) {
         wait_until(t0 + PRESS_SECS + FLIP_SECS * i / FLIP_FRAMES);
         if (i == FLIP_FRAMES) { face_show(MINUTE, &face_b); break; }
         float k = (float)i / FLIP_FRAMES;
         k_paste(&face_c, &face_a, 0, 0);                    /* behind the flap: the new number on top, the old below */
         kimg top = k_sub(&face_b, 0, 0, w, mid); k_paste(&face_c, &top, 0, 0);
-        int fh, y, sy0, sh; float shade; const kimg *from;
-        if (k < 0.5f) { fh = (int)(mid * (1 - 2 * k)); if (fh < 1) fh = 1; shade = 0.5f * k; y = mid - fh; from = &face_a; sy0 = 0; sh = mid; }
-        else { fh = (int)((h - mid) * (2 * k - 1)); if (fh < 1) fh = 1; shade = 0.5f * (1 - k); y = mid; from = &face_b; sy0 = mid; sh = h - mid; }
+        bool closing = k < 0.5f;
+        int fh = (int)(half * fabsf(cosf(k * (float)M_PI)));
+        if (fh < 1) fh = 1;
+        int y = closing ? mid-fh : mid, sy = closing ? mid-half : mid;
+        float shade = 0.5f * (closing ? k : 1-k);
         kimg f = flap; f.h = fh;
-        resample(from, 0, sy0, w, sh, &f);
+        resample(closing ? &face_a : &face_b, inset, sy, f.w, half, &f);
         k_toward(&f, CASE_DARK, shade);
-        k_paste(&face_c, &f, 0, y);
-        k_rect(&face_c, 0, mid - seam / 2, w, mid + seam / 2, CASE_DARK);
+        k_paste(&face_c, &f, inset, y);
+        seam(&face_c);
         face_show(MINUTE, &face_c);
     }
     k_free(&flap);
@@ -1044,7 +1080,7 @@ int chess_main(void)
     panel_init();
     pieces_init(&board_pieces, CELL); pieces_init(&tray_pieces, tray_piece); pieces_init(&promo_pieces, (int)(face_h() * 0.62));
     face_a = k_new(face_w(), face_h()); face_b = k_new(face_w(), face_h()); face_c = k_new(face_w(), face_h()); face_d = k_new(face_w(), face_h());
-    if (!case_img.px || !face_a.px || !face_b.px || !face_c.px || !face_d.px) { printf("chess: no memory\n"); return 1; }
+    if (!case_img.px || !button.px || !button.a || !face_a.px || !face_b.px || !face_c.px || !face_d.px) { printf("chess: no memory\n"); return 1; }
     printf("chess: %d games\n", ngames);
     load_brightness(); apply_brightness(false);
     int which = (e = getenv("CHESS_GAME")) && *e ? atoi(e) % ngames : -1, plies = (e = getenv("CHESS_PLY")) && *e ? atoi(e) : -1;
@@ -1065,6 +1101,7 @@ int chess_main(void)
                 show_caption(false); draw_board(); update_tray();
                 next_move = k_now() + START_HOLD_SECS;
             } else {
+                if (!ply) hide_caption();
                 play_move();
                 if (finished() && mated) topple_king();
                 next_move = k_now() + (finished() ? END_HOLD_SECS : MOVE_SECS - SLIDE_SECS);

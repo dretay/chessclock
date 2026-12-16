@@ -1,6 +1,8 @@
 /* Pinball uses the marble run's collision solver and dirty-region renderer. */
 #include "../../marbles/fx/marblefx.c"
 
+#include "playfield.c"
+
 #define FLIPPER_LENGTH 54.0f
 #define FLIPPER_RADIUS 6.5f
 #define BALL_RADIUS 7.5f
@@ -363,16 +365,7 @@ int pfx_test_ball(float speed, int saves, int fps, int seconds) {
     return 0;
 }
 
-static void chrome_ball(float x, float y, float lift) {
-    kfx_group();
-    kfx_alpha(145);
-    kfx_ell(x + 3, y + lift + 4, 9, 6, 0, 0x101923);
-    kfx_alpha(256);
-    kfx_ell(x, y, BALL_RADIUS, BALL_RADIUS, 0, 0x405a69);
-    kfx_ell(x, y - 1, 6.5f, 6.1f, 0, 0x9ebbc3);
-    kfx_ell(x - 1, y - 2, 5, 3.7f, -0.4f, 0xc8dce0);
-    kfx_ell(x - 2, y - 3, 2.6f, 1.4f, -0.4f, 0xffffff);
-}
+#include "motion.c"
 
 /* Three seconds of the theme's effect over the playfield, fading out at the end. */
 static void celebration(void) {
@@ -405,7 +398,29 @@ static void celebration(void) {
     }
 }
 
+static void rollover_light(int i, float age) {
+    if (pads[i].spinner) {
+        float x = pads[i].x, y = pads[i].y;
+        Surface s=layer(SPINNER_ID+i,32,32);
+        if (s.px) {
+            insert(s,16,16,color[SPIN_BODY],1);
+            float t=age/.55f;
+            spinner_blade(s,16,16,18.849556f*t*(2-t),color[BUMP_CORE]);
+            kfx_group(); kfx_spr(SPINNER_ID+i,x-16,y-16,0);
+            flare(x,y,.48f*(1-t));
+        }
+    } else {
+        kfx_group();
+        kfx_alpha((int)(121 * (1 - age / 0.55f)));
+        kfx_ell(pads[i].x, pads[i].y, 15, 15, 0, color[PAD_FLASH]);
+        kfx_ring(pads[i].x, pads[i].y, 18 + 27 * age, 2.5f, color[PAD_FLASH]);
+        kfx_alpha(256);
+    }
+}
+
 void pfx_draw(int ready) {
+    ball_slot=0;
+    chase(now_t);
     if (lock_stage && lock_stage <= 3) {
         float a = fminf(1, (now_t-gate_at)*4);
         float swing = lock_stage == 3 ? 1-a : a;
@@ -416,9 +431,7 @@ void pfx_draw(int ready) {
     if (nm == 2 && mb[1].state == 0) chrome_ball(mb[1].x, mb[1].y, 0);
     if (theme == BANK) for (int j=0; j<3; j++) if (bank_mask & (1<<j)) {
         float x=pin[bank_pin[j]].x, y=bank_y[j];
-        kfx_group();
-        kfx_line(x-2,y,x+2,y,18,0x28373a);
-        kfx_line(x-6,y+5,x+6,y+5,3,color[BANK_DOWN]);
+        drop_slot(j,x,y);
     }
     celebration();
     if (mb[0].state == 0) {
@@ -430,8 +443,10 @@ void pfx_draw(int ready) {
             float t = i / 7.0f;
             int lit = age < 0.85f ? (6 - i == (int)(age * 7)) : (i == 1 + (int)(now_t * 5) % 6);
             float x = start + t * (target_x - start), y = 385 + t * (target_y - 385);
+            if (lit) flare(x,y,.65f);
             kfx_group();
-            kfx_ell(x, y, 3, 2, 0, color[lit ? AIM_ON : AIM_OFF]);
+            kfx_ell(x, y, 3.4f, 2.8f, 0, 0x090f17);
+            kfx_ell(x, y, 2.55f, 2, 0, color[lit ? AIM_ON : AIM_OFF]);
         }
         kfx_group();
         kfx_ring(target_x, target_y, 21, 1.5f, age < 0.85f ? 0xffffff : 0xe4b663);
@@ -449,28 +464,11 @@ void pfx_draw(int ready) {
     }
     for (int i = 0; i < 2; i++) {
         Seg *rail = &seg[flippers[i].rail];
-        kfx_group();
-        kfx_line(rail->x0, rail->y0 + 3, rail->x1, rail->y1 + 3, 16, 0x100f24);
-        kfx_line(rail->x0, rail->y0, rail->x1, rail->y1, 13, color[FLIP_BODY]);
-        kfx_line(rail->x0, rail->y0 - 2, rail->x1, rail->y1 - 2, 9, color[FLIP_TOP]);
-        kfx_line(rail->x0, rail->y0 - 4, rail->x1, rail->y1 - 4, 2, color[FLIP_SHINE]);
-        kfx_ell(rail->x0, rail->y0, 5, 5, 0, color[FLIP_PIVOT]);
-        kfx_ell(rail->x0, rail->y0 - 1, 3.3f, 3.3f, 0, 0xeac08d);
-        kfx_line(rail->x0 - 2, rail->y0, rail->x0 + 2, rail->y0 - 2, 1, 0x80514e);
+        bat(i,rail->x1,rail->y1);
     }
     for (int i = 0; i < npin; i++) {
-        float age = now_t - last_score[i];
-        if (age < 0.25f) {
-            kfx_group();
-            kfx_alpha((int)(220 * (1 - age / 0.25f)));
-            if (pin_points[i] == 100) {
-                float dip = 3 * (1 - age / 0.25f);
-                kfx_ell(pin[i].x, pin[i].y + dip, 13, 11, 0, color[BUMP_FLASH]);
-                kfx_ell(pin[i].x, pin[i].y + dip, 7, 5, 0, color[BUMP_CORE]);
-            }
-            kfx_ring(pin[i].x, pin[i].y, pin[i].r + 3 + age * 24, 3, color[HIT_RING]);
-            kfx_alpha(256);
-        }
+        float age=now_t-last_score[i];
+        if (age<.25f) struck(i,age);
     }
     for (int i = 0; i < npads; i++) {
         float age = now_t - pads[i].lit_at;
@@ -478,20 +476,7 @@ void pfx_draw(int ready) {
             kfx_group();
             kfx_ring(pads[i].x, pads[i].y, 17, 2, color[LIT_RING]);
         }
-        if (age < 0.55f && pads[i].spinner) {
-            float x = pads[i].x, y = pads[i].y;
-            float dx = 12 * cosf(age * 34), dy = 12 * sinf(age * 34);
-            kfx_group();
-            kfx_ell(x, y, 13, 13, 0, color[SPIN_BODY]);
-            kfx_line(x - dx, y - dy, x + dx, y + dy, 4, color[SPIN_BLADE]);
-            kfx_ell(x, y, 3, 3, 0, 0xfff5df);
-        } else if (age < 0.55f) {
-            kfx_group();
-            kfx_alpha((int)(255 * (1 - age / 0.55f)));
-            kfx_ell(pads[i].x, pads[i].y, 15, 15, 0, color[PAD_FLASH]);
-            kfx_ring(pads[i].x, pads[i].y, 18 + 27 * age, 2.5f, color[PAD_FLASH]);
-            kfx_alpha(256);
-        }
+        if (age < .55f) rollover_light(i,age);
     }
     if (ready) chrome_ball(521, 414, 0);
     else if (mb[0].state == 0) {
@@ -504,7 +489,10 @@ void pfx_draw(int ready) {
 /* Capture positions at 30 Hz. Even a full 35-second rally fits in 50 KB. */
 typedef struct {
     float x, y, lift, tip_x[2], tip_y[2], second_x, second_y;
-    int second;
+    /* Tables have at most two banks of three targets, three pop bumpers
+       and six inserts. Save hit edges, not a second simulation. */
+    uint16_t hits, rollovers;
+    uint8_t second, dropped;
 } ReplayFrame;
 static ReplayFrame replay[1050];
 static int replay_count;
@@ -515,12 +503,19 @@ int pfx_capture(float speed, int saves) {
     pfx_ball(speed, saves);
     int start_flips = flips;
     for (int i = 0; i < 1050; i++) {
+        float start = now_t;
         pfx_step(1.0f/30);
         if (mb[0].state != 0) break;
         ReplayFrame *r = &replay[replay_count++];
         r->x = mb[0].x; r->y = mb[0].y;
         r->lift = riding < 0 ? 0 : 4*ramps[riding].height*ramp_progress*(1-ramp_progress);
         r->second = nm == 2 || lock_stage == 2;
+        r->hits = r->rollovers = 0;
+        r->dropped = bank_mask;
+        for (int j=0; j<npin && j<16; j++)
+            if (last_score[j] > start) r->hits |= 1u << j;
+        for (int j=0; j<npads; j++)
+            if (pads[j].lit_at > start) r->rollovers |= 1u << j;
         r->second_x = nm == 2 ? mb[1].x : parked_x;
         r->second_y = nm == 2 ? mb[1].y : parked_y;
         for (int j=0; j<2; j++) {
@@ -536,9 +531,20 @@ int pfx_capture(float speed, int saves) {
 void pfx_replay(int frame) {
     if (frame < 0 || frame >= replay_count) return;
     ReplayFrame *r = &replay[frame];
-    for (int j=0; j<2; j++) {
-        kfx_group();
-        kfx_line(flippers[j].x,flippers[j].y,r->tip_x[j],r->tip_y[j],13,color[FLIP_TOP]);
+    ball_slot=0;
+    chase(frame/30.f);
+    for (int j=0; j<2; j++) bat(j,r->tip_x[j],r->tip_y[j]);
+    for (int j=0; j<3; j++) if (r->dropped & (1<<j))
+        drop_slot(j,pin[bank_pin[j]].x,bank_y[j]);
+    /* Repeated and skipped frames produce the same lamp state. */
+    unsigned seen=0;
+    for (int k=0; k<=frame && k<17; k++) {
+        ReplayFrame *f=&replay[frame-k];
+        if (k<8 && f->hits) for (int j=0; j<npin && j<16; j++)
+            if ((f->hits & ~seen) & (1u<<j)) struck(j,k/30.f);
+        seen |= f->hits;
+        if (f->rollovers) for (int j=0; j<npads; j++)
+            if (f->rollovers & (1u<<j)) rollover_light(j,k/30.f);
     }
     chrome_ball(r->x,r->y-r->lift,r->lift);
     if (r->second) chrome_ball(r->second_x,r->second_y,0);

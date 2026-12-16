@@ -12,8 +12,8 @@ REPO = os.path.normpath(os.path.join(APP, "..", ".."))
 out = sys.argv[1]; times = [float(t) for t in sys.argv[2:]]
 os.makedirs(out, exist_ok=True)
 lib = os.path.join(out, "libtreefx.dylib")
-src = os.path.join(APP, "fx", "kidfx.c")
-if not os.path.exists(lib) or any(os.path.getmtime(lib) < os.path.getmtime(os.path.join(APP, "fx", f)) for f in os.listdir(os.path.join(APP, "fx")) if f.endswith(".c")):
+src = os.path.join(APP, "fx", "treefx.c")
+if not os.path.exists(lib) or any(os.path.getmtime(lib) < os.path.getmtime(os.path.join(APP, "fx", f)) for f in os.listdir(os.path.join(APP, "fx")) if f.endswith((".c", ".h"))):
     subprocess.run(["cc", "-O2", "-Wall", "-shared", "-fPIC", "-o", lib, src], check=True)
 fonts = os.environ.get("APP_FONTS") or os.path.join(REPO, "build", "preview", "fonts")
 data = os.environ.get("SNAP_DATA") or os.path.join(out, "data"); os.makedirs(data, exist_ok=True)

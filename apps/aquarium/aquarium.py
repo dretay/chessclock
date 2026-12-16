@@ -19,7 +19,7 @@ import appkit                                                   # noqa: E402
 from appkit import W, H, SIM, font, wrap                        # noqa: E402
 SYSTEM, DATA, PICKER, DEVICE = appkit.paths(HERE)
 
-from PIL import Image, ImageDraw, ImageFilter                    # noqa: E402
+from PIL import Image, ImageDraw                    # noqa: E402
 
 CONF = os.path.join(DATA, "aquarium.conf")
 DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
@@ -35,7 +35,7 @@ CARD_EVERY = 30                                  # (a fish's card: one every hal
 FEED_EVERY = (150, 330)                          # (seconds between feeding times; the first soon after starting)
 PUFF_EVERY = (60, 180)
 GOLD, GOLD_TEXT = (255, 200, 80), (30, 20, 8)
-FISH_SCALE = 1.35                                # (the sizes below are for a 4.3" screen; this one's 5")
+FISH_SCALE = 1.86                                # (the sizes below are for a 4.3" screen; this one's 5")
 
 # the fish: kind -> (name, size px, speed px/s, depth band (top, bottom), how many, the fact)
 KINDS = {
@@ -48,7 +48,7 @@ KINDS = {
     6: ("Blue tang", 21, 38, (110, 330), 1, "Blue tangs live on coral reefs. They have a sharp spine by the tail, like a little scalpel."),
 }
 CRAB_FACT = ("Crab", "Crabs walk sideways, and they have ten legs: eight for walking and two big claws for food (and for waving).")
-FOODS = [(214, 140, 70), (180, 90, 60), (226, 190, 100), (120, 150, 60)]
+FOODS = [(214, 125, 39), (180, 90, 60), (226, 190, 100), (120, 150, 60)]
 LIGHT_LABELS = {"auto": "By the time of day", "on": "Always on"}
 
 
@@ -60,6 +60,15 @@ class Fx:
         lib = os.environ.get("AQUA_LIB") or os.path.join(HERE, "fx", "libaquafx.so")
         fx = self.fx = ctypes.CDLL(lib)
         F, I, U = ctypes.c_float, ctypes.c_int, ctypes.c_uint32
+        fx.aq_layout.argtypes = [ctypes.c_void_p, I]
+        fx.aq_panels.argtypes = [I, I]
+        fx.aq_assets.argtypes = [ctypes.c_char_p, I]
+        fx.aq_tank.argtypes = [ctypes.c_void_p, I]
+        fx.aq_swim.argtypes = [I, F, F, F, F, F, F, I, F]
+        with open(os.path.join(HERE, "fx", "lagoon.bin"), "rb") as fp:
+            textures = self.textures = fp.read()
+        if fx.aq_assets(textures, len(textures)):
+            raise RuntimeError("Could not load aquarium textures")
         fx.aq_open.argtypes = [ctypes.c_char_p]
         fx.aq_blit.argtypes = [I, I, I, I, ctypes.c_char_p, I]
         fx.aq_show.argtypes = [I, I, I, I]
@@ -77,61 +86,16 @@ def sand_y(x):
     return SAND + 6 * math.sin(x / 70.0) + 3 * math.sin(x / 23.0 + 1)
 
 
-def tank_picture(night, rng_seed=4):
-    """The tank without what moves: water (light from above, rays), the sand, rocks, a few shells."""
-    rng = random.Random(rng_seed)
-    top, low = ((70, 170, 200), (12, 60, 110)) if not night else ((16, 34, 66), (4, 12, 30))
-    g = Image.new("RGB", (1, 64))
-    for y in range(64):
-        t = y / 63; g.putpixel((0, y), tuple(int(top[i] + (low[i] - top[i]) * t) for i in range(3)))
-    img = g.resize((W, H), Image.BILINEAR)
-    # light rays from the surface
-    rays = Image.new("L", (W, H), 0); rd = ImageDraw.Draw(rays)
-    for _ in range(7):
-        x = rng.uniform(40, W - 40); w = rng.uniform(20, 60); lean = rng.uniform(60, 140)
-        rd.polygon([(x, SURFACE), (x + w, SURFACE), (x + w + lean, SAND), (x + lean - w * 0.6, SAND)], fill=rng.randrange(18, 34))
-    rays = rays.filter(ImageFilter.GaussianBlur(14))
-    img.paste((230, 250, 255) if not night else (120, 140, 190), (0, 0), rays.point(lambda v: v if not night else v // 2))
-    d = ImageDraw.Draw(img)
-    # the surface, seen from below
-    d.rectangle((0, 0, W, SURFACE - 6), fill=(30, 36, 44) if night else (196, 226, 236))
-    for x in range(0, W, 4):
-        y = SURFACE - 6 + 3 * math.sin(x / 19.0) + 2 * math.sin(x / 7.0)
-        d.line((x, SURFACE - 8, x, y + 4), fill=(110, 190, 220) if not night else (30, 50, 80), width=4)
-    # rocks (back), the sand, pebbles, shells
-    for _ in range(4):
-        x = rng.uniform(80, W - 80); r = rng.uniform(30, 60)
-        col = (96, 104, 110) if not night else (30, 36, 48)
-        d.ellipse((x - r * 1.4, SAND - r * 0.9, x + r * 1.4, SAND + r * 0.5), fill=col)
-        d.ellipse((x - r * 1.1, SAND - r * 0.8, x + r * 0.2, SAND - r * 0.2), fill=tuple(min(255, c + 22) for c in col))
-    pts = [(x, sand_y(x)) for x in range(0, W + 8, 8)] + [(W, H), (0, H)]
-    sand_c = (226, 204, 156) if not night else (60, 64, 76)
-    d.polygon(pts, fill=sand_c)
-    for _ in range(300):
-        x = rng.uniform(0, W); y = rng.uniform(sand_y(x) + 4, H - 2); r = rng.uniform(0.8, 2.6)
-        v = rng.randrange(-40, 30)
-        d.ellipse((x - r, y - r * 0.7, x + r, y + r * 0.7), fill=tuple(max(0, min(255, c + v)) for c in sand_c))
-    for _ in range(6):
-        x = rng.uniform(60, W - 60); y = sand_y(x) + rng.uniform(10, 40)
-        c = (250, 220, 210) if not night else (80, 76, 90)
-        d.pieslice((x - 9, y - 9, x + 9, y + 9), 180, 360, fill=c)
-        for k in range(5): d.line((x, y, x - 8 + k * 4, y - 7), fill=tuple(max(0, v - 50) for v in c))
-    # the bubbler's stone, and the glass's shine
-    d.ellipse((96, sand_y(110) - 10, 126, sand_y(110) + 6), fill=(150, 150, 160) if not night else (50, 54, 66))
-    shine = Image.new("L", (W, H), 0); ImageDraw.Draw(shine).polygon([(690, 40), (730, 40), (620, 300), (600, 300)], fill=22)
-    img.paste((255, 255, 255), (0, 0), shine.filter(ImageFilter.GaussianBlur(6)))
-    return img
-
-
 class Fish:
-    __slots__ = ("kind", "x", "y", "vx", "vy", "dir", "phase", "size", "speed", "tx", "ty", "rest", "z", "puff", "leader", "off", "full")
+    __slots__ = ("kind", "x", "y", "vx", "vy", "dir", "heading", "travel", "phase", "size", "speed", "tx", "ty", "rest", "z", "puff", "leader", "off", "full")
 
     def __init__(self, kind, rng):
         name, size, speed, (lo, hi), _, _ = KINDS[kind]
         self.kind, self.size, self.speed = kind, size * FISH_SCALE * rng.uniform(0.9, 1.1), speed * rng.uniform(0.85, 1.15)
-        self.x, self.y = rng.uniform(80, W - 80), rng.uniform(lo, hi)
+        self.x, self.y = rng.uniform(95, W - 95), rng.uniform(max(lo, 123), hi)
         self.vx, self.vy = rng.choice((-1, 1)) * self.speed * 0.5, 0.0
-        self.dir = 1.0 if self.vx > 0 else -1.0
+        self.heading = self.dir = 1.0 if self.vx > 0 else -1.0
+        self.travel = 0
         self.phase = rng.uniform(0, 6.28)
         self.tx, self.ty = self.x, self.y
         self.rest = 0.0
@@ -155,23 +119,34 @@ class App:
         for kind, (_, _, _, _, n, _) in KINDS.items():
             for i in range(n): self.fish.append(Fish(kind, self.rng))
         tetras = [f for f in self.fish if f.kind == 1]
-        for f in tetras[1:]:
-            f.leader = tetras[0]; f.off = (self.rng.uniform(-40, 40), self.rng.uniform(-22, 22))
+        leaders = [f for f in self.fish if f.kind != 1 or f is tetras[0]]
+        positions = ((ctypes.c_float * 3) * len(leaders))(*[(f.x, f.y, f.kind) for f in leaders])
+        self.fx.fx.aq_layout(positions, len(leaders))
+        for f, (x, y, _) in zip(leaders, positions):
+            f.x = f.tx = x
+            f.y = f.ty = y
+        for j, f in enumerate(tetras[1:], 1):
+            f.leader = tetras[0]
+            f.heading = f.dir = f.leader.dir
+            f.vx = f.leader.vx
+            f.off = (32 * math.sqrt(j) * math.cos(j * 2.4) + self.rng.uniform(-5, 5),
+                     15 * math.sqrt(j) * math.sin(j * 2.4) + self.rng.uniform(-3, 3))
             f.x, f.y = tetras[0].x + f.off[0], tetras[0].y + f.off[1]; f.z = tetras[0].z
         self.fish.sort(key=lambda f: -f.z)                                  # (drawn back to front)
         self.plants = []                                                    # (kind, x, height, phase, colour, in front?)
         for i in range(7):
-            x = 40 + i * 118 + self.rng.uniform(-30, 30)
-            self.plants.append((0 if i % 2 == 0 else 1, x, self.rng.uniform(150, 260) if i % 2 == 0 else self.rng.uniform(40, 70),
-                                self.rng.uniform(0, 6), self.rng.choice(((48, 140, 64), (64, 160, 72), (38, 120, 80))), False))
-        for x in (230, 600):
-            self.plants.append((1, x + self.rng.uniform(-20, 20), self.rng.uniform(34, 52), self.rng.uniform(0, 6), (86, 176, 80), True))
+            x = (27, 146, 87, 567, 671, 626, 768)[i] + self.rng.uniform(-8, 8)
+            self.plants.append((0 if i % 2 == 0 else 1, x, self.rng.uniform(86, 159) if i % 2 == 0 else self.rng.uniform(25, 39),
+                                self.rng.uniform(0, 6), self.rng.choice(((66, 117, 35), (80, 126, 38), (38, 123, 80))), False))
+        for x in (141, 660):
+            self.plants.append((1, x + self.rng.uniform(-20, 20), self.rng.uniform(34, 52), self.rng.uniform(0, 6), (84, 130, 41), True))
         self.crab = {"x": 520.0, "vx": 0.0, "tx": 520.0, "phase": 0.0, "rest": 3.0, "claw": 0.0}
         self.bubbles, self.bubble_at = [], 0.0
         self.food = []
         self.info, self.info_at = None, -1e9
         self.night = None
         self.hold_shown = -1
+        self.scene_start = self.clock.now()
         self.feed_at = self.clock.now() + self.rng.uniform(15, 40)
         self.card_at, self.card_i = self.clock.now() + 4, self.rng.randrange(8)
         self.puff_at = self.clock.now() + self.rng.uniform(*PUFF_EVERY)
@@ -189,7 +164,9 @@ class App:
 
     def draw_tank(self):
         self.night = self.is_night()
-        self.tank = tank_picture(self.night)
+        buf = ctypes.create_string_buffer(W * H * 4)
+        self.fx.fx.aq_tank(buf, self.night)
+        self.tank = Image.frombytes("RGB", (W, H), buf.raw, "raw", "BGRX")
         self.fx.fx.aq_light(110 if self.night else 256)
         self.fx.blit(self.tank, 0, 0)
         self.fx.fx.aq_forget()
@@ -198,9 +175,13 @@ class App:
     def draw_top(self):
         """The time (top left) and the card (top right): over the tank's picture."""
         lt = time.localtime(self.clock.wall())
-        img = self.tank.crop(CLOCK_BOX); d = ImageDraw.Draw(img)
-        col = (24, 40, 60) if not self.night else (200, 214, 240)
-        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=col)
+        img = self.tank.crop(CLOCK_BOX); d = ImageDraw.Draw(img, "RGBA")
+        stamp = "%d:%02d" % (lt.tm_hour % 12 or 12, lt.tm_min)
+        digits = font(46, True)
+        units, height = 19 + int(d.textlength(stamp, font=digits)), 0
+        d.rounded_rectangle((0, 3, units + 43, 60), radius=12, fill=(2, 23, 42, 153))
+        d.text((10, 3), stamp, font=digits, fill=(200, 214, 240) if self.night else (241, 252, 255))
+        d.text((units, 29), "PM" if lt.tm_hour >= 12 else "AM", font=font(17, True), fill=(182, 237, 252))
         self.clock_img = img
         self.fx.blit(img, CLOCK_BOX[0], CLOCK_BOX[1])
         img = self.tank.crop(CARD)
@@ -209,9 +190,11 @@ class App:
             w, h = img.size
             head, body = self.info
             lines = wrap(d, body, font(13), w - 24)[:4]
-            d.rounded_rectangle((0, 0, w - 1, 28 + 17 * len(lines)), radius=10, fill=(10, 24, 40, 190))
+            height = 29 + 17 * len(lines)
+            d.rounded_rectangle((0, 0, w - 1, height - 1), radius=10, fill=(3, 23, 41, 216))
             d.text((12, 6), head.upper(), font=font(13, True), fill=GOLD)
             for i, l in enumerate(lines): d.text((12, 25 + i * 17), l, font=font(13), fill=(240, 246, 250))
+        self.fx.fx.aq_panels(units + 44, min(height, img.height))
         self.fx.blit(img, CARD[0], CARD[1])
 
     # -- the fish
@@ -219,7 +202,9 @@ class App:
     def pick_target(self, f):
         lo, hi = KINDS[f.kind][3]
         if self.night: lo, hi = max(lo, SAND - 120), SAND - 30
-        f.tx = self.rng.uniform(60, W - 60); f.ty = self.rng.uniform(lo, hi)
+        f.travel = 0
+        pad = 156 if f.kind == 1 else 85
+        f.tx = self.rng.uniform(pad, W - pad); f.ty = self.rng.uniform(max(lo, 117), hi)
         if self.rng.random() < 0.25: f.rest = self.rng.uniform(1, 4) * (2 if self.night else 1)
 
     def step_fish(self, f, dt):
@@ -236,14 +221,16 @@ class App:
                 self.food.remove(target); f.full = self.rng.uniform(2, 6)
         elif f.leader is not None:
             L = f.leader
-            tx, ty = L.x + f.off[0] * (1 if L.dir > 0 else -1), L.y + f.off[1]
+            tx = L.x + f.off[0] + L.vx * .36 + 6 * math.sin(f.phase * .26)
+            ty = L.y + f.off[1] + L.vy * .24 + 3 * math.sin(f.phase * .31)
             sp *= 1.25
         else:
             if f.rest > 0:
                 f.rest -= dt; f.vx *= 0.95; f.vy *= 0.95; tx, ty = f.x, f.y
             else:
                 tx, ty = f.tx, f.ty
-                if math.hypot(tx - f.x, ty - f.y) < 20: self.pick_target(f)
+                f.travel += dt
+                if math.hypot(tx - f.x, ty - f.y) < 20 or f.travel > (22 if self.night else 12): self.pick_target(f)
         f.full -= dt
         dx, dy = tx - f.x, ty - f.y
         dist = math.hypot(dx, dy)
@@ -252,15 +239,31 @@ class App:
             wx, wy = dx / dist * want, dy / dist * want * 0.7
             k = min(1.0, dt * (3.0 if target else 1.6))
             f.vx += (wx - f.vx) * k; f.vy += (wy - f.vy) * k
-        # (keep apart a little, and inside the tank)
         for g in self.fish:
-            if g is f or abs(g.x - f.x) > 30 or abs(g.y - f.y) > 20: continue
-            if abs(g.z - f.z) < 0.25:
-                f.vx += (f.x - g.x) * dt * 1.5; f.vy += (f.y - g.y) * dt * 1.5
+            ax, ay = f.x - g.x, f.y - g.y
+            if g is f or abs(ax) > 152 or abs(ay) > 119: continue
+            school = g.kind == f.kind == 1
+            space = (f.size + g.size) * (1.16 if school else 1.61)
+            height = .42 if school else .92 if 2 in (f.kind, g.kind) else .70
+            d = math.hypot(ax, ay / height) / space
+            if not .0001 <= d < 1: continue
+            force = (1 - d) * (1 - .65 * abs(f.z - g.z)) * (8 if school else 3.4) / d
+            if target: force *= .28
+            if f.kind != 1 and g.kind == 1: force *= .22
+            f.vx += ax * force * dt
+            f.vy += ay * force * dt
+        edge = min(1, max(0, max(294 - f.x, f.x - 389) / 69))
+        ceiling = 54 + edge * (54 + f.size * (1.14 if f.kind == 2 else .7))
+        if target is None: ceiling = max(ceiling, 98)
+        if f.y < ceiling: f.vy += (ceiling - f.y) * dt * 3.5
         f.x += f.vx * dt; f.y += f.vy * dt
-        f.x = max(30.0, min(W - 30.0, f.x)); f.y = max(SURFACE + 20.0, min(SAND - 14.0 - f.size * 0.5, f.y))
-        if abs(f.vx) > 3: f.dir += ((1 if f.vx > 0 else -1) - f.dir) * min(1.0, dt * 4)
-        f.phase += dt * (3 + abs(f.vx) * 0.18 + abs(f.vy) * 0.1)
+        pad = 26 if f.kind == 1 else 61
+        f.x = max(pad, min(W - pad, f.x))
+        f.y = max(SURFACE + 20, min(SAND - 16 - f.size * (1.22 if f.kind == 2 else .53), f.y))
+        if abs(f.vx) > 3: f.heading = 1 if f.vx > 0 else -1
+        turn = dt * (4.8 if f.kind == 1 else 3)
+        f.dir += min(turn, max(-turn, f.heading - f.dir))
+        f.phase += dt * (2.6 + abs(f.vx) * .15 + abs(f.vy) * .09)
         f.puff = max(0.0, f.puff - dt * 0.2)                       # (a puffed-up pufferfish goes down again over 5 s)
 
     def step_crab(self, dt):
@@ -299,9 +302,9 @@ class App:
         now = self.clock.now()
         if now >= self.feed_at:
             self.feed_at = now + self.rng.uniform(*FEED_EVERY)
-            x = self.rng.uniform(170, CARD[0] - 50)                 # (clear of the card: food floats at the top)
+            x = self.rng.uniform(317, CARD[0] - 67)                 # (clear of the card: food floats at the top)
             for _ in range(9):                                     # (a pinch of food, sprinkled on the water)
-                self.food.append({"x": x + self.rng.uniform(-30, 30), "y": SURFACE + self.rng.uniform(0, 5), "float": self.rng.uniform(0.6, 2.0),
+                self.food.append({"x": x + self.rng.uniform(-48, 48), "y": SURFACE + self.rng.uniform(0, 5), "float": self.rng.uniform(0.6, 2.0),
                                   "w": self.rng.uniform(0, 6), "age": 0.0, "rgb": self.rng.choice(FOODS)})
             self.food = self.food[-40:]
             self.info, self.info_at = ("Feeding time", "A pinch of food on the water: watch the fish race for it." if self.facts_on() else ""), now
@@ -345,14 +348,14 @@ class App:
         for kind, x, h, ph, col, front in self.plants:
             if not front: fx.aq_item(1, kind, x, sand_y(x) + 4, h, 0, ph, 0, rgb32(col), 40)
         c = self.crab
-        fx.aq_item(2, 0, c["x"], sand_y(c["x"]) - 8, 13, 0, c["phase"], c["claw"], 0, 0)
+        fx.aq_item(2, 0, c["x"], sand_y(c["x"]) + 8, 16, 0, c["phase"], c["claw"], 0, 0)
         for f in self.fish:
-            fx.aq_item(0, f.kind, f.x, f.y, f.size * (1.0 - 0.18 * f.z), f.dir, f.phase, f.puff, 0, int(f.z * 200))
+            fx.aq_swim(f.kind, f.x, f.y, f.size * (1.0 - 0.18 * f.z), f.dir, f.phase, f.puff, int(f.z * 200), f.vy)
         for p in self.food: fx.aq_item(4, 0, p["x"], p["y"], 2.2, 0, 0, 0, rgb32(p["rgb"]), 0)
         for b in self.bubbles: fx.aq_item(3, 0, b[0], b[1], b[2], 0, 0, 0, 0, 0)
         for kind, x, h, ph, col, front in self.plants:
             if front: fx.aq_item(1, kind, x, sand_y(x) + 6, h, 0, ph, 0, rgb32(col), 0)
-        fx.aq_frame(t)
+        fx.aq_frame(t - self.scene_start)
 
     def run(self):
         frame = 1.0 / FPS

@@ -12,8 +12,8 @@ rm -rf "$DEST"
 mkdir -p "$DEST"
 # (the build plans, from projects.py: c/projects_gen.h is kept in the repository, for a build without Python)
 if [ "$SRC/projects.py" -nt "$SRC/c/projects_gen.h" ] && command -v python3 >/dev/null; then python3 "$SRC/c/make_projects.py"; fi
-${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/voxel" \
-    "$SRC/c/voxel.c" "$SRC/c/main_posix.c" "$SRC/fx/kidfx.c" \
+${CC:-arm-linux-gcc} -DVOXEL_ART=\""$SRC/fx/bench.bin"\" -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/voxel" \
+    "$SRC/c/voxel.c" "$SRC/c/main_posix.c" "$SRC/fx/voxelfx.c" \
     "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/app.json" "$DEST/"
 cp "$SRC/run" "$DEST/" && chmod 755 "$DEST/run"

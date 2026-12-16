@@ -14,6 +14,8 @@ The rear shots draw on [Godzilla’s upper playfield](https://www.kineticist.com
 The lower layout uses the paired slingshots and right shooter lane shown in the
 [Jurassic Park Home Edition switch map](https://www.sternpinball.com/wp-content/uploads/2024/08/JP-Home-Manual-Rev-A.pdf#page=35).
 After assembly, a short recorded shot replay shows the layout in motion before live play begins.
+The replay records hits and dropped targets along with ball and flipper positions so the lights
+and spinner respond to the same shots.
 The cabinet keeps local time and shows the current goal.
 
 ## Themes
@@ -46,6 +48,8 @@ Hold the screen for two seconds to open Settings, with access to Device settings
 |---|---|
 | `c/pinball.c` | **the app on the frame** (and the STM32): `pinball.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. `c/build.sh` builds it for this machine (`build/native/pinball`). |
 | `fx/pinballfx.c` | the ball, the flippers, the goals, and what's drawn each frame (on the marble run's `fx/marblefx.c`) |
+| `fx/playfield.c` | Shared cabinet, printed artwork lighting, raised ramps, hardware, marquee and amber clock display. Lamp locations follow the illustrations in theme order. |
+| `fx/motion.c` | Moving flippers, the ball's reflection of the playfield, shadows, wire ramp occlusion and lamp effects. |
 | `pinball.py` | the reference it was ported from: the tables, their pictures, the panel (its themes and tables are the C version's; its random numbers aren't, so other tables) |
 
 Preview with `tools/preview/preview.py pinball --native` (the C version; without `--native`,

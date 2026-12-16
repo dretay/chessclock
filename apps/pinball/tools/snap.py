@@ -13,7 +13,8 @@ out = sys.argv[1]; times = [float(t) for t in sys.argv[2:]]
 os.makedirs(out, exist_ok=True)
 lib = os.path.join(out, "libpinballfx.dylib")
 src = os.path.join(APP, "fx", "pinballfx.c")
-sources = [src, os.path.join(REPO, "apps", "marbles", "fx", "marblefx.c"), os.path.join(REPO, "apps", "marbles", "fx", "kidfx.c")]
+sources = [os.path.join(folder, f) for folder in (os.path.dirname(src), os.path.join(REPO, "apps", "marbles", "fx"))
+           for f in os.listdir(folder) if f.endswith((".c", ".h"))]
 if not os.path.exists(lib) or os.path.getmtime(lib) < max(os.path.getmtime(p) for p in sources):
     subprocess.run(["cc", "-O2", "-Wall", "-shared", "-fPIC", "-o", lib, src], check=True)
 fonts = os.environ.get("APP_FONTS") or os.path.join(REPO, "build", "preview", "fonts")

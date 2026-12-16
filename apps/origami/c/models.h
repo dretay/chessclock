@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 enum { FOLD, TURN, ROTATE, FACE };
-enum { ALL, FRONT, BACK };                       /* a fold's layers: every one on its side, the front half, the back half */
+enum { ALL, FRONT, BACK, BACK_PAIR };                       /* All layers, the front or back half, or just the back two. */
 enum { DOT, TRI, LINE };
 
 typedef struct { int kind; double a[5]; uint32_t rgb; } Mark;   /* dot, tri: x y r; line: x0 y0 x1 y1 w */

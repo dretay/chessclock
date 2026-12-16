@@ -43,6 +43,7 @@ script. Command line (in that folder, after `app stop`):
 import fcntl
 import gzip
 import math
+from functools import lru_cache
 import mmap
 import os
 import random
@@ -69,7 +70,7 @@ CONFIG_FILE = os.environ.get("FBCLOCK_CONF", os.path.join(DATA, "fbclock.conf"))
 DEVICE_FILE = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
 DEVICE_KEYS = ("TOUCH_X_MIN", "TOUCH_X_MAX", "TOUCH_Y_MIN", "TOUCH_Y_MAX", "TOUCH_SWAP_XY", "DAY_BRIGHTNESS",
                "NIGHT_BRIGHTNESS", "NIGHT_START", "NIGHT_END", "CPU_MHZ", "CATALOG_URL", "ROTATE")
-# drawings kept on the SD card so later starts are quicker (pieces, the
+# drawings kept on the SD card so later starts are quicker (the
 # settings screen); not used for desktop previews
 CACHE_DIR = os.environ.get("FBCLOCK_CACHE", "" if os.environ.get("FBCLOCK_PREVIEW")
                            else os.path.join(DATA, "cache"))
@@ -82,7 +83,7 @@ FALLEN_ANGLE, FALLEN_DROP = -90, 0.12   # ...onto its side (degrees; drop is a f
 BURST_SECS = 0.45         # a pawn promoting during a game: a gold ring bursts out
 FADE_SECS = 180           # brightness eases between daytime and night-time over this long
 START_HOLD_SECS = 4       # show the starting position this long
-CAPTION_SECS = 12         # how long a new game's name stays on screen
+CAPTION_SECS = 12         # tap and result captions (opening titles clear on the first move)
 END_HOLD_SECS = 20        # show the final position this long
 SETTER_TIMEOUT = 60       # leave the settings screen after this long without a tap
 HOLD_SECS = 2.0           # Settings opens after pressing and holding this long (so a
@@ -102,25 +103,17 @@ FLIP_FRAMES = 14          # frames are built in advance, then played back evenly
 
 BG = (22, 19, 16)
 ACCENT = (232, 182, 92)
-CASE_WOOD = (92, 58, 34)             # the walnut chess-clock case
-CASE_GRAIN = (98, 63, 38)
 CASE_DARK = (40, 30, 22)             # plunger, face borders
 FACE = (236, 226, 205)               # cream clock faces
-FELT = (92, 136, 100)                # green felt lining of the captured-pieces tray
-FELT_SHADOW = (58, 92, 66)
-HOUR_INK = (40, 30, 22)
-MINUTE_INK = (176, 58, 46)
-CAPTION_BG = (20, 16, 12, 205)
-CAPTION_EDGE = (232, 182, 92, 220)
-LIGHT_SQ = (240, 217, 181)
-DARK_SQ = (181, 136, 99)
-LIGHT_HL = (214, 214, 120)
-DARK_HL = (178, 168, 70)
-CHECK_SQ = (235, 97, 80)
-WHITE_PIECE = (255, 255, 255)
-BLACK_PIECE = (24, 24, 24)
-BLACK_DETAIL = (150, 150, 150)
-PIECE_EDGE = (20, 20, 20)
+HOUR_INK = (38, 35, 34)
+MINUTE_INK = (153, 47, 35)
+CAPTION_BG = (18, 38, 34, 246)
+CAPTION_EDGE = (212, 174, 103, 255)
+LIGHT_SQ = (243, 214, 163)
+DARK_SQ = (114, 64, 34)
+LIGHT_HL = (255, 223, 93)
+DARK_HL = (243, 179, 50)
+CHECK_SQ = (232, 65, 46)
 TEXT = (245, 238, 228)
 TEXT_DIM = (165, 150, 132)
 BUTTON = (58, 50, 42)
@@ -388,17 +381,6 @@ def cache_path(name):
     return os.path.join(CACHE_DIR, "%s-%s" % (CACHE_STAMP, name)) if CACHE_DIR else None
 
 
-def cache_read(name):
-    path = cache_path(name)
-    if not path:
-        return None
-    try:
-        with open(path, "rb") as f:
-            return f.read()
-    except OSError:
-        return None
-
-
 def cache_write(name, chunks):
     """Save a drawing (written in pieces, safely), clearing out any left by
     other versions of the program."""
@@ -420,63 +402,58 @@ def cache_write(name, chunks):
 
 # ---------------------------------------------------------------- graphics
 
-GLYPHS_OUTLINE = dict(zip("KQRBNP", "♔♕♖♗♘♙"))
-GLYPHS_SOLID = dict(zip("KQRBNP", "♚♛♜♝♞♟"))
+@lru_cache(maxsize=1)
+def artwork():
+    """Read tools/bake.py's indexed surfaces in the C clock's drawing order."""
+    with open(os.path.join(HERE, "c", "chess.bin"), "rb") as data:
+        def indexed(w, h, colors=256):
+            palette = Image.frombytes("RGB", (colors, 1), data.read(colors*4), "raw", "BGRX")
+            if colors == 16:
+                raw = bytearray(w*h)
+                packed = data.read(w*h//2)
+                raw[::2] = packed.translate(bytes(i & 15 for i in range(256)))
+                raw[1::2] = packed.translate(bytes(i >> 4 for i in range(256)))
+            else:
+                raw = data.read(w*h)
+            img = Image.frombytes("P", (w,h), bytes(raw))
+            img.putpalette(palette.tobytes())
+            return img.convert("RGB")
+
+        tiles = [indexed(60, 60, 16) for _ in range(64)]
+        # Reuse the same 240 x 120 insert in both apertures.
+        raw = indexed(320, 390).tobytes()
+        lines = bytearray(raw[:235*320*3])
+        offset = len(lines)
+        for y in range(235,355):
+            origin = ((y-172)*320+40)*3
+            lines += raw[offset:offset+120] + raw[origin:origin+720] + raw[offset+120:offset+240]
+            offset += 240
+        case = Image.frombytes("RGB", (320,480), bytes(lines)+raw[offset:])
+        atlas = indexed(60, 882)
+        atlas.putalpha(Image.frombytes("L", atlas.size, data.read(60*882)))
+        button = Image.frombytes("RGBA", (90, 28), atlas.crop((0, 0, 60, 42)).tobytes())
+        models = {p: atlas.crop((0, 42+i*60, 60, 102+i*60)) for i, p in enumerate("KQRBNPkqrbnpFf")}
+        return tiles, case, button, models
 
 
 class BoardRenderer:
-    """Draws single chess squares. The board is stretched to fill the screen,
-    so squares are rectangles (cell_w x cell_h); pieces keep their shape."""
+    """Individual squares, with a shared set of model renders at each size."""
 
     def __init__(self, cell_w, cell_h):
         self.cell_w, self.cell_h = cell_w, cell_h
-        size = min(cell_w, cell_h)
-        self.piece_font = font(int(size * 0.90))
-        self.coord_font = font(max(9, size // 6), bold=True)
-        self.masks = {}                        # built the first time each piece is drawn
+        self.coord_font = font(max(9, min(cell_w, cell_h) // 6), bold=True)
         self.sprites = {}
-
-    def _glyph_mask(self, glyph, fnt):
-        w, h = self.cell_w, self.cell_h
-        mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).text((w / 2, h * 0.53), glyph, font=fnt, fill=255, anchor="mm")
-        return mask
-
-    @staticmethod
-    def _silhouette(outline):
-        """Fill the inside of an outline glyph: spread "outside" in from the
-        edges one pixel at a time until it stops; whatever it never reaches
-        is the piece. (Same result as a flood fill, but built from Pillow
-        operations that run in C; Pillow's flood fill is pure Python and
-        takes seconds per piece on this CPU.)"""
-        ink = outline.point(lambda v: 255 if v > 60 else 0)
-        space = ImageChops.invert(ink)
-        w, h = ink.size
-        reach = Image.new("L", ink.size, 0)
-        ImageDraw.Draw(reach).rectangle((0, 0, w - 1, h - 1), outline=255)
-        reach = ImageChops.darker(reach, space)
-        for i in range(w + h):
-            grown = reach
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                grown = ImageChops.lighter(grown, ImageChops.offset(reach, dx, dy))
-            grown = ImageChops.darker(grown, space)
-            if i % 6 == 5 and ImageChops.difference(grown, reach).getbbox() is None:
-                break
-            reach = grown
-        return ImageChops.invert(reach)
 
     def tile(self, index, piece, highlight=False, check=False, angle=0, drop=0.0):
         """One square. A non-zero angle draws the piece tipped over (see tilted)."""
         w, h = self.cell_w, self.cell_h
         f, r = index % 8, index // 8
         light = (f + r) % 2 == 1
-        if check:
-            bg = CHECK_SQ
-        elif highlight:
-            bg = LIGHT_HL if light else DARK_HL
-        else:
-            bg = LIGHT_SQ if light else DARK_SQ
-        img = Image.new("RGB", (w, h), bg)
+        img = artwork()[0][(7-r)*8+f].resize((w, h))
+        if check or highlight:
+            tint = CHECK_SQ if check else LIGHT_HL if light else DARK_HL
+            img = Image.blend(img, Image.new("RGB", img.size, tint), 147/255)
+            ImageDraw.Draw(img).rectangle((2, 2, w-3, h-3), outline="#ff9681" if check else "#ffdf87")
         d = ImageDraw.Draw(img)
         coord = DARK_SQ if light else LIGHT_SQ
         pad = max(2, min(w, h) // 20)
@@ -495,42 +472,21 @@ class BoardRenderer:
         key = (piece, angle, drop)
         if key in self.sprites:
             return self.sprites[key]
+        if angle < -78:
+            piece = "F" if piece.isupper() else "f"
+            angle, drop = angle - FALLEN_ANGLE, 0
         rgb, mask = self.sprite(piece)
         how = dict(resample=Image.Resampling.BICUBIC, center=(self.cell_w / 2, self.cell_h / 2),
                    translate=(0, int(drop * self.cell_h)))
         out = rgb.rotate(angle, **how), mask.rotate(angle, **how)
-        if (angle, drop) == (FALLEN_ANGLE, FALLEN_DROP):
+        if key[1:] == (FALLEN_ANGLE, FALLEN_DROP):
             self.sprites[key] = out            # a fallen king stays until the next game
         return out
 
-    def _masks(self, kind):
-        """(solid, outline) masks for a kind of piece, from the cache if this
-        size was drawn before: drawing them takes seconds on this CPU."""
-        w, h = self.cell_w, self.cell_h
-        name = "piece-%s-%dx%d-%d.raw" % (kind, w, h, self.piece_font.size)
-        data = cache_read(name)
-        if data is not None and len(data) == 2 * w * h:
-            return (Image.frombytes("L", (w, h), data[:w * h]),
-                    Image.frombytes("L", (w, h), data[w * h:]))
-        outline = self._glyph_mask(GLYPHS_OUTLINE[kind], self.piece_font)
-        solid = self._silhouette(outline)
-        cache_write(name, (solid.tobytes(), outline.tobytes()))
-        return solid, outline
-
     def sprite(self, piece):
-        """(colour image, mask) for a piece, cell-sized with the piece centred."""
         if piece not in self.sprites:
-            kind = piece.upper()
-            if kind not in self.masks:
-                self.masks[kind] = self._masks(kind)
-            solid, outline = self.masks[kind]
-            if piece.isupper():
-                rgb = Image.new("RGB", (self.cell_w, self.cell_h), WHITE_PIECE)
-                rgb.paste(PIECE_EDGE, (0, 0), outline)
-            else:
-                rgb = Image.new("RGB", (self.cell_w, self.cell_h), BLACK_PIECE)
-                rgb.paste(BLACK_DETAIL, (0, 0), outline.point(lambda v: v * 2 // 5))
-            self.sprites[piece] = (rgb, ImageChops.lighter(solid, outline))
+            img = artwork()[3][piece].resize((self.cell_w, self.cell_h), Image.Resampling.LANCZOS)
+            self.sprites[piece] = img.convert("RGB"), img.getchannel("A")
         return self.sprites[piece]
 
 
@@ -600,11 +556,7 @@ class ClockPanel:
 
     def _render_case(self):
         w, h = self.w, self.h
-        img = Image.new("RGB", (w, h), CASE_WOOD)
-        d = ImageDraw.Draw(img)
-        for y in range(0, h, 6):                              # faint wood grain
-            d.line((0, y, w, y + 3), fill=CASE_GRAIN)
-        d.line((0, 0, 0, h), fill=CASE_DARK, width=3)         # edge against the board
+        img = artwork()[1].resize((w, h), Image.Resampling.LANCZOS)
         # the plunger sits just above the hour face; remember where, so it
         # can be redrawn pressed down
         top = self.faces["hour"][1]
@@ -612,25 +564,15 @@ class ClockPanel:
         self.bar_y = max(4, top - self.bar_h - h // 40)
         self.press_depth = top - self.bar_y - self.bar_h - 2
         self.plunger_rect = (int(w * 0.36), self.bar_y, int(w * 0.64) + 1, top)
-        # kept without the plunger (one copy saves ~half a megabyte); the
-        # plunger is drawn on whenever the case is shown
+        x, y, right, bottom = self.plunger_rect
+        self.button = artwork()[2].resize((right-x, bottom-y), Image.Resampling.LANCZOS)
         return img
-
-    def _draw_plunger(self, d, offset, ox, oy):
-        """Draw the plunger pushed down by offset pixels; (ox, oy) is where
-        the image being drawn on sits within the case."""
-        w, top = self.w, self.faces["hour"][1]
-        cx, y = w / 2 - ox, self.bar_y + offset - oy
-        d.rounded_rectangle((cx - w * 0.12, y, cx + w * 0.12, y + self.bar_h),
-                            radius=self.bar_h // 2, fill=CASE_DARK)
-        d.rectangle((cx - w * 0.03, y + self.bar_h - 2, cx + w * 0.03, top - oy), fill=CASE_DARK)
 
     def plunger(self, pressed):
         """(image, x, y) of the plunger area, with the plunger up or pushed in
         (pressed is how far, 0..1)."""
         img = self.case.crop(self.plunger_rect)
-        self._draw_plunger(ImageDraw.Draw(img), int(self.press_depth * pressed),
-                           *self.plunger_rect[:2])
+        img.paste(self.button, (0, int(self.press_depth * pressed)), self.button)
         return img, self.x0 + self.plunger_rect[0], self.y0 + self.plunger_rect[1]
 
     def hold_bar(self, k):
@@ -643,16 +585,15 @@ class ClockPanel:
                 ImageDraw.Draw(img).rectangle((0, 0, fill - 1, img.height - 1), fill=FACE)
         return img, self.x0 + self.hold_rect[0], self.y0 + self.hold_rect[1]
 
-    def _box(self, rect):
-        """The case behind rect, with an empty cream face drawn on it."""
-        img = self.case.crop(rect)          # (faces and tray sit clear of the plunger)
-        ImageDraw.Draw(img).rounded_rectangle(
-            (0, 0, img.width - 1, img.height - 1), radius=min(img.size) // 6,
-            fill=FACE, outline=CASE_DARK, width=self.border)
-        return img
-
     def face_base(self, key):
-        return self._box(self.faces[key])
+        return self.case.crop(self.faces[key])
+
+    def seam(self, img):
+        mid = img.height // 2
+        inset = round(19 * img.width / 272)
+        d = ImageDraw.Draw(img, "RGBA")
+        d.rectangle((inset, mid-1, img.width-inset-1, mid), fill="#36291e")
+        d.line((inset, mid+1, img.width-inset-1, mid+1), fill=(255, 245, 221, 76))
 
     def face(self, key, text):
         """(image, x, y) of a clock face showing text."""
@@ -660,20 +601,20 @@ class ClockPanel:
         ImageDraw.Draw(img).text((img.width / 2, img.height / 2 + self.cap / 2), text,
                                  font=self.digit_font, anchor="ms",
                                  fill=HOUR_INK if key == "hour" else MINUTE_INK)
+        d = ImageDraw.Draw(img, "RGBA")
+        sx, sy = img.width/272, img.height/160
+        for y in range(round(12*sy), img.height-round(12*sy)):
+            x = 115 - int(y/sy)//2
+            d.line((x*sx, y, (x+39)*sx, y), fill=(255,249,235,23))
+            d.line(((x+46)*sx, y, (x+55)*sx, y), fill=(255,249,235,16))
+            if y > img.height//2:
+                d.line((19*sx, y, img.width-20*sx, y), fill=(47,28,18,9))
+        self.seam(img)
         x0, y0 = self.faces[key][:2]
         return img, self.x0 + x0, self.y0 + y0
 
     def _tray_box(self):
-        """The tray: a felt-lined recess, squarer than the clock faces."""
-        img = self.case.crop(self.tray)
-        d = ImageDraw.Draw(img)
-        r = max(3, min(img.size) // 14)
-        d.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=r, fill=FELT,
-                            outline=CASE_DARK, width=max(2, self.border // 2))
-        inset = max(2, self.border // 2)                      # shadow along the top and
-        d.line((inset + r, inset, img.width - inset - r, inset), fill=FELT_SHADOW, width=3)
-        d.line((inset, inset + r, inset, img.height - inset - r), fill=FELT_SHADOW, width=3)
-        return img
+        return self.case.crop(self.tray)
 
     def tray_slots(self, captured):
         """Where each lost piece sits within the tray: a list of (x, y) per row."""
@@ -703,13 +644,13 @@ class ClockPanel:
 
     def full(self, hour, minute, captured):
         img = self.case.copy()
-        self._draw_plunger(ImageDraw.Draw(img), 0, 0, 0)
+        img.paste(self.button, self.plunger_rect[:2], self.button)
         for part in (self.face("hour", hour), self.face("minute", minute), self.tray_image(captured)):
             img.paste(part[0], (part[1] - self.x0, part[2] - self.y0))
         return img, self.x0, self.y0
 
 
-def game_caption(layout, headers):
+def game_caption(layout, headers, opening=False):
     """A label naming the game, e.g. "The Opera Game, 1858" over
     "Paul Morphy vs Duke Karl / Count Isouard"."""
     title = headers.get("Event", "").strip()
@@ -719,7 +660,10 @@ def game_caption(layout, headers):
     players = "%s vs %s" % (headers.get("White", "?"), headers.get("Black", "?"))
     if not title:
         return []
-    return render_caption(layout, title, players)
+    layers = render_caption(layout, title, players)
+    if opening:
+        return [(img, x, (layout.height-img.height)//2) for img, x, y in layers]
+    return layers
 
 
 def render_caption(layout, title, players, top=False):
@@ -735,8 +679,8 @@ def render_caption(layout, title, players, top=False):
     cw, ch = text_w + 2 * pad_x, tfont.size + gap + pfont.size + 2 * pad_y + 4
     img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, cw - 1, ch - 1), radius=ch // 4, fill=CAPTION_BG,
-                        outline=CAPTION_EDGE, width=2)
+    d.rounded_rectangle((0, 0, cw-1, ch-1), radius=8, fill=CAPTION_BG)
+    d.rounded_rectangle((3, 3, cw-4, ch-4), radius=5, outline=CAPTION_EDGE)
     d.text((cw / 2, pad_y), title, font=tfont, fill=ACCENT, anchor="mt")
     d.text((cw / 2, pad_y + tfont.size + gap), players, font=pfont, fill=TEXT, anchor="mt")
     # sit just inside the bottom (or top) edge of the board
@@ -1372,17 +1316,14 @@ class Backlight:
 
 
 def render_splash(width, height):
-    """The boot splash: a white knight on the walnut of the clock case.
-    (The knight is drawn straight from the font: filling it the way the
-    board's pieces are filled is slow at this size.)"""
-    img = Image.new("RGB", (width, height), CASE_WOOD)
+    """The same boxwood knight at the original render resolution."""
+    img = Image.new("RGB", (width, height), CAPTION_BG[:3])
     d = ImageDraw.Draw(img)
-    for y in range(0, height, 6):                             # faint wood grain
-        d.line((0, y, width, y + 3), fill=CASE_GRAIN)
-    knight = font(int(height * 0.5))
-    centre = (width / 2, height * 0.37)
-    d.text(centre, GLYPHS_SOLID["N"], font=knight, fill=WHITE_PIECE, anchor="mm")
-    d.text(centre, GLYPHS_OUTLINE["N"], font=knight, fill=PIECE_EDGE, anchor="mm")
+    edge = max(4, height // 40)
+    d.rounded_rectangle((edge,edge,width-edge,height-edge), radius=edge, outline=CAPTION_EDGE[:3])
+    size = height // 2
+    knight = Image.open(os.path.join(HERE, "tools", "knight.png")).resize((size, size), Image.Resampling.LANCZOS)
+    img.paste(knight, ((width-size)//2, int(.37*height)-size//2), knight)
     d.text((width / 2, height * 0.76), "Chess Clock", font=font(int(height * 0.12), True),
            fill=ACCENT, anchor="mm")
     return img
@@ -1651,20 +1592,22 @@ class App:
         new_img = panel.face("minute", new)[0]
         w, h = old_img.size
         mid = h // 2
-        seam = max(2, panel.border // 2)
+        inset, half = round(19*w/272), mid - round(11*h/160)
 
         def flip_frame(k):
             frame = old_img.copy()                  # behind the flap: new number
             frame.paste(new_img.crop((0, 0, w, mid)), (0, 0))  # on top, old below
-            if k < 0.5:                             # old top half folds down towards us
-                flap, fh = old_img.crop((0, 0, w, mid)), max(1, int(mid * (1 - 2 * k)))
+            fh = max(1, int(half * abs(math.cos(math.pi*k))))
+            if k < 0.5:
+                flap = old_img.crop((inset, mid-half, w-inset, mid))
                 shade, y = 0.5 * k, mid - fh
-            else:                                   # then the new bottom half drops in
-                flap, fh = new_img.crop((0, mid, w, h)), max(1, int((h - mid) * (2 * k - 1)))
+            else:
+                flap = new_img.crop((inset, mid, w-inset, mid+half))
                 shade, y = 0.5 * (1 - k), mid
-            flap = Image.blend(flap.resize((w, fh)), Image.new("RGB", (w, fh), CASE_DARK), shade)
-            frame.paste(flap, (0, y))
-            ImageDraw.Draw(frame).rectangle((0, mid - seam // 2, w, mid + seam // 2), fill=CASE_DARK)
+            size = (w-2*inset, fh)
+            flap = Image.blend(flap.resize(size), Image.new("RGB", size, CASE_DARK), shade)
+            frame.paste(flap, (inset, y))
+            panel.seam(frame)
             return frame
 
         def timeline():
@@ -1949,7 +1892,7 @@ class App:
             self.poll_touch()
 
     def show_caption(self, draw=True):
-        self.caption_layers = game_caption(self.layout, self.player.headers)
+        self.caption_layers = game_caption(self.layout, self.player.headers, not self.player.ply)
         self.caption_until = time.monotonic() + CAPTION_SECS
         if draw and self.caption_layers:
             self.draw_region(bounds(self.caption_layers))
@@ -2186,6 +2129,8 @@ class App:
                     self.update_tray()
                     next_move = now + START_HOLD_SECS
                 else:
+                    if not p.ply:
+                        self.hide_caption()
                     self.play_move()
                     if p.finished and p.mated:
                         self.topple_king()

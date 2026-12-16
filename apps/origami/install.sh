@@ -10,7 +10,7 @@ KIT=$SRC/../../kit
 DEST=$1
 rm -rf "$DEST"
 mkdir -p "$DEST"
-${CC:-arm-linux-gcc} -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/origami" \
+${CC:-arm-linux-gcc} -DORIGAMI_ART=\""$SRC/fx/desk.bin"\" -O2 -Wall -Wno-unused-parameter -I"$KIT" -o "$DEST/origami" \
     "$SRC/c/origami.c" "$SRC/c/models.c" "$SRC/c/main_posix.c" "$SRC/fx/origamifx.c" \
     "$KIT/kit.c" "$KIT/draw.c" "$KIT/text.c" "$KIT/json.c" "$KIT/system.c" "$KIT/port_posix.c" "$KIT/fonts/dejavu.c" -lm
 cp "$SRC/app.json" "$DEST/"

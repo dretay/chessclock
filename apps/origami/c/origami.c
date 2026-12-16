@@ -15,17 +15,7 @@
 #include "kit_port.h"
 #include "models.h"
 
-/* fx/origamifx.c */
-int ofx_open(const char *fbdev);
-void ofx_rotate(int on);
-uint32_t *ofx_background(void);
-void ofx_show(int x, int y, int w, int h);
-void ofx_region(int x0, int y0, int x1, int y1);
-void ofx_view(float yaw_r, float pitch_r, float px_per_unit, int cx, int cy, float persp);
-void ofx_clear(void);
-void ofx_poly(int n, const float *xyz, uint32_t rgb, uint32_t edge, int shadow);
-void ofx_draw(void);
-void ofx_hide(void);
+#include "../fx/origamifx.h"
 
 #define W KIT_W
 #define H KIT_H
@@ -54,9 +44,6 @@ static void world(const Piece *q, double xy[][2])
         xy[i][0] = q->A[0] * u + q->A[1] * v + q->b[0]; xy[i][1] = q->A[2] * u + q->A[3] * v + q->b[1];
     }
 }
-/* Does the paper's front (its coloured side) face you? */
-static bool front_up(const Piece *q) { return q->A[0] * q->A[3] - q->A[1] * q->A[2] > 0; }
-
 typedef struct { int n; double uv[MAXC][2], xy[MAXC][2]; } Part;
 static bool part_ok(const Part *p)
 {
@@ -129,6 +116,12 @@ static int cut(const Paper *pp, const Step *st, Piece *out, bool *moving, double
     int side = fold_line(st, px, py, dx, dy), n = 0;
     for (int i = 0; i < pp->n; i++) {
         const Piece *q = &pp->p[i]; Part L, R; bool hl, hr;
+        if (n >= MAXPIECES) break;
+        if (st->layers == BACK_PAIR && q->layer >= 2) {
+            out[n] = *q;
+            moving[n++] = false;
+            continue;
+        }
         cut_piece(q, *px, *py, *dx, *dy, &L, &hl, &R, &hr);
         const Part *parts[2] = { &L, &R }; bool has[2] = { hl, hr }; int sides[2] = { 1, -1 };
         for (int k = 0; k < 2; k++) {
@@ -209,9 +202,8 @@ static void apply(Paper *pp, const Step *st)
     for (int i = 0; i < pp->n; i++) pp->p[i].layer = rank[i];
 }
 
-/* ---- part way through a step, in 3D: each piece's corners, front facing you, how much it faces you (0..1), in the
-   order to draw them (far first), part way (k, 0..1) through step */
-typedef struct { int n; float v[MAXC][3]; bool front; float lit; } Facet;
+/* Posed corners and the matching piece with the original sheet coordinates. */
+typedef struct { int n; float v[MAXC][3]; const Piece *src; } Facet;
 
 static int frame(const Paper *pp, const Step *st, double k, Facet *out)
 {
@@ -226,7 +218,8 @@ static int frame(const Paper *pp, const Step *st, double k, Facet *out)
         Piece *moving[MAXPIECES], *still[MAXPIECES]; int nm = 0, ns = 0;
         for (int i = 0; i < np; i++) { if (mv[i]) moving[nm++] = &pieces[i]; else still[ns++] = &pieces[i]; }
         sort_by_layer(moving, nm); sort_by_layer(still, ns);
-        if (th > M_PI / 2) for (int i = 0; i < nm / 2; i++) { Piece *t = moving[i]; moving[i] = moving[nm - 1 - i]; moving[nm - 1 - i] = t; }
+        double side = fold_line(st, &px, &py, &dx, &dy) * zs * sin(th);
+        if (ofx_reverse(px, py, side * dy, -side * dx, cos(th))) for (int i = 0; i < nm / 2; i++) { Piece *t = moving[i]; moving[i] = moving[nm - 1 - i]; moving[nm - 1 - i] = t; }
         #define LAY(q, rot) do { \
             Facet *f = &out[n++]; double xy_[MAXC][2]; world(q, xy_); f->n = (q)->n; \
             for (int c_ = 0; c_ < (q)->n; c_++) { \
@@ -238,8 +231,7 @@ static int frame(const Paper *pp, const Step *st, double k, Facet *out)
                     f->v[c_][2] = (float)(zs * r * sin(th)); \
                 } else { f->v[c_][0] = (float)x; f->v[c_][1] = (float)y; f->v[c_][2] = 0; } \
             } \
-            f->front = front_up(q); if ((rot) && th > M_PI / 2) f->front = !f->front; \
-            f->lit = (rot) ? (float)fabs(cos(th)) : 1.0f; } while (0)
+            f->src = (q); } while (0)
         if (zs < 0) { for (int i = 0; i < nm; i++) LAY(moving[i], true); for (int i = 0; i < ns; i++) LAY(still[i], false); }
         else { for (int i = 0; i < ns; i++) LAY(still[i], false); for (int i = 0; i < nm; i++) LAY(moving[i], true); }
         #undef LAY
@@ -249,11 +241,11 @@ static int frame(const Paper *pp, const Step *st, double k, Facet *out)
     sort_by_layer(ord, pp->n);
     if (st && st->kind == TURN) {
         double th = M_PI * e;
-        if (th > M_PI / 2) for (int i = 0; i < pp->n / 2; i++) { Piece *t = ord[i]; ord[i] = ord[pp->n - 1 - i]; ord[pp->n - 1 - i] = t; }
+        if (ofx_reverse(0, 0, -sin(th), 0, cos(th))) for (int i = 0; i < pp->n / 2; i++) { Piece *t = ord[i]; ord[i] = ord[pp->n - 1 - i]; ord[pp->n - 1 - i] = t; }
         for (int i = 0; i < pp->n; i++) {
             Facet *f = &out[n++]; double xy[MAXC][2]; world(ord[i], xy); f->n = ord[i]->n;
             for (int c = 0; c < f->n; c++) { f->v[c][0] = (float)(xy[c][0] * cos(th)); f->v[c][1] = (float)xy[c][1]; f->v[c][2] = (float)(xy[c][0] * sin(th)); }
-            f->front = th <= M_PI / 2 ? front_up(ord[i]) : !front_up(ord[i]); f->lit = (float)fabs(cos(th));
+            f->src = ord[i];
         }
         return n;
     }
@@ -261,7 +253,7 @@ static int frame(const Paper *pp, const Step *st, double k, Facet *out)
     for (int i = 0; i < pp->n; i++) {
         Facet *f = &out[n++]; double xy[MAXC][2]; world(ord[i], xy); f->n = ord[i]->n;
         for (int k2 = 0; k2 < f->n; k2++) { f->v[k2][0] = (float)(c * xy[k2][0] - s * xy[k2][1]); f->v[k2][1] = (float)(s * xy[k2][0] + c * xy[k2][1]); f->v[k2][2] = 0; }
-        f->front = front_up(ord[i]); f->lit = 1;
+        f->src = ord[i];
     }
     return n;
 }
@@ -281,32 +273,19 @@ static void bounds(const Paper *pp, double *b)
 }
 
 /* ================================================================ the app (origami.py) */
-/* the layout: the mat and the paper on the left, the step's panel on the right */
-static const int MAT[4] = { 14, 14, 466, 466 };
-#define PAPER_CX 240
-#define PAPER_CY 252
-#define SCALE 148.0
-static const int CLOCK_AT[2] = { 480 + 22, 22 };              /* (the time: top of the card, above the step) */
-static const int HOLD_BAR[4] = { 480 + 22, 76, 480 + 182, 79 };
+/* The work surface and instruction page */
+static const int CLOCK_AT[2] = { 506, 19 };
+static const int HOLD_BAR[4] = { 506, 76, 666, 79 };
 #define PX0 480
-#define PY0 14
-#define PX1 786
-#define PY1 466
-#define TX (PX0 + 22)
-#define TW (PX1 - PX0 - 44)
-static const int AREA_HEAD[4] = { PX0 + 6, 84, PX1 - 6, 330 };
-static const int AREA_DOTS[4] = { PX0 + 6, 334, PX1 - 6, 404 };
-static const int AREA_CONTROLS[4] = { PX0 + 6, 406, PX1 - 6, 462 };
-
-#define BG 0x222630
-#define PANEL 0xfaf6ec
-#define INK 0x282834
-#define INK_DIM 0x505464
-#define INK_FAINT 0x9696a2
-#define MAT_GREEN 0x2e7660
-#define MAT_LINE 0x4a947c
-#define MAT_LINE_BOLD 0x64aa92
-#define RED 0xe24c40
+#define TX 506
+#define TW 268
+static const int AREA_HEAD[4] = { 485, 91, 796, 332 };
+static const int AREA_DOTS[4] = { 485, 332, 796, 363 };
+static const int AREA_CONTROLS[4] = { 485, 369, 796, 480 };
+#define INK 0x242c30
+#define INK_DIM 0x45413b
+#define INK_FAINT 0x766957
+#define RED 0xb93d28
 #define RED_TEXT 0xffffff
 
 /* reading a step before it moves, the fold, looking at it after */
@@ -317,25 +296,7 @@ static const double SPEEDS[3][3] = { { 4.0, 4.0, 5.0 }, { 3.0, 2.8, 3.5 }, { 1.8
 #define DONE_SECS 9.0
 #define FPS 25
 
-static uint32_t mix(uint32_t a, uint32_t b, double t)
-{
-    return k_rgb((int)(k_r(a) + (k_r(b) - k_r(a)) * t), (int)(k_g(a) + (k_g(b) - k_g(a)) * t), (int)(k_b(a) + (k_b(b) - k_b(a)) * t));
-}
-
 static kimg screen, panel_bg;                  /* (panel_bg: the panel as it is under the writing: origami.py's self.bg there) */
-
-/* The cutting mat (a grid, every fifth line bolder, a ruler's numbers) and the panel. */
-static void background(kimg *d)
-{
-    k_fill(d, BG);
-    int x0 = MAT[0], y0 = MAT[1], x1 = MAT[2], y1 = MAT[3], step = 22;
-    k_rrect(d, x0, y0, x1, y1, 16, MAT_GREEN);
-    for (int i = 0, x = x0 + 16; x < x1 - 8; i++, x += step) { float l[4] = { x, y0 + 8, x, y1 - 8 }; k_line(d, l, 2, 1, i % 5 == 0 ? MAT_LINE_BOLD : MAT_LINE); }
-    for (int i = 0, y = y0 + 16; y < y1 - 8; i++, y += step) { float l[4] = { x0 + 8, y, x1 - 8, y }; k_line(d, l, 2, 1, i % 5 == 0 ? MAT_LINE_BOLD : MAT_LINE); }
-    for (int i = 0, x = x0 + 16; x < x1 - 8; i++, x += step * 5) { char s[8]; snprintf(s, sizeof s, "%d", i * 5); k_text(d, x + 3, y1 - 22, s, k_font(10, false), MAT_LINE_BOLD, "la"); }
-    float g[4] = { x0 + 16, y1 - 30, x1 - 30, y0 + 16 }; k_line(d, g, 2, 1, MAT_LINE);   /* (the mat's 45-degree guide) */
-    k_rrect(d, PX0, PY0, PX1, PY1, 18, PANEL);
-}
 
 static kconf conf;
 static krng R;
@@ -370,6 +331,7 @@ static void go(int s, int ph);
 static void start_model(void)
 {
     mdl = &MODELS[model_i];
+    controls_ok = false;
     for (int i = 0; i < nstates; i++) free(states[i].p);
     paper_new(&states[0], mdl->sheet, mdl->nsheet, mdl->front_up, mdl->angle);   /* the paper before each step (and after the last) */
     nstates = 1;
@@ -403,8 +365,6 @@ static double phase_len(void)
 }
 
 /* -- drawing the paper */
-static void poly3(int n, const float *xyz, uint32_t rgb, uint32_t edge, int shadow) { ofx_poly(n, xyz, rgb, edge, shadow); }
-
 /* A drawn mark (a face's): dot, tri or line, g of its full size. */
 static void mark(const Mark *mk, double g)
 {
@@ -413,11 +373,11 @@ static void mark(const Mark *mk, double g)
     if (mk->kind == DOT) {
         double x = mk->a[0], y = mk->a[1], r = mk->a[2] * g;
         for (int a = 0; a < 16; a++) { p[3 * a] = (float)(x + r * cos(a * M_PI / 8)); p[3 * a + 1] = (float)(y + r * sin(a * M_PI / 8)); p[3 * a + 2] = 0.002f; }
-        poly3(16, p, mk->rgb, mk->rgb, 0);
+        ofx_poly(16, p, mk->rgb);
     } else if (mk->kind == TRI) {
         double x = mk->a[0], y = mk->a[1], r = mk->a[2] * g;
         float t[9] = { (float)(x - r), (float)(y + r * 0.6), 0.002f, (float)x, (float)(y - r * 0.7), 0.002f, (float)(x + r), (float)(y + r * 0.6), 0.002f };
-        poly3(3, t, mk->rgb, mk->rgb, 0);
+        ofx_poly(3, t, mk->rgb);
     } else {
         double x0 = mk->a[0], y0 = mk->a[1], x1 = mk->a[2], y1 = mk->a[3], w = mk->a[4];
         x1 = x0 + (x1 - x0) * g; y1 = y0 + (y1 - y0) * g;
@@ -425,61 +385,56 @@ static void mark(const Mark *mk, double g)
         double ox = -dy / n * w / 2, oy = dx / n * w / 2;
         float q[12] = { (float)(x0 + ox), (float)(y0 + oy), 0.002f, (float)(x1 + ox), (float)(y1 + oy), 0.002f,
                         (float)(x1 - ox), (float)(y1 - oy), 0.002f, (float)(x0 - ox), (float)(y0 - oy), 0.002f };
-        poly3(4, q, mk->rgb, mk->rgb, 0);
+        ofx_poly(4, q, mk->rgb);
     }
 }
 
-static void mid(int i, double *cx, double *cy)
-{
-    double b[4]; bounds(&states[i < 0 ? 0 : i > nstates - 1 ? nstates - 1 : i], b);
-    *cx = (b[0] + b[2]) / 2; *cy = (b[1] + b[3]) / 2;
-}
-
-static void draw_paper(void)
+static void draw_model(bool preview)
 {
     static Facet *facets;
     if (!facets && !(facets = malloc(sizeof(Facet) * MAXPIECES))) return;
     const Step *st = cur_step();
-    double k; int done, n;
-    if (phase == ANIM && st) {
-        k = fmin(1.0, (k_now() - phase_at) / phase_len());
-        n = frame(&states[si], st, k, facets);
-        done = si;
-    } else {
-        k = 1.0;
-        done = (si > 0 ? si : 0) + (phase == HOLD ? 1 : 0);
-        if (phase == DONE) done = mdl->nsteps;
-        int i = done < 0 ? 0 : done > nstates - 1 ? nstates - 1 : done;
-        n = frame(&states[i], NULL, 1, facets);
-    }
-    /* (the view follows the paper's middle, easing from where it was to where it'll be during a fold) */
-    double cx, cy;
-    if (phase == ANIM && st && st->kind != ROTATE) {
-        double e = 0.5 - 0.5 * cos(M_PI * k), ax, ay, bx, by;
-        mid(si, &ax, &ay); mid(si + 1, &bx, &by); cx = ax + (bx - ax) * e; cy = ay + (by - ay) * e;
-    } else if (phase == ANIM && st) mid(si, &cx, &cy);
-    else mid(done, &cx, &cy);
-    /* (to whole pixels as int() does; the 1e-6: a centre that is a whole pixel stays it, whatever the rounding on the way) */
-    ofx_view(-0.07f, 0.12f, (float)SCALE, (int)(PAPER_CX - cx * SCALE + 1e-6), (int)(PAPER_CY + cy * SCALE + 1e-6), 14.0f);
+    bool moving = !preview && phase == ANIM && st;
+    double k = moving ? fmin(1.0, (k_now() - phase_at) / phase_len()) : 1;
+    int done = preview || phase == DONE ? mdl->nsteps : (si < 0 ? 0 : si) + (phase == HOLD);
+    double a[4], b[4]; bounds(&states[done], a);
+    bounds(&states[done + moving], b);
+    float box[8];
+    for (int i = 0; i < 4; i++) { box[i] = (float)a[i]; box[i+4] = (float)b[i]; }
+    ofx_camera(box, moving ? (float)k : 0, preview);
     ofx_clear();
+    int n = frame(&states[done], moving ? st : NULL, k, facets);
     for (int i = 0; i < n; i++) {
-        uint32_t base = facets[i].front ? mdl->colour : mdl->back;
-        poly3(facets[i].n, &facets[i].v[0][0], mix(0, base, 0.80 + 0.20 * facets[i].lit), mix(0, base, 0.55), 1);
+        const Facet *f = facets + i;
+        float uv[MAXC*2];
+        for (int j = 0; j < f->n; j++) {
+            uv[2*j] = (float)f->src->uv[j][0];
+            uv[2*j+1] = (float)f->src->uv[j][1];
+        }
+        ofx_sheet(f->n, &f->v[0][0], uv, mdl->colour, mdl->back, f->src->layer);
     }
-    /* marks drawn on it (a face): grown in during their step, kept after */
     for (int i = 0; i < mdl->nsteps; i++) {
         const Step *s = &mdl->steps[i];
-        if (s->kind != FACE || !(i < si || (i == si && phase != READ))) continue;
-        double g = (s == st && phase == ANIM) ? k : 1.0;
-        for (int m = 0; m < s->nmarks; m++) mark(&s->marks[m], g);
+        if (s->kind != FACE || !(i < done || (moving && i == si))) continue;
+        if (!s->nmarks) ofx_finish(mdl->id, i < done ? 1 : (float)k);
+        for (int j = 0; j < s->nmarks; j++) {
+            double g = i < done ? 1 : fmin(1, k * (1 + .26 * (s->nmarks - 1)) - .26 * j);
+            mark(&s->marks[j], g);
+        }
+    }
+    if (!preview && phase == READ && st && st->kind == FOLD) {
+        double x, y, dx, dy;
+        fold_line(st, &x, &y, &dx, &dy);
+        ofx_guide((float)x, (float)y, (float)dx, (float)dy);
     }
     ofx_draw();
 }
+static void draw_paper(void) { draw_model(false); }
 
 /* -- the panel */
 static kimg area(const int *box)                  /* (the box, as it is under the writing) */
 {
-    kimg d = k_sub(&screen, box[0], box[1], box[2] - box[0], box[3] - box[1]), from = k_sub(&panel_bg, box[0] - PX0 + 6 - 6, box[1], d.w, d.h);
+    kimg d = k_sub(&screen, box[0], box[1], box[2] - box[0], box[3] - box[1]), from = k_sub(&panel_bg, box[0] - PX0, box[1], d.w, d.h);
     k_paste(&d, &from, 0, 0);
     return d;
 }
@@ -487,52 +442,52 @@ static void shown(const int *box) { ofx_show(box[0], box[1], box[2] - box[0], bo
 
 static void paint_head(void)
 {
-    const Model *m = mdl; kimg im = area(AREA_HEAD), *d = &im; int ox = AREA_HEAD[0], oy = AREA_HEAD[1], x = TX - ox, n = m->nsteps;
-    char kicker[48], title[96], text[400];
-    if (si < 0) { snprintf(kicker, sizeof kicker, "LET'S FOLD"); snprintf(title, sizeof title, "%s", m->name); snprintf(text, sizeof text, "%s", m->intro); }
-    else if (si >= n) { snprintf(kicker, sizeof kicker, "DONE!"); snprintf(title, sizeof title, "%s!", m->name); snprintf(text, sizeof text, "You made it! The next one starts in a moment."); }
+    kimg d = area(AREA_HEAD);
+    int x = TX - AREA_HEAD[0];
+    const Step *st = cur_step();
+    const char *title = st ? st->title : mdl->name;
+    const char *text = st ? st->text : si < 0 ? mdl->intro : "You made it! The next model starts in a moment.";
+    char kicker[64];
+    if (!st) snprintf(kicker, sizeof kicker, "%s", si < 0 ? "LET'S FOLD" : "FINISHED");
     else {
-        const Step *st = &m->steps[si];
-        snprintf(kicker, sizeof kicker, "STEP %d OF %d", si + 1, n); snprintf(title, sizeof title, "%s", st->title);
-        snprintf(text, sizeof text, "%s%s", st->text, st->kind == FOLD && st->mountain ? " (a mountain fold: away, behind)" : "");
+        const char *action = st->kind == TURN ? "TURN OVER" : st->kind == ROTATE ? "ROTATE" :
+            st->kind == FACE ? (st->nmarks ? "DRAW" : "FINISH") :
+            st->mountain ? "MOUNTAIN FOLD" : st->unfold ? "CREASE" : "VALLEY FOLD";
+        snprintf(kicker, sizeof kicker, "STEP %d OF %d   /   %s", si+1, mdl->nsteps, action);
     }
-    const kfont *kf = k_font(15, true);
-    k_text(d, x, 90 - oy, kicker, kf, RED, "la");
-    float kw = k_textlength(kf, kicker);
-    if (si >= 0) {
-        char up[96]; snprintf(up, sizeof up, "  \xC2\xB7  %s", m->name);
-        for (char *c = up; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
-        k_text(d, x + kw, 92 - oy, up, k_font(13, true), INK_FAINT, "la");
-    }
-    const kfont *f = k_font(18, true);
-    const int SIZES[4] = { 30, 26, 24, 20 };
-    for (int i = 0; i < 4; i++) if (k_textlength(k_font(SIZES[i], true), title) <= TW) { f = k_font(SIZES[i], true); break; }
-    k_text(d, x, 112 - oy, title, f, INK, "la");
-    char lines[6][96]; const kfont *body = k_font(19, false);
-    int nl = k_wrap(text, body, TW, lines, 6);
-    for (int i = 0, y = 158 - oy; i < nl; i++, y += 27) k_text(d, x, y, lines[i], body, INK_DIM, "la");
+    k_text(&d, x, 15, kicker, k_font(13, true), RED, "la");
+    int size = 28;
+    while (size > 15 && k_textlength(k_font(size, true), title) > TW) size--;
+    k_text(&d, x-1, 41, title, k_font(size,true), INK, "la");
+    char lines[8][96];
+    const kfont *body = k_font(18,false);
+    int n = k_wrap(text, body, TW, lines, 8);
+    for (int j=0;j<n;j++) k_text(&d,x,87+25*j,lines[j],body,INK_DIM,"la");
     shown(AREA_HEAD);
 }
 
 static void paint_dots(void)
 {
-    const Model *m = mdl; kimg im = area(AREA_DOTS), *d = &im; int ox = AREA_DOTS[0], oy = AREA_DOTS[1], n = m->nsteps;
-    int gap = (TW - 16) / (n - 1 > 1 ? n - 1 : 1); if (gap > 40) gap = 40;
-    int cy = 368 - oy;
-    for (int i = 0; i < n; i++) {
-        int cx = TX - ox + 9 + i * gap;
-        uint32_t col = i == si ? RED : i < si ? 0x78b478 : 0xd6d2c8;
-        if (i < n - 1) { float l[4] = { cx + 9, cy, cx + gap - 9, cy }; k_line(d, l, 2, 2, 0xd6d2c8); }
-        k_ellipse(d, cx - 8, cy - 8, cx + 8, cy + 8, col);
+    kimg d = area(AREA_DOTS);
+    int n = mdl->nsteps;
+    for (int i=0;i<n;i++) {
+        int x=TX-AREA_DOTS[0]+i*(TW+4)/n;
+        int end=TX-AREA_DOTS[0]+(i+1)*(TW+4)/n-5;
+        k_rrect(&d,x,10,end,14,2,i<si ? 0x3a625f : i==si ? RED : 0xd9cfc0);
     }
     shown(AREA_DOTS);
 }
 
 static void paint_controls(void)
 {
-    kimg im = area(AREA_CONTROLS);
-    k_text(&im, TX - AREA_CONTROLS[0], 434 - AREA_CONTROLS[1], "Get a square of paper and fold along", k_font(15, false), INK_FAINT, "lm");
+    kimg d = area(AREA_CONTROLS);
+    int x=608-AREA_CONTROLS[0];
+    k_text(&d,x,25,mdl->group,k_font(13,false),INK_FAINT,"la");
+    int size=19;
+    while (size>13 && k_textlength(k_font(size,true),mdl->name)>174)size--;
+    k_text(&d,x,46,mdl->name,k_font(size,true),INK,"la");
     shown(AREA_CONTROLS);
+    draw_model(true);
 }
 
 static void redraw_panel(void)
@@ -567,10 +522,16 @@ static void draw_clock(void)
     ktm lt; k_local(k_wall(), &lt);
     if (lt.hour * 60 + lt.min == shown_min) return;
     shown_min = lt.hour * 60 + lt.min;
-    const int box[4] = { CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 260, CLOCK_AT[1] + 52 };
+    const int box[4] = { CLOCK_AT[0] - 4, CLOCK_AT[1] - 4, CLOCK_AT[0] + 270, CLOCK_AT[1] + 55 };
     kimg im = area(box);
-    char s[24]; snprintf(s, sizeof s, "%d:%02d %s", lt.hour % 12 ? lt.hour % 12 : 12, lt.min, lt.hour >= 12 ? "PM" : "AM");
-    k_text(&im, 2, -6, s, k_font(50, true), INK, "la");
+    char s[24]; snprintf(s, sizeof s, "%d:%02d", lt.hour % 12 ? lt.hour % 12 : 12, lt.min);
+    k_text(&im, 1, -6, s, k_font(48, true), INK, "la");
+    k_text(&im, k_textlength(k_font(48,true),s)+8, 22, lt.hour>=12?"PM":"AM", k_font(18,true), INK, "la");
+    /* Folded-crane seal */
+    const float wings[][6]={{219,14,245,34,238,42},{245,34,271,10,253,42},{238,42,245,34,253,42},
+                            {227,38,239,36,242,44},{227,38,222,44,228,41},{242,44,265,39,252,46}};
+    const uint32_t colors[]={0xd55535,0xba351e,0x802f20,0xb0321d,0x8e291a,0xed7850};
+    for (int i=0;i<6;i++) k_poly(&im,wings[i],3,colors[i]);
     shown(box);
     hold.kept = false; hold.shown = -1;            /* (the hold bar is under the clock's box: drawn again) */
 }
@@ -627,7 +588,7 @@ static void settings(void)
     static const koption opts[2] = { { "models", models_label, models_tap }, { "speed", speed_label, speed_tap } };
     int before = model_choice();
     k_settings(&screen, show_page, opts, 2, RED, RED_TEXT);
-    background(&screen); ofx_show(0, 0, 0, 0);
+    ofx_desk(screen.px, NULL, 0); ofx_show(0, 0, 0, 0);
     head_ok = dots_ok = controls_ok = false; shown_min = -1; hold.kept = false; hold.shown = -1;
     if (model_choice() != before && model_choice() >= 0) { model_i = -1; next_model(); }
     else { redraw_panel(); draw_paper(); }
@@ -664,10 +625,8 @@ int origami_main(void)
     if (!work || !work_mv || !work_rank) { printf("origami: no memory\n"); return 1; }
     if (ofx_open((e = getenv("ORIGAMI_FB")) && *e ? e : "/dev/fb0") != 0) { printf("origami: couldn't open the screen\n"); return 1; }
     ofx_rotate(kp_rotated());                                   /* (the screen upside down: Device settings > Display) */
-    ofx_region(MAT[0] + 4, MAT[1] + 4, MAT[2] - 4, MAT[3] - 4);
-    ofx_view(-0.07f, 0.12f, (float)SCALE, PAPER_CX, PAPER_CY, 14.0f);
     screen = k_view(ofx_background(), W, H, W);
-    background(&screen);
+    if (ofx_desk(screen.px, NULL, 0)) return 1;
     panel_bg = k_new(W - PX0, H);
     if (!panel_bg.px) { printf("origami: no memory\n"); return 1; }
     kimg from = k_sub(&screen, PX0, 0, W - PX0, H); k_paste(&panel_bg, &from, 0, 0);
