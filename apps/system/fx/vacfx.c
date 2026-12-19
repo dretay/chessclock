@@ -258,7 +258,8 @@ static void *gzload(const char *dir, const char *name, size_t *len) {
     return p;
 }
 static int gzload_into(const char *dir, const char *name, uint8_t *buf, size_t want) {
-    (void)dir; size_t n; const void *p = vfx_mcu_find(name, &n);
+    char path[512]; snprintf(path, sizeof path, "%s/%s", dir, name);   /* (the map's tiles: day and night have the same names) */
+    size_t n; const void *p = vfx_mcu_find(path, &n);
     if (!p || n != want) return -1;
     memcpy(buf, p, want); return 0;
 }

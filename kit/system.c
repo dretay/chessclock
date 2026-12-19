@@ -142,7 +142,7 @@ static int tap(kpg *p, void (*show)(void))
 /* ================================================================ Device settings */
 static const char *MONTHS[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 static const int DAY_CHOICES[] = { 25, 50, 75, 100 }, NIGHT_CHOICES[] = { 10, 25, 50, 75 };
-enum { W_CANCEL = 1, W_SAVE, W_DISPLAY, W_ZONE, W_BACK, W_SPIN = 100, W_DAY = 200, W_NIGHT = 300, W_PICK = 400 };
+enum { W_CANCEL = 1, W_SAVE, W_DISPLAY, W_ZONE, W_BACK, W_MORE, W_SPIN = 100, W_DAY = 200, W_NIGHT = 300, W_PICK = 400 };
 /* the date and time's columns: month, day, year, hour, minute, AM/PM (x, width) */
 static const int COL_X[6] = { 182, 290, 378, 514, 602, 690 }, COL_W[6] = { 100, 80, 106, 80, 80, 80 };
 
@@ -168,6 +168,7 @@ static void hours_text(char *s, int size, const char *t, const char *dflt)
     else snprintf(s, (size_t)size, "%d %s", h % 12 ? h % 12 : 12, h < 12 ? "AM" : "PM");
 }
 
+kpage k_device_more;
 static void draw_main(kpg *p, const kclock *c, const char *zone)
 {
     title(p, "Device settings");
@@ -193,6 +194,15 @@ static void draw_main(kpg *p, const kclock *c, const char *zone)
     k_text(p->im, 204, 276, k_zone_label(zone), k_font(22, true), p->accent, "lm");
     k_text(p->im, 744, 276, "\xE2\x80\xBA", k_font(26, true), TEXT, "rm");
     target(p, 182, 248, 764, 304, W_ZONE);
+    if (k_device_more.name) {
+        char v[64]; k_device_more.value(v, sizeof v);
+        panel(p, 20, 324, 780, 392);
+        k_text(p->im, 40, 366, k_device_more.name, k_font(22, true), TEXT, "ls");
+        k_rrect(p->im, 182, 332, 764, 384, 12, SPIN);
+        k_text(p->im, 204, 358, v, k_font(22, true), p->accent, "lm");
+        k_text(p->im, 744, 358, "\xE2\x80\xBA", k_font(26, true), TEXT, "rm");
+        target(p, 182, 332, 764, 384, W_MORE);
+    }
     button(p, 24, 404, 184, 458, "Cancel", false, W_CANCEL);
     button(p, 300, 410, 500, 452, "Display \xE2\x80\xBA", false, W_DISPLAY);
     button(p, 616, 404, 776, 458, "Save", true, W_SAVE);
@@ -267,6 +277,7 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
         }
         else if (w == W_DISPLAY) page = 1;
         else if (w == W_ZONE) page = 2;
+        else if (w == W_MORE) k_device_more.open(screen, show, accent, accent_text);
         else if (w == W_BACK) page = 0;
         else if (w == W_SAVE) {
             if (strcmp(zone, kp_zone())) kp_set_zone(zone);

@@ -137,6 +137,9 @@ void ofx_show(int x, int y, int w, int h) {
     for (int j = y; j < y + h && j < H; j++) fb_row(j, x, bg + j * W + x, w);
 }
 
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef ORIGAMI_ART
 extern const uint8_t desk[], desk_end[];
 __asm__(
@@ -226,6 +229,11 @@ int ofx_desk(uint32_t *dest, const uint8_t *art, int bytes) {
 #ifdef ORIGAMI_ART
     art = desk;
     bytes = (int)((uintptr_t)desk_end - (uintptr_t)desk);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    art = kp_asset("art/origami", &asset_size);
+    bytes = (int)asset_size;
 #endif
 #ifdef KIDS_JPEG
     if (kids_decode(dest, W, SIDE, H, art, bytes)) return -1;

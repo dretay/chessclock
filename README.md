@@ -106,6 +106,9 @@ SDRAM and a 7" 1024x600 panel, at 25 frames a second. It uses the same drawing e
 and a real-time clock. [stm32/README.md](stm32/README.md) has how to flash it, what it took and what it means
 for an ESP32 design; it lives on the `stm32` branch.
 
+The next step is an ESP32-P4 board with a 10.1" 1280x800 touch panel, running the countdowns and the kids' apps from the
+same C. [esp32/README.md](esp32/README.md) has the firmware, which builds but hasn't run on a board yet.
+
 ## Building and flashing
 
 ```sh
@@ -133,6 +136,7 @@ rendering every scene and comparing it pixel for pixel with the last time.
 | [docs/wifi.md](docs/wifi.md) | WiFi through an ESP32: wiring, firmware, the wiring check and wiring test |
 | [docs/building.md](docs/building.md) | building the base system and flashing the card |
 | [stm32/README.md](stm32/README.md) | the countdown on an STM32F746 microcontroller: flashing it, results, the ESP32 question |
+| [esp32/README.md](esp32/README.md) | the apps on an ESP32-P4 with a 10.1" screen: building, flashing, what to check first |
 | [hardware/protoboard/pi-zero-dpi/README.md](hardware/protoboard/pi-zero-dpi/README.md) | the Pi Zero DPI HAT: the 7" panel, touch, backlight and sound on a pHAT-sized board |
 | `apps/*/README.md` | each app: [cubes](apps/cubes/README.md), [sky](apps/sky/README.md), [antfarm](apps/antfarm/README.md), and the rest |
 | [apps/countdown/README.md](apps/countdown/README.md), [apps/chess/README.md](apps/chess/README.md) | the countdown runtime, and the chess clock |
@@ -154,6 +158,7 @@ rendering every scene and comparing it pixel for pixel with the last time.
 | `board/licheepi_nano/`, `board/pi0w/`, `board/rpi3/`, `configs/`, `package/` | the Buildroot `BR2_EXTERNAL` tree, for each board: kernel config, patches and device trees, U-Boot, the SD card layout, the boot scripts (Buildroot itself is unmodified) |
 | `hardware/` | the enclosure, the protoboard, and the Pi Zero DPI HAT (`protoboard/pi-zero-dpi`) |
 | `stm32/` | the microcontroller experiment (branch `stm32`): firmware, scene packs, J-Link tools |
+| `esp32/` | the ESP32-P4 firmware (10.1" panel), its assets, and its checks on the Mac |
 | `docs/` | the documentation above |
 | `pyproject.toml`, `uv.lock`, `.python-version` | the Mac tools' Python (`tools/setup.sh`) |
 | `Dockerfile.base` | the base image: the cross-compiler and a first build (then `tools/build/build.sh`) |

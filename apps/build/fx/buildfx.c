@@ -2,6 +2,9 @@
 #include "kidfx.c"
 #include "site.h"
 
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef BUILD_ART
 extern const uint8_t fleet[], fleet_end[];
 __asm__(
@@ -17,6 +20,11 @@ int bfx_init(const uint8_t *data, int size) {
 #ifdef BUILD_ART
     data = fleet;
     size = (int)((uintptr_t)fleet_end - (uintptr_t)fleet);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    data = kp_asset("art/build", &asset_size);
+    size = (int)asset_size;
 #endif
     if (!data || size < 1024) return -1;
     int pos = 1024;

@@ -25,7 +25,7 @@
 #include "kit_port.h"
 #include "puz.h"
 #include "../fx/cubefx.h"
-#ifndef KIDS_APP
+#if !defined(KIDS_APP) || defined(KIDS_THREADS)         /* (a microcontroller: where it has threads, the ESP32) */
 #include <pthread.h>
 #define THREADS 1
 #endif

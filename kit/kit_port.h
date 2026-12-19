@@ -1,9 +1,11 @@
 /*
  * What the kit needs from the platform it runs on: one file for each (kit/port_posix.c: Linux, the frame, and the
- * Mac's native build, for the preview and pictures; stm32/src/kids/port.c: the STM32F746 board).
+ * Mac's native build, for the preview and pictures; stm32/src/kids/port.c: the STM32F746 board; esp32/main/port.c: the
+ * ESP32-P4 board).
  */
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 void kp_start(void);                   /* before the app draws (on the frame: the boot splash stopped) */
@@ -45,3 +47,11 @@ void kp_run_app(const char *id);
 /* the backlight, 0..100 (where there's one) */
 void kp_backlight(int percent);       /* (0: off, for fading the screen out) */
 bool kp_has_backlight(void);           /* a light to set (false: a desktop; fade the picture instead) */
+
+/* Only where an app is built with KIT_ASSETS (the ESP32-P4): its pictures aren't in the program but in the platform's
+   own store, by name ("art/build", "earth/earth_day.rgb"). NULL: not there (and *size 0). */
+const void *kp_asset(const char *name, size_t *size);      /* kept: the same pointer each time */
+void *kp_asset_load(const char *name, size_t *size);       /* the caller's to free() */
+/* Only where an app is built with KIT_NET (a platform with a network but no programs to run): url's body, with a 0 after
+   it, the caller's to free(); NULL: it couldn't, and why in err. It waits: call it from a thread. */
+char *kp_http_get(const char *url, const char *user_agent, size_t *len, char *err, int err_size);

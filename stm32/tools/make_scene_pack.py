@@ -1,7 +1,7 @@
 """Pack a countdown app's scene for the STM32 (src/countdown/pack.h): the frame's countdown (apps/countdown/c/) runs
 there on the app's own files, found in the pack by name.
 
-    uv run python stm32/tools/make_scene_pack.py [apps/cruise] [out.pack]
+    uv run python stm32/tools/make_scene_pack.py [apps/cruise] [out.pack] [--whole]
 
 Takes the app's default scene (app.json scene.default) and writes two packs for tools/load_pack.sh: the SDRAM one and
 a flash one (-flash.bin: the biggest read-only files that fit). The files keep their Linux names, but nothing's gzipped
@@ -13,6 +13,7 @@ a flash one (-flash.bin: the biggest read-only files that fit). The files keep t
   theme.json, app.json, defaults.conf, the runtime's countdown.conf, an options_from example: as they are
   ui.bin.gz               the system's pre-drawn text: every font's characters, and the whole words the countdown's C
                           has (the rest, the app's own words too, is drawn a character at a time)
+--whole: one pack, of any size, for a board with the room (the ESP32-P4: esp32/tools/make_assets.py).
 Left out: settings_bg.rgb.gz (Settings has the countdown behind it, softened), the screens' files (the STM32 has none).
 """
 import codecs
@@ -25,6 +26,9 @@ from pathlib import Path
 
 W, H = 800, 480
 ROOT = Path(__file__).resolve().parents[2]
+whole = "--whole" in sys.argv
+if whole:
+    sys.argv.remove("--whole")
 app_dir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "apps/cruise"
 out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / f"stm32/build-{app_dir.name}" / f"{app_dir.name}.pack"
 flash_path = out_path.with_name(out_path.stem + "-flash.bin")      # (.bin: J-Link goes by the extension)
@@ -122,6 +126,9 @@ words = {codecs.escape_decode(w.encode())[0].decode("utf-8", "replace")     # (t
          for w in re.findall(r'"((?:[^"\\]|\\.)*)"', corpus)}               # decoded; the app's: a character at a time)
 
 
+ships = whole and any(x.get("type") == "ships" for x in app.get("screens") or [])      # (the fleet map's little ships, their names, its credit)
+
+
 def ui_subset():
     b = gzip.decompress((ROOT / "apps/system/ui/ui.bin.gz").read_bytes())
     n = struct.unpack_from("<H", b, 4)[0]; o = 6; keep = []
@@ -129,7 +136,7 @@ def ui_subset():
         name = b[o:o + 64].split(b"\0")[0].decode(); w, h = struct.unpack_from("<HH", b, o + 64)
         end = o + 74 + w * h
         font, _, text = name.partition("|")
-        if font in FONTS and (len(text) == 1 or font == "arrow" or text in words):
+        if (font in FONTS and (len(text) == 1 or font == "arrow" or text in words)) or (ships and font.startswith(("boat", "ship", "chip", "tiny"))):
             keep.append(b[o:end])
         o = end
     return b"VUI1" + struct.pack("<H", len(keep)) + b"".join(keep)
@@ -149,8 +156,9 @@ for plate in ("day", "dusk", "night"):
     files.append((f"{plate}.rgb.gz", rgb565(gz(f"{plate}.rgb.gz"))))
 files.append(("lights.bin.gz", gz("lights.bin.gz")))
 theme = dict(s, cards=dict(c, scale=1.0))
-theme["cards"].pop("scale3", None)
-if c.get("scale3") and c["scale3"] != 1:
+if not whole:
+    theme["cards"].pop("scale3", None)
+if not whole and c.get("scale3") and c["scale3"] != 1:
     print("note: cards.scale3 %s not applied (the three-digit copy needs room the MCU doesn't have)" % c["scale3"])
 files.append(("theme.json", json.dumps(theme).encode()))
 files.append(("app.json", (app_dir / "app.json").read_bytes()))
@@ -165,6 +173,10 @@ for sp in app.get("settings") or []:                   # (a theme setting's choi
         if ex.exists():
             files.append((ex.name, ex.read_bytes()))
 files.append(("ui.bin.gz", ui_subset()))
+if whole:                                              # (with room for the screens: their examples; the map, its tiles apart)
+    have = {name for name, _ in files}
+    files += [(f.name, f.read_bytes()) for f in sorted([*app_dir.glob("*_example.json"), *app_dir.glob("map/map.json"), *app_dir.glob("map/sea.bin")])
+              if f.name not in have]
 
 # what goes in flash: the biggest of the read-only files that fit (the rest is read every frame, or written)
 FLASH_OK = ("ui.bin.gz", "lights.bin.gz", "theme.json", "app.json", "countdown.conf", "defaults.conf")
@@ -197,5 +209,8 @@ def write_pack(files, path, limit):
         print(f"  {name:16s} {len(data):9d}")
 
 
-write_pack(files, out_path, PACK_MAX)                # -> SDRAM, 0xD02C0000
-write_pack(flash_files, flash_path, FLASH_PACK_MAX)  # -> internal flash, 0x08040000
+if whole:
+    write_pack(files + flash_files, out_path, 1 << 30)
+else:
+    write_pack(files, out_path, PACK_MAX)                # -> SDRAM, 0xD02C0000
+    write_pack(flash_files, flash_path, FLASH_PACK_MAX)  # -> internal flash, 0x08040000

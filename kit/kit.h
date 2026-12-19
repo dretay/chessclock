@@ -146,6 +146,9 @@ extern bool k_settings_close;
 /* the kit's own system pages (kit/system.c), where the platform has none (kp_page: K_PAGE_KIT); Settings opens them */
 void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text);
 void k_apps_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text);
+/* a page of the platform's own, one more row on Device settings (the ESP32-P4's WiFi); name NULL, as it starts: none */
+typedef struct { const char *name; void (*value)(char *out, int size); void (*open)(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text); } kpage;
+extern kpage k_device_more;
 /* time zones, for a platform without zoneinfo: the frame's 18 (k_zone_name(0..k_zones()-1)), each's label ("US
    Eastern"), and the offset from UTC at a time (false: not one of them) */
 int k_zones(void);

@@ -2,6 +2,9 @@
    full models. Material tiles are generated once, entirely offline. */
 #include "kidfx.c"
 #include "voxelfx.h"
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef VOXEL_ART
 extern const uint8_t bench[], bench_end[];
 __asm__(
@@ -91,6 +94,11 @@ int voxel_bench(uint32_t *dst, const uint8_t *art, int bytes) {
 #ifdef VOXEL_ART
     art = bench;
     bytes = (int)((uintptr_t)bench_end - (uintptr_t)bench);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    art = kp_asset("art/voxel", &asset_size);
+    bytes = (int)asset_size;
 #endif
     if (!art || bytes != 768 + 480 * 400) return -1;
     if (!tiles) {

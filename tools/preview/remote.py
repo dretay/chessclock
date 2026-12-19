@@ -14,6 +14,8 @@ Hardware preview pulls framebuffer images with fbgrab and hands BGRX frames to o
 preview pulls draw batches from the countdown and replays them on the Mac. Both use the board's console
 (its USB port, the CP2102, or SSH over its WiFi: boardlib.find_port, looked for again each time it
 connects) and forward touch events to /tmp/remote-touch. Touches take priority over the next capture.
+
+The ESP32-P4 frame has no console like that: everything goes over the network (esp_board.py), the screen as JPEGs in both modes.
 """
 import base64, json, os, re, subprocess, sys, threading, time, zlib
 
@@ -21,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "board"))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "apps", "system"))
 from vacation_draw_stream import LEASE, PACKET, MAX_PENDING
+import esp_board
 
 LIVE = "/tmp/countdown-live.json"
 # switching the device's app: as `app NAME` does, with the new app's splash (its picture, "Starting" and the
@@ -56,6 +59,7 @@ class Remote:
         self.full_at = 0.0                     # (when a whole picture was last asked for, not "the same as before")
         self.cv = threading.Condition()
         self.port = None
+        self.esp = None                                   # (an ESP32-P4 frame, instead of a port)
         self.via = "USB"                                  # (how it's connected, for the notes)
         threading.Thread(target=self.run, daemon=True).start()
 
@@ -128,7 +132,12 @@ class Remote:
 
     def connect(self):
         import boardlib, serial
-        if self.port: return True
+        if self.port or self.esp: return True
+        esp = esp_board.address(boardlib.board_usb_port() or os.path.exists(boardlib.UART))
+        if esp:
+            self.esp = esp_board.EspBoard(esp)
+            self.via = "WiFi (%s)" % self.esp.host
+            return True
         dev = boardlib.find_port()
         if dev.startswith("ssh://"):                        # (over the board's WiFi: tools/board/ssh_setup.py)
             self.port = boardlib.SshPort(dev[len("ssh://"):], timeout=0.02)
@@ -144,6 +153,7 @@ class Remote:
     def send_touches(self, lines):
         try:
             if not self.connect(): return
+            if self.esp: self.esp.touch(lines); return
             if self.streaming:
                 self.port.write(("\n".join(lines) + "\n").encode())
                 return
@@ -156,6 +166,7 @@ class Remote:
         """One look at the device's screen (fbgrab): to on_frame, unless it's the same as the last."""
         try:
             if not self.connect(): time.sleep(1); return
+            if self.esp: self.grab_esp("hardware"); return
             # (ahead of the countdown's drawing: it takes most of the CPU, and fbgrab waited half its time for it)
             # (fbgrab answers FBSAME for the picture it last sent, perhaps to another session: the first one, and
             # one every 15 s, whole all the same)
@@ -172,6 +183,34 @@ class Remote:
                 self.note = "Hardware preview over %s · clicks and presses go to the device" % self.via
         except (Exception, SystemExit) as e:
             self.close(); self.note = "The device: %s" % e
+
+    def grab_esp(self, mode):
+        whole = time.time() - self.full_at > 15
+        if whole: self.full_at = time.time()
+        picture = self.esp.picture(whole)
+        if picture is None: time.sleep(0.03); return
+        with self.cv:
+            if self.mirror != mode or not self.on_frame: return
+            self.on_frame(picture)
+        self.note = "The ESP32-P4's screen, over %s · clicks and presses go to the device" % self.via
+
+    def push_esp(self, st, app):
+        """The live controls, and the app; it answers again once it has restarted."""
+        self.esp.live(st)
+        if not app or app == self.esp.status.get("app"): return
+        if not self.esp.app(app):
+            self.note = "%s isn't in the ESP32-P4's firmware" % app
+            return
+        self.note = "Switching the device to %s…" % app
+        host, self.esp = self.esp.host, None
+        time.sleep(1.5)
+        for left in range(20, -1, -1):
+            try: self.esp = esp_board.EspBoard("http://" + host); break
+            except (OSError, ValueError):
+                if not left: raise
+                time.sleep(1)
+        self.full_at = 0
+        self.esp.live(st)                                                # (it had them in memory)
 
     def show_grab(self, out, mode):
         """A picture of the device's screen (fbgrab's "FBGRAB/FBJPEG w h n", base64, "FBEND") to on_frame, while the
@@ -198,6 +237,7 @@ class Remote:
         """Read a batch of drawing calls and send it to the local renderer."""
         try:
             if not self.connect(): time.sleep(1); return
+            if self.esp: self.grab_esp("software"); return
             now = time.monotonic()
             if not self.streaming:
                 with open(os.path.join(HERE, "usb_stream.py"), "rb") as f:
@@ -317,6 +357,7 @@ class Remote:
             try: self.port.close()
             except Exception: pass
             self.port = None
+        if self.esp: self.esp.close(); self.esp = None
 
     def run_cmd(self, command, secs=5):
         """A shell command on the board: its exit status (None: no answer). Reads only until its end marker
@@ -354,6 +395,7 @@ class Remote:
                             self.restart = self.dirty = True
                     time.sleep(1)
                 return
+            if self.esp: self.push_esp(st, app); return
             js = json.dumps(st, separators=(",", ":"))
             if self.streaming and mode == "software" and not restart and not app:
                 self.port.write(("state " + js + "\n").encode())

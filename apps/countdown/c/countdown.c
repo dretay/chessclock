@@ -248,8 +248,8 @@ static double wall_local(void)
     return wall_base >= 0 ? utc : utc + kp_utc_offset(utc);   /* (VACATION_NOW is a local time already) */
 }
 
-static struct { bool have, hour_set; double hour; int fireworks, show, birds, fireflies, dolphins, settings, pattern;
-                bool windows_hold, stay, still; int screen_go, screen; double screen_at; } live, live_was;
+static struct { bool have, hour_set; double hour, fireworks, show, birds, fireflies, dolphins, settings, screen_go; int pattern;   /* (the counters: times in ms, too big for an int) */
+                bool windows_hold, stay, still; int screen; double screen_at; } live, live_was;
 static double live_mtime_s;           /* (when live.json last changed: the mirror's "still" lasts STILL_LEASE after) */
 static double still_until;            /* the mirror's still scene: drawn until then all the same */
 static bool go_screen;
@@ -358,12 +358,12 @@ static bool live_controls(double t)
     live_was = live;
     const kjson *h = k_json_get(j, "hour");
     live.hour_set = h && h->type == KJ_NUM; live.hour = live.hour_set ? h->num : 0;
-#define COUNTER(k) live.k = (int)num(j, #k, 0)
+#define COUNTER(k) live.k = num(j, #k, 0)
     COUNTER(fireworks); COUNTER(show); COUNTER(birds); COUNTER(fireflies); COUNTER(dolphins); COUNTER(settings);
     live.pattern = (int)num(j, "pattern", -1);
     live.windows_hold = jtrue(k_json_get(j, "windows_hold"));
     live.stay = jtrue(k_json_get(j, "stay")); live.still = jtrue(k_json_get(j, "still"));
-    live.screen_go = (int)num(j, "screen_go", 0); live.screen = (int)num(j, "screen", 0); live.screen_at = num(j, "screen_at", 0);
+    live.screen_go = num(j, "screen_go", 0); live.screen = (int)num(j, "screen", 0); live.screen_at = num(j, "screen_at", 0);
     bool old = live.have; live.have = true;
 #define FIRED(k) (old && live.k > live_was.k)
     if (FIRED(fireworks)) fireworks(t, randint(4, 7));
@@ -416,7 +416,7 @@ static void tick(void)                 /* one step of waiting (in a preview: one
     if (sim) {
         if (record) { long n; char *f = slurp(fb_path, &n); if (f) { fwrite(f, 1, (size_t)n, record); fflush(record); free(f); } }
         sim_clock += 1.0 / FPS;
-    } else kp_sleep(0.02);
+    } else { kp_present(); kp_sleep(0.02); }      /* (a page or a screen, drawn since: a microcontroller's panel is sent it here) */
 }
 
 static volatile sig_atomic_t running = 1;

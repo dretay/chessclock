@@ -18,7 +18,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef KIT_ASSETS
 #include <zlib.h>
+#endif
 #include "kit.h"
 #include "kit_port.h"
 #include "kfx.h"
@@ -146,7 +148,14 @@ static struct {
    but not how high or how fast: those as usual) */
 static bool fetch(char *buf, int size)
 {
-#if defined(__linux__) || defined(__APPLE__)
+#if defined(KIT_NET)
+    char err[96];
+    char *body = kp_http_get(ISS_URL, "desktop-clock", NULL, err, sizeof err);
+    if (!body) { printf("earth: the Space Station: %s\n", err); return false; }
+    snprintf(buf, (size_t)size, "%s", body);
+    free(body);
+    return true;
+#elif defined(__linux__) || defined(__APPLE__)
     static const char CMD[] =
         "{ curl -s -m 10 '" ISS_URL "' || wget -q -T 10 -O - '" ISS_URL "' || "
         "printf 'GET /v1/satellites/25544 HTTP/1.0\\r\\nHost: api.wheretheiss.at\\r\\n\\r\\n' | "
@@ -485,6 +494,16 @@ static void settings(void)
 }
 
 /* a .gz map, all of it (n bytes), from the app's folder or apps/earth */
+#ifdef KIT_ASSETS
+static uint8_t *read_gz(const char *name, size_t n)
+{
+    char asset[64]; size_t got;
+    snprintf(asset, sizeof asset, "earth/%.*s", (int)(strlen(name) - 3), name);      /* (without its .gz) */
+    uint8_t *b = kp_asset_load(asset, &got);
+    if (b && got != n) { free(b); b = NULL; }
+    return b;
+}
+#else
 static uint8_t *read_gz(const char *name, size_t n)
 {
     char path[512]; const char *dirs[] = { getenv("EARTH_DIR"), ".", "apps/earth" };
@@ -501,6 +520,7 @@ static uint8_t *read_gz(const char *name, size_t n)
     }
     return NULL;
 }
+#endif
 
 int earth_main(void)
 {

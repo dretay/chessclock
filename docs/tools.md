@@ -76,6 +76,7 @@ two seconds for its Settings, and from there the app picker, Get apps, Device se
 The app here stops while it does (it starts again back in Local). Touch events go over the same USB console into the
 device's `/tmp/remote-touch`, which its apps read beside the touch screen. The console stays busy
 during either remote mode, so a deploy waits for Local.
+The ESP32-P4 frame has no such console: Remote reaches it over the network ([esp32](../esp32/README.md)).
 The same screen and touches without the Mac: the device's own **web remote**, `http://countdown.home/` in
 any browser on the network (the system package and a base system from 5 Dec 2026: [system](system.md)).
 

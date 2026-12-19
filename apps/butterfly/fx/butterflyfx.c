@@ -5,6 +5,9 @@
 #ifdef KIDS_JPEG
 #include "art.h"
 #endif
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef BF_ART
 extern const uint8_t meadow[], meadow_end[];
 __asm__(
@@ -34,6 +37,11 @@ int bf_assets(const uint8_t *bytes, int n) {
 #ifdef BF_ART
     bytes = meadow;
     n = (int)((uintptr_t)meadow_end - (uintptr_t)meadow);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    bytes = kp_asset("art/butterfly", &asset_size);
+    n = (int)asset_size;
 #endif
     int offset = 4 + SPECIES * (768 + 2 * TW * TH);
     if (!bytes || n <= offset || memcmp(bytes, "BF01", 4)) return -1;

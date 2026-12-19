@@ -9,6 +9,9 @@ static int reef_size;
 #define PALETTE_BYTES 765
 #define ASSET_VERSION "AQ01"
 #endif
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef AQ_ART
 extern const uint8_t lagoon[], lagoon_end[];
 __asm__(
@@ -38,6 +41,11 @@ int aq_assets(const uint8_t *bytes, int n) {
 #ifdef AQ_ART
     bytes = lagoon;
     n = (int)((uintptr_t)lagoon_end - (uintptr_t)lagoon);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    bytes = kp_asset("art/aquarium", &asset_size);
+    n = (int)asset_size;
 #endif
     if (!bytes || n < 4 || memcmp(bytes, ASSET_VERSION, 4)) return -1;
     int pos = 4;

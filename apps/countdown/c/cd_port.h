@@ -1,5 +1,5 @@
 /* What the countdown needs from where it runs, beyond the kit's port (kit_port.h): the frame's Linux and the Mac
- * (cd_posix.c), or a microcontroller's (stm32/src/kids/countdown_port.c). Paths are the app's files (app.json, its
+ * (cd_posix.c), or a microcontroller's (stm32/src/countdown/port.c, esp32/main/countdown_port.c). Paths are the app's files (app.json, its
  * scene's theme.json, the runtime's countdown.conf...); the app's own data goes through kp_load / kp_save. */
 #pragma once
 #include <stdbool.h>

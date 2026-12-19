@@ -13,7 +13,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef KIT_ASSETS
 #include <zlib.h>
+#endif
 #include "kit.h"
 #include "kit_port.h"
 #include "kfx.h"
@@ -150,6 +152,7 @@ static int path(const char *name, double T, int n, float *xy)
 static char *art_text; static kjson *art_index;
 static struct { char name[40]; uint8_t *data; size_t n; } art_files[2];   /* (0: mini.rgba.gz; 1: the close-up's) */
 
+#ifndef KIT_ASSETS
 static uint8_t *read_all_gz(const char *path, size_t *n)
 {
     gzFile f = gzopen(path, "rb");
@@ -182,8 +185,24 @@ static const char *art_dir(void)
     return dir;
 }
 
+#else
+static const char *art_dir(void) { return "planetarium"; }
+static uint8_t *read_all_gz(const char *path, size_t *n)
+{
+    char asset[64]; snprintf(asset, sizeof asset, "%.*s", (int)(strlen(path) - 3), path);   /* (without its .gz) */
+    return kp_asset_load(asset, n);
+}
+#endif
+
 static bool art_init(void)
 {
+#ifdef KIT_ASSETS
+    size_t size; char *text = kp_asset_load("planetarium/index.json", &size);
+    if (!text) return false;
+    art_text = malloc(size + 1);
+    if (!art_text) { free(text); return false; }
+    memcpy(art_text, text, size); art_text[size] = 0; free(text);
+#else
     char p[300]; snprintf(p, sizeof p, "%s/index.json", art_dir());
     FILE *f = fopen(p, "rb");
     if (!f) return false;
@@ -191,6 +210,7 @@ static bool art_init(void)
     art_text = malloc((size_t)n + 1);
     if (!art_text || fread(art_text, 1, (size_t)n, f) != (size_t)n) { fclose(f); return false; }
     fclose(f); art_text[n] = 0;
+#endif
     art_index = k_json_parse(art_text);
     return art_index != NULL;
 }

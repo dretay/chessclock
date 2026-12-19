@@ -3,6 +3,9 @@
 #define KFX_CUSTOM
 #include "kidfx.c"
 #include "treefx.h"
+#ifdef KIT_ASSETS
+#include "kit_port.h"
+#endif
 #ifdef TREE_ART
 extern const uint8_t meadow[], meadow_end[];
 __asm__(
@@ -341,6 +344,11 @@ int tree_scene(uint32_t *dst, const uint8_t *p, int bytes, int species, uint32_t
 #ifdef TREE_ART
     p = meadow;
     bytes = (int)((uintptr_t)meadow_end - (uintptr_t)meadow);
+#endif
+#ifdef KIT_ASSETS
+    size_t asset_size;
+    p = kp_asset("art/tree", &asset_size);
+    bytes = (int)asset_size;
 #endif
     if (!p || bytes != W * H / 16 * 10) return -1;
     nshoots = 0;

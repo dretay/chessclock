@@ -340,6 +340,10 @@ typedef struct {
     uint32_t palette[256];
     uint8_t pixels[28*90 + 14*60*60], alpha[28*90 + 14*60*60];
 } Artwork;
+#ifdef KIT_ASSETS                                  /* (the platform's: kit_port.h) */
+static const Artwork *chess_artwork;
+#define chess_art (*chess_artwork)
+#else
 extern const Artwork chess_art;
 __asm__(
 #ifdef __APPLE__
@@ -348,6 +352,7 @@ __asm__(
     ".section .rodata.chess_art,\"a\"\n.balign 4\nchess_art:\n"
 #endif
     ".incbin \"" CHESS_ART "\"\n.text\n");
+#endif
 
 static kimg unpack(int start, int w, int h)
 {
@@ -1058,6 +1063,11 @@ int chess_main(void)
 {
     const char *e;
     kp_start();
+#ifdef KIT_ASSETS
+    size_t art_size;
+    chess_artwork = kp_asset("art/chess", &art_size);
+    if (!chess_artwork || art_size != sizeof *chess_artwork) { printf("chess: no pictures\n"); return 1; }
+#endif
     if ((e = getenv("APP_SIM")) && *e) k_sim = atof(e);
     k_seed(&R, (e = getenv("APP_SEED")) && *e ? (uint64_t)atoll(e) : (uint64_t)(kp_utc() * 1000) ^ 0x5DEECE66Dull);
     const char *text = CHESS_GAMES;
