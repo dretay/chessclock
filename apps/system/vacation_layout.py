@@ -132,7 +132,7 @@ STRINGS = {
               "open", "shift", "del", "123", "abc", "space", "Join", "Password for ", "Joining...",
               "Couldn't connect: check the password", "Saved on the board", "No networks found",
               "WiFi isn't running yet",
-              "Network time: waiting for WiFi", "Network time: no WiFi on this board", "Network time: in step, checked "],
+              "Network time: waiting for WiFi", "Network time: waiting for an address", "Network time: asking for the time", "Network time: no WiFi on this board", "Network time: in step, checked "],
     "button": ["Cancel", "Save", "‹ Back", "Join", "‹", "›"],
     "chip": [t for _, t in SCHEDULES] + [t for _, t in RATES] + sorted({t for _, t in BRIGHT_DAY + BRIGHT_NIGHT}) + [t for _, t in ZONES],
     "value": MONTHS + ["AM", "PM"],

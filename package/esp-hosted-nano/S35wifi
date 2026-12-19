@@ -1,9 +1,8 @@
 #!/bin/sh
 #
 # WiFi through the ESP32 on SPI1: load the esp32_spi driver, then once wlan0
-# appears, wpa_supplicant and DHCP (no ssh: the board is only reached over USB
-# and its serial console). Network time starts once DHCP has an address: udhcpc's
-# hook, /usr/share/udhcpc/default.script.d/ntp. All in
+# appears, wpa_supplicant. DHCP starts when it connects, and network time once
+# there's an address: events, /etc/events.d (docs/system.md, "Events"). All in
 # the background, so a missing or unplugged ESP32 doesn't hold up the boot.
 #
 # The saved networks are on the apps partition (/apps/data/wifi), so flashing a
@@ -28,7 +27,11 @@ start_wifi() {
 		(umask 077 && cp /etc/wpa_supplicant.conf "$CONF")
 	fi
 	wpa_supplicant -B -i wlan0 -c "$CONF" -P /var/run/wpa_supplicant.pid
-	udhcpc -b -i wlan0 -p /var/run/udhcpc.wlan0.pid -x hostname:"$(hostname)"
+	# what it does from here on, as events (wifi.connected, wifi.disconnected: /usr/sbin/wifi-event); DHCP starts
+	# from the first (/etc/events.d/10-dhcp). wpa_cli only tells what happens once it's there, so if it
+	# had connected already, that's sent here
+	wpa_cli -B -i wlan0 -a /usr/sbin/wifi-event -P /var/run/wpa_cli.pid || echo "wifi: no wpa_cli: no events"
+	wpa_cli -i wlan0 status | grep -q '^wpa_state=COMPLETED' && event send wifi.connected iface=wlan0
 	echo "wifi: wlan0 up"
 }
 
@@ -41,8 +44,11 @@ case "$1" in
 		;;
 	stop)
 		printf "Stopping wifi: "
-		killall ntpd udhcpc wpa_supplicant 2>/dev/null
+		# (the WiFi's own udhcpc: a Pi 3's Ethernet has one too)
+		kill $(cat /var/run/udhcpc.wlan0.pid 2>/dev/null) 2>/dev/null
+		killall ntpd wpa_cli wpa_supplicant 2>/dev/null
 		ip link set wlan0 down 2>/dev/null
+		event send wifi.disconnected iface=wlan0      # (wpa_cli is gone, so it can't)
 		modprobe -r esp32_spi 2>/dev/null
 		echo "OK"
 		;;

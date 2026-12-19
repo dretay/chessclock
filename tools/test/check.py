@@ -9,7 +9,7 @@ own drawing code:
 1. every app's app.json parses; a countdown app's names what's there (its screens, its default scene
    with everything the drawing library loads, an executable run, and service if it has one);
 2. every Python file of the apps compiles; and modinstall (tools/test/test_modinstall.py) installs a
-   signed app and refuses tampered or unsafe ones; awkward photos (tools/test/test_photos.py: no sky, tiny,
+   signed app and refuses tampered or unsafe ones; the message bus (tools/test/test_events.py); awkward photos (tools/test/test_photos.py: no sky, tiny,
    portrait, dark, flat...) each become a scene that runs, in seconds;
 3. renders, per countdown app: the countdown at noon and at 10 PM, and its screens (with their example data),
    on the preview clock (VACATION_SIM_CLOCK: the same frames every run), as PNGs, with the frames'
@@ -193,6 +193,9 @@ def main():
     r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "test", "test_catalog.py")], capture_output=True, text=True)
     if r.returncode: fail("catalog:\n" + "\n".join(l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("ok")))
     else: print("catalog: a signed catalog loads and installs (runtime first), a changed one is refused")
+    r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "test", "test_events.py")], capture_output=True, text=True)
+    if r.returncode: fail("events:\n" + "\n".join(l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("ok")))
+    else: print("events: the message bus, and WiFi leading to an address and the time (%d checks)" % r.stdout.count("ok  "))
     r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "test", "test_photos.py")], capture_output=True, text=True)
     if r.returncode: fail("photos:\n" + "\n".join(l for l in (r.stdout + r.stderr).splitlines() if not l.startswith("ok")))
     else: print("photos: %d awkward ones (no sky, tiny, dark, flat...) each a scene that runs, in seconds" % r.stdout.count("ok "))

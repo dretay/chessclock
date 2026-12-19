@@ -14,7 +14,7 @@
 #define W KIT_W
 #define H KIT_H
 #define PI_F 3.14159265f
-#define FPS 20
+#define FPS 30
 #define GROUND 400
 static const int CARD[4] = { 456, 13, 785, 126 };
 static const int HEAD[4] = { 12, 7, 450, 101 };
@@ -186,7 +186,7 @@ static Fly *new_fly(int kind, bool wild, bool edge, double age, double life, con
     if (at) { x = at[0]; y = at[1]; }
     else if (edge) { x = k_random(&R) < 0.5 ? -30 : W + 30; y = (float)uni(150, 300); }
     else {
-        static const float start[][2] = {{353,169}, {206,323}, {644,161}, {470,299}};
+        static const float start[][2] = {{358,175}, {156,337}, {584,182}, {701,311}};
         int i = nflies % 4;
         x = start[i][0] + (float)uni(-14,14);
         y = start[i][1] + (float)uni(-9,9) + (nflies/4)*32;
@@ -197,13 +197,13 @@ static Fly *new_fly(int kind, bool wild, bool edge, double age, double life, con
     f->m.x = x; f->m.y = y; f->m.heading = -PI_F / 2; f->seed = (float)uni(0, 100);
     f->state = FLY; f->tx = x; f->ty = y;
     f->m.phase = (float)uni(0, 6);
-    pick_flower(f);
     if (!edge && !at && nflies <= 4) {
-        static const int targets[] = {0, 2, 1, 3};
+        f->goal = G_FLOWER;
+        static const int targets[] = {0, 8, 2, 3};
         bf_flower(targets[nflies-1], &f->tx, &f->ty);
         f->m.phase = (float[]){1.14f, .5f, 2.33f, 1.85f}[nflies-1];
         f->m.heading = (float[]){-2.27f,-.75f,-2.15f,-1.02f}[nflies-1];
-    }
+    } else pick_flower(f);
     return f;
 }
 
@@ -434,8 +434,8 @@ static void draw(void)
     }
     if (light_k < .4f) for (int i=0; i<9; i++) {
         float *ff=fireflies[i];
-        float glow=fmaxf(0,sinf(time*.9f+ff[2]));
-        bf_glow(ff[0],ff[1],glow*glow*(1-light_k/.4f));
+        float glow=fmaxf(0,sinf(time*(.82f+.04f*i)+ff[2]));
+        bf_glow(ff[0],ff[1],glow*sqrtf(glow)*(1-light_k/.4f));
     }
     kfx_frame();
 }

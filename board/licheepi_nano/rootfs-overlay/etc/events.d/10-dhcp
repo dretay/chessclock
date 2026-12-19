@@ -1,0 +1,34 @@
+#!/bin/sh
+#
+# An address for the WiFi, each time it connects (S35wifi's wpa_cli sends wifi.connected). udhcpc can't see
+# the WiFi come and go: left to itself it keeps the address it had, on whatever network, until half its
+# lease has gone (hours), or waits out its 20 seconds between tries.
+# Then udhcpc's hook (default.script.d/event) sends net.up.
+#
+[ "$1" = wifi.connected ] || [ "$1" = wifi.disconnected ] || exit 0
+E=$1 IFACE=wlan0
+for a in "$@"; do case "$a" in iface=*) IFACE=${a#iface=} ;; esac; done
+PID=/var/run/udhcpc.$IFACE.pid
+
+case "$E" in
+	wifi.connected)
+		p=$(cat "$PID" 2>/dev/null)
+		if [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ip -4 addr show dev "$IFACE" | grep -q 'inet '; then
+			# it has an address: asked for again. The same network: kept, so SSH carries on; another one:
+			# refused or not answered, and in some 12 seconds udhcpc asks for a new one
+			kill -USR1 "$p"
+		else
+			# (waited for: ending, it takes its pid file away, which would be the new one's)
+			if [ -n "$p" ] && kill "$p" 2>/dev/null; then
+				n=0; while kill -0 "$p" 2>/dev/null && [ $n -lt 20 ]; do sleep 0.1; n=$((n + 1)); done
+			fi
+			udhcpc -b -S -i "$IFACE" -p "$PID" -x hostname:"$(hostname)"
+		fi
+		;;
+	wifi.disconnected)
+		# (the address and route stay, for when it comes back; no network meanwhile, unless by another way:
+		# the Pi 3's Ethernet)
+		ip route | grep '^default' | grep -qv "dev $IFACE\( \|\$\)" || event send net.down iface="$IFACE"
+		;;
+esac
+exit 0

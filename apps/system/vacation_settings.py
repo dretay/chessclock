@@ -86,6 +86,16 @@ def set_zone(name):
     print("settings: time zone %s" % name, flush=True); return True
 
 
+EVENTS = os.path.join(os.environ.get("EVENT_RUN", "/var/run/events"), "state")   # (the message bus: docs/system.md, "Events")
+
+
+def last_event(topic):
+    """The topic's last event ("wifi.connected"), or "" (none yet, or a base system without the message bus)."""
+    try:
+        with open(os.path.join(EVENTS, topic)) as f: return f.readline().split(" ")[0].strip()
+    except OSError: return ""
+
+
 def ntp_status():
     """How the network time is doing, for the device's page 1."""
     try: checked = os.path.getmtime(NTP_SYNCED)
@@ -93,6 +103,8 @@ def ntp_status():
     if checked is not None:
         t = time.localtime(checked)
         return "Network time: in step, checked %d:%02d %s" % (t.tm_hour % 12 or 12, t.tm_min, "PM" if t.tm_hour >= 12 else "AM")
+    if last_event("net") == "net.up": return "Network time: asking for the time"
+    if last_event("wifi") == "wifi.connected": return "Network time: waiting for an address"
     if os.environ.get("VACATION_WIFI_FAKE") or os.path.isdir("/sys/class/net/wlan0"): return "Network time: waiting for WiFi"
     return "Network time: no WiFi on this board"
 

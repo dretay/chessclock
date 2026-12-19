@@ -29,6 +29,7 @@ if [ "${BOARD:-licheepi-nano}" = pi0w ] || [ "$BOARD" = rpi3 ]; then
 	redo busybox 'rm -rf "$OUT"/build/busybox-*' board/licheepi_nano/busybox.fragment
 	redo uboot 'rm -rf "$OUT"/build/uboot-*' board/pi0w/uboot.fragment
 	redo modinstall 'rm -rf "$OUT"/build/modinstall-*' package/modinstall
+	redo eventbus 'rm -rf "$OUT"/build/eventbus-*' package/eventbus
 	redo python3 'rm -rf "$OUT"/build/python3-3*' configs/${BOARD}_defconfig
 	redo tzdata-zones 'rm -rf "$OUT"/build/tzdata-* "$OUT"/build/host-tzdata-*' configs/${BOARD}_defconfig
 	# (the firmware package puts config.txt in place: again each time, so its changes and the display's show)
@@ -89,6 +90,7 @@ redo uboot 'rm -rf "$OUT"/build/uboot-*' board/licheepi_nano/uboot.fragment
 redo bootscript 'rm -f "$OUT"/build/host-uboot-tools-*/.stamp_built "$OUT"/build/host-uboot-tools-*/.stamp_*installed' board/licheepi_nano/boot.cmd
 redo esp-hosted 'rm -rf "$OUT"/build/esp-hosted-*' package/esp-hosted-nano
 redo modinstall 'rm -rf "$OUT"/build/modinstall-*' package/modinstall
+redo eventbus 'rm -rf "$OUT"/build/eventbus-*' package/eventbus
 redo python3 'rm -rf "$OUT"/build/python3-3*' configs/licheepi_nano_defconfig      # (and wifi=, for its TLS)
 redo tzdata-zones 'rm -rf "$OUT"/build/tzdata-* "$OUT"/build/host-tzdata-*' configs/licheepi_nano_defconfig   # (the zones, BR2_TARGET_TZ_ZONELIST: made by host-tzdata)
 # linux-firmware's install is cheap and depends on the kernel config: always

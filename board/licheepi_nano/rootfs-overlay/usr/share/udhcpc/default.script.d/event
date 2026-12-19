@@ -1,0 +1,13 @@
+#!/bin/sh
+#
+# udhcpc runs this (its default.script's hooks) with what just happened, once the address, route and DNS
+# servers are set: told to the rest as an event (docs/system.md, "Events"). Network time starts from it
+# (/etc/events.d/20-ntp).
+#
+case "$1" in
+	bound) event send net.up iface="$interface" ip="$ip" lease=new ;;
+	renew) event send net.up iface="$interface" ip="$ip" lease=renewed ;;
+	# (no address any more, or not yet; there may be another way: the Pi 3's Ethernet and WiFi)
+	deconfig) ip route | grep -q '^default' || event send net.down iface="$interface" ;;
+esac
+exit 0

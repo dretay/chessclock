@@ -11,7 +11,8 @@ void bf_flower(int i, float *x, float *y);
 void bf_egg(int leaf, float progress);
 void bf_larva(int leaf, int kind, float grow, float pos, float time);
 void bf_pupa(int leaf, int kind, float progress, float time);
-void bf_adult(int kind, int state, float x, float y, float heading, float phase, float bank, float land, float dry, float seed);
+void bf_adult(int kind, int state, float x, float y, float heading, float phase, float bank, float land, float dry,
+              float seed);
 void bf_glow(float x, float y, float amount);
 void bf_air(float time);
 

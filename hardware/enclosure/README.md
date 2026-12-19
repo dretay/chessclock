@@ -179,3 +179,35 @@ openscad -D 'part="back"'   -o back-7in.stl   frame-7in.scad
 openscad -D 'part="carrier"' -o carrier-7in.stl frame-7in.scad
 openscad -D 'part="cradle"' -o cradle-7in.stl frame-7in.scad
 ```
+
+### Raspberry Pi 3 version (7" screen)
+
+[`frame-7in-pi3.scad`](frame-7in-pi3.scad) does for the 7" enclosure what
+[`frame-pi3.scad`](frame-pi3.scad) does for the 5" one: a Raspberry Pi 3 B
+with an Adafruit DPI Kippah instead of the protoboard. Print `frame-7in.stl`
+as above, plus:
+
+| Part | Size | Print |
+|---|---|---|
+| `back-7in-pi3.stl` | 184.7 x 121.8 x 4.9 mm (plate 2 mm + pads) | outside face down (pads up) |
+| `carrier-7in-pi3.stl` | 93.5 x 83 x 23.9 mm (with lugs) | roof down |
+| `cradle-7in-pi3.stl` | 178 x 75 x 54 mm | base down |
+
+Assembly, openings and screws are the same as for the
+[5" Pi version](#raspberry-pi-3-version-5-screen). Differences:
+
+* The cradle is wider (`cradle_w = 178`): the Pi carrier, lined up under this
+  panel's ribbon tail, reaches about 70 mm from the centre on one side, past
+  where `cradle-7in.stl`'s arms start (64 mm). Its arms start at 73 mm.
+* The ribbon is longer, so by the estimates it needs about 37 of its 54.5
+  usable mm, leaving about 17 mm of slack (12 on the 5"). If that's too much
+  to loop below the Pi, raise it with `pi_y` (at -21; about -16 matches the
+  5"'s slack).
+* As for the protoboard, check the backlight current: this panel wants about
+  140 mA.
+
+```sh
+openscad -D 'part="back"'    -o back-7in-pi3.stl    frame-7in-pi3.scad
+openscad -D 'part="carrier"' -o carrier-7in-pi3.stl frame-7in-pi3.scad
+openscad -D 'part="cradle"'  -o cradle-7in-pi3.stl  frame-7in-pi3.scad
+```

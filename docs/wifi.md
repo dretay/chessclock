@@ -113,8 +113,8 @@ is wired.
 
 ## On the board
 
-`S35wifi` starts it all in the background (`/var/log/wifi.log`): the driver, then wpa_supplicant,
-DHCP and network time. Networks are saved in `/apps/data/wifi/wpa_supplicant.conf` (on the apps
+`S35wifi` starts it all in the background (`/var/log/wifi.log`): the driver, then wpa_supplicant; DHCP and
+network time follow each time it connects ([events](system.md); DHCP's log is in `/var/log/messages`). Networks are saved in `/apps/data/wifi/wpa_supplicant.conf` (on the apps
 partition, so flashing a new base system keeps them). To add one without typing
 the password into anything that logs it:
 

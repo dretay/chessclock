@@ -34,8 +34,15 @@ online() {
 	return 1
 }
 
+# not online yet: until the message bus says there's a network, then the time (docs/system.md, "Events"), but a
+# look at least every half minute; on a base system without it, every 5 seconds
+wait_online() {
+	command -v event >/dev/null || { sleep 5; return; }
+	event wait net.up 30 && event wait time.synced 30 && sleep 2     # (both already, and still not: not a busy loop)
+}
+
 while true; do
-	if ! online; then sleep 5; continue; fi
+	if ! online; then wait_online; continue; fi
 	now=$(date +%s)
 	while read -r name every path; do
 		[ -n "$path" ] || continue

@@ -102,6 +102,7 @@ BR2_PACKAGE_FREETYPE=y
 BR2_PACKAGE_DEJAVU=y
 BR2_PACKAGE_ZLIB=y
 BR2_PACKAGE_MODINSTALL=y
+BR2_PACKAGE_EVENTBUS=y
 BR2_PACKAGE_LIBFFI=y
 # sound: the chip's audio codec (HPL/HPR, to a PAM8403 amplifier): amixer (its volume, unmuting), aplay and
 # speaker-test (WAVs, testing the speakers), mpg123 (MP3s: its fixed-point decoder, the ARM9 has no FPU)

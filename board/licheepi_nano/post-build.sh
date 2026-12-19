@@ -12,6 +12,8 @@ grep -q 'ttyGS0.*console shell' "${INITTAB}" || printf 'ttyS0::respawn:-/bin/sh 
 #   on the apps partition instead. The random seed: /apps/data/system/seedrng (S00app makes the folder).
 # no cron daemon (busybox.fragment): its start script, left by an earlier build with BusyBox's crond on
 rm -f "${TARGET_DIR}/etc/init.d/S50crond"
+# nor udhcpc's old network time hook (an earlier overlay's: now etc/events.d/20-ntp), left in the build tree
+rm -f "${TARGET_DIR}/usr/share/udhcpc/default.script.d/ntp"
 
 # - SSH (dropbear, S50dropbear from the overlay), in every board's build with a network: this one's WiFi
 #   build and the Pis' (whose post-build.sh runs after this). Without dropbear (this one's build without

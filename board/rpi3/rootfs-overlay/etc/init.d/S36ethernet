@@ -1,7 +1,7 @@
 #!/bin/sh
 #
 # Wired network, when there is one: the Pi 3 B's and B+'s Ethernet (eth0, on their USB hub). DHCP in the
-# background, as WiFi's (S35wifi); network time comes with the lease (udhcpc's ntp hook). The 3 A+ has none.
+# background, as WiFi's (S35wifi); network time comes with the lease (udhcpc's hook sends net.up: /etc/events.d). The 3 A+ has none.
 # (The Ethernet chip is a USB device: it shows up a moment after the kernel starts, so it's waited for.)
 #
 

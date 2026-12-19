@@ -1,0 +1,6 @@
+config BR2_PACKAGE_EVENTBUS
+	bool "event (a small message bus)"
+	help
+	  Tells programs what changed on the device (WiFi connected, a
+	  network, the time known): `event send`, `wait` and `listen`, and
+	  handlers in /etc/events.d. See docs/system.md, "Events".

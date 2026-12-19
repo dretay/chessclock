@@ -1,0 +1,6 @@
+#!/bin/sh
+# wpa_cli -a (S35wifi) runs this with the interface and CONNECTED or DISCONNECTED: sent on as an event
+case "$2" in
+	CONNECTED) exec event send wifi.connected iface="$1" ;;
+	DISCONNECTED) exec event send wifi.disconnected iface="$1" ;;
+esac

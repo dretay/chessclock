@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# Network time, each time there's a network (net.up: udhcpc's hook sends it). Not before: ntpd that starts
+# before there's an address can't look up its servers, and tries again ever more slowly; meanwhile the
+# clock is the one saved before the last power cut (the board has no clock battery). So on an address renewed
+# (the WiFi came back) ntpd is started afresh too, unless it's running and the time is known.
+# ntp-event sends time.synced each time it hears the time from the network.
+# (Not named ntpd: `killall ntpd` would stop this script itself.)
+#
+[ "$1" = net.up ] || exit 0
+case " $* " in
+	*" lease=renewed "*) pidof ntpd >/dev/null && [ -f /var/run/ntp-synced ] && exit 0 ;;
+esac
+killall ntpd 2>/dev/null
+ntpd -S /usr/sbin/ntp-event -p pool.ntp.org
+exit 0

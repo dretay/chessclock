@@ -16,7 +16,21 @@ Settings are in `APP_DATA/butterfly.conf` (`SPEED=quick|normal|slow`, `FACTS=1|0
 | File | |
 |---|---|
 | `c/butterfly.c` | **the app on the frame** (and the STM32): `butterfly.py` in C, on the kit (`kit/`), one program. `install.sh` builds it. |
-| `butterfly.py` | the reference it was ported from: the garden's pictures (Pillow, by day and night), life (eggs, caterpillars, chrysalises, butterflies), flying, the card |
+| `butterfly.py` | the reference it was ported from: the garden timeline, life (eggs, caterpillars, chrysalises, butterflies), flying, the card |
 | `appkit.py` | what the kids' apps share (the same file in each) |
+| `fx/butterflyfx.c` | Shared wing meshes, motion, early life stages, daylight and fireflies |
+| `tools/pack.py` | Builds the garden and wing materials from original generated artwork in `tools/textures/` with Pillow |
 | `fx/kidfx.c` | the per-frame drawing the kids' apps share (the same file in each): what moves, drawn off the screen, only its boxes copied |
-| `tools/snap.py` | pictures of it on a desktop, on simulated time (`BUTTERFLY_X=200`: life 200 times faster) |
+| `tools/snap.py` | pictures of it on a desktop, on simulated time (`--c` selects the native app and `BUTTERFLY_X=200` speeds up the life cycle) |
+
+
+## Rendering
+
+A new garden starts with four visitors. The flight controller steers toward individual blooms,
+banks on turns and slows on approach. Each insect has two pairs of curved, hinged wing surfaces.
+The renderer samples a mirrored texture for each species, with a delay in the hind wing stroke.
+The static garden shares its flower and leaf coordinates with both timelines. Saved leaf numbers
+still work. Several attachment sites can lie on the same leaf.
+
+Run `python3 apps/butterfly/tools/pack.py` to rebuild both texture packs. Linux and the desktop
+preview use the full RGB garden. STM32 uses a JPEG garden and the same indexed wing textures.

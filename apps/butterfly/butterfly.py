@@ -16,7 +16,7 @@ On a desktop (tools/snap.py):
   BUTTERFLY_X     (with APP_SIM) life this many times faster, to see it through
   and appkit's APP_FONTS, APP_SIM, APP_NOW, APP_SEED
 """
-import json, math, os, random, sys, time
+import ctypes, json, math, os, random, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -24,17 +24,17 @@ import appkit                                                   # noqa: E402
 from appkit import W, H, SIM, font, wrap                        # noqa: E402
 SYSTEM, DATA, PICKER, DEVICE = appkit.paths(HERE)
 
-from PIL import Image, ImageDraw, ImageFilter                    # noqa: E402
+from PIL import Image, ImageDraw                    # noqa: E402
 
 CONF = os.path.join(DATA, "butterfly.conf")
 SAVE = os.path.join(DATA, "garden.json")
 DEVICE_CONF = os.path.join(os.path.dirname(os.path.abspath(DATA)), "device.conf")
 
-FPS = 20
+FPS = 30
 GROUND = 400
-CARD = (450, 10, 790, 112)
-HEAD = (10, 6, 446, 92)
-HOLD_BAR = (18, 86, 178, 89)
+CARD = (456, 13, 785, 126)
+HEAD = (12, 7, 450, 101)
+HOLD_BAR = (22, 94, 182, 97)
 GREEN, GREEN_TEXT = (120, 200, 110), (14, 30, 12)
 EVENT_SECS, FACT_SECS = 16, 30
 
@@ -44,24 +44,9 @@ SPEEDS = {"quick": 8.0, "normal": 1.0, "slow": 0.3}
 SPEED_LABELS = {"quick": "Quick (a few hours)", "normal": "Normal (a day or two)", "slow": "Slow (about a week)"}
 MAX_ADULTS, MAX_YOUNG = 12, 12
 DRY_SECS = 150                                   # (a new butterfly drying its wings)
-SCALE = 1.7                                      # (the sizes below, for the screen: big enough to see from across a room)
-
-# kind: name, wing, edge, spot, size (px), caterpillar stripes, chrysalis colour, fact
-KINDS = {
-    "monarch": ("Monarch", (236, 122, 24), (34, 22, 16), (250, 250, 240), 19, [(250, 250, 235), (30, 26, 24), (250, 210, 40), (30, 26, 24)], (110, 190, 120),
-                "Monarchs fly up to 4,000 km south to Mexico for the winter, to the same forests their great-grandparents went to."),
-    "swallowtail": ("Swallowtail", (250, 214, 64), (30, 26, 24), (90, 130, 230), 21, [(120, 190, 80), (30, 30, 30), (120, 190, 80), (250, 180, 40)], (150, 140, 90),
-                    "Swallowtails are named for the long tails on their back wings, like a swallow's."),
-    "painted": ("Painted lady", (238, 148, 88), (40, 28, 24), (250, 250, 245), 16, [(60, 50, 50), (210, 190, 140)], (170, 150, 120),
-                "Painted ladies live on every continent except Antarctica: the most travelled butterfly in the world."),
-    "white": ("Cabbage white", (246, 246, 236), (120, 120, 120), (40, 40, 40), 15, [(140, 200, 90), (230, 210, 80)], (170, 200, 140),
-              "Cabbage whites are one of the first butterflies out in spring, and one of the commonest."),
-    "admiral": ("Red admiral", (48, 36, 36), (24, 18, 18), (250, 250, 250), 17, [(50, 40, 40), (220, 200, 120)], (140, 120, 100),
-                "Red admirals are fast fliers, and they like rotten fruit even more than flowers."),
-    "blue": ("Common blue", (120, 160, 236), (250, 250, 250), (60, 80, 160), 12, [(130, 190, 100), (100, 160, 80)], (150, 190, 130),
-             "Little blue butterflies have a deal with ants: the ants guard their caterpillars, and get a sweet drink from them."),
-}
-ADMIRAL_BAND = (220, 60, 40)
+KINDS = {"monarch": "Monarch", "swallowtail": "Swallowtail", "painted": "Painted lady",
+         "white": "Cabbage white", "admiral": "Red admiral", "blue": "Common blue"}
+STATES = ("fly", "leave", "dry", "sip", "lay", "roost")
 FACTS = [
     "A butterfly tastes with its feet. When it lands on a leaf it can tell if it's the right plant for its eggs.",
     "A caterpillar grows so fast it splits its skin and wriggles out of it four or five times.",
@@ -78,134 +63,52 @@ FACTS = [
 ]
 
 
-def lerp(a, b, k): return a + (b - a) * k
-def mix(c, d, k): return tuple(int(lerp(c[i], d[i], k)) for i in range(3))
-
-
-# ---------------------------------------------------------------------- the garden's picture
-
 class Garden:
-    """The plants (where leaves and flowers are) and the pictures of the garden by day and by night."""
+    """Textures, anchors and articulated models shared with the native app."""
+    def __init__(self, lib):
+        self.lib = lib
+        F, I = ctypes.c_float, ctypes.c_int
+        P = ctypes.POINTER(F)
+        lib.bf_assets.argtypes = [ctypes.c_char_p, I]
+        lib.bf_scene.argtypes = [ctypes.c_void_p, F]
+        for name, args in {"leaf": [I, F, F, P, P], "flower": [I, P, P], "egg": [I,F],
+                           "larva": [I,I,F,F,F], "pupa": [I,I,F,F], "adult": [I,I]+[F]*8,
+                           "air": [F], "glow": [F,F,F], "motion": [P,I]+[F]*6}.items():
+            fn = getattr(lib, "bf_" + name)
+            fn.argtypes, fn.restype = args, None
+        with open(os.path.join(HERE, "fx", "garden.bin"), "rb") as f:
+            self.pack = f.read()
+        if lib.bf_assets(self.pack, len(self.pack)): raise RuntimeError("Cannot load garden textures")
+        self.leaves = range(42)
+        self.flowers = []
+        x, y = F(), F()
+        for i in range(12):
+            lib.bf_flower(i, x, y)
+            self.flowers.append((x.value, y.value))
 
-    def __init__(self, seed=7):
-        rng = random.Random(seed)
-        self.leaves = []                         # (x, y: base on the stem, angle (radians, base to tip), length, width)
-        self.flowers = []                        # (x, y: where a butterfly sits, colour)
-        self.plants = []
-        for px in (150, 425, 690):
-            top = rng.uniform(170, 200); lean = rng.uniform(-14, 14)
-            self.plants.append((px, top, lean))
-            n = 7
-            for i in range(n):
-                k = (i + 1) / (n + 1); x = px + lean * (1 - k) * 0 + lean * k; y = GROUND - (GROUND - top) * k
-                for side in (-1, 1):
-                    a = (-math.pi / 2 + side * (0.95 - 0.35 * k)) + rng.uniform(-0.1, 0.1)
-                    self.leaves.append((x, y, a, rng.uniform(40, 52) * (1 - 0.3 * k), rng.uniform(15, 19) * (1 - 0.25 * k)))
-        kinds = [("cone", (232, 110, 160)), ("zinnia", (250, 120, 50)), ("daisy", (250, 250, 245)), ("zinnia", (230, 60, 70)),
-                 ("cone", (190, 110, 220)), ("daisy", (250, 220, 70)), ("zinnia", (250, 170, 40)), ("cone", (240, 140, 170))]
-        xs = [55, 255, 300, 345, 535, 580, 790 - 30, 620]
-        for i, x in enumerate(xs):
-            kind, col = kinds[i % len(kinds)]
-            y = rng.uniform(230, 330)
-            self.flowers.append((x + rng.uniform(-10, 10), y, col, kind))
-        self.flowers.sort(key=lambda f: f[0])
-        self.day = self.picture(night=False, seed=seed)
-        self.night = self.picture(night=True, seed=seed)
+    def leaf_point(self, i, t, up):
+        x, y = ctypes.c_float(), ctypes.c_float()
+        self.lib.bf_leaf(i, t, up, x, y)
+        return x.value, y.value
 
-    def picture(self, night, seed):
-        rng = random.Random(seed + 1)
-        S = 2                                            # (drawn twice the size, then shrunk: smooth edges)
-        img = Image.new("RGB", (W * S, H * S)); d = ImageDraw.Draw(img)
-        top, low = ((120, 186, 236), (214, 236, 248)) if not night else ((8, 14, 34), (26, 40, 72))
-        for y in range(0, H * S, 4):
-            d.rectangle((0, y, W * S, y + 4), fill=mix(top, low, y / (H * S)))
-        if night:
-            for _ in range(140):
-                x, y = rng.uniform(0, W * S), rng.uniform(0, 300 * S); r = rng.uniform(0.8, 2.2)
-                d.ellipse((x - r, y - r, x + r, y + r), fill=(230, 230, 250))
-            d.ellipse((370 * S, 96 * S, 410 * S, 136 * S), fill=(246, 242, 220))
-            d.ellipse((382 * S, 92 * S, 422 * S, 132 * S), fill=mix(top, low, 0.24))
-        else:
-            for cx, cy, w in ((120, 120, 90), (360, 80, 70), (640, 140, 110)):
-                for k in range(5):
-                    ox, oy, r = (k - 2) * w * 0.3, (abs(k - 2) * 9), w * (0.45 - abs(k - 2) * 0.08)
-                    d.ellipse(((cx + ox - r) * S, (cy + oy - r * 0.7) * S, (cx + ox + r) * S, (cy + oy + r * 0.7) * S), fill=(250, 252, 255))
-        hill = (150, 196, 120) if not night else (28, 44, 50)
-        pts = [(x * S, (330 + 26 * math.sin(x / 140.0) + 14 * math.sin(x / 47.0 + 2)) * S) for x in range(0, W + 10, 10)] + [(W * S, H * S), (0, H * S)]
-        d.polygon(pts, fill=hill)
-        # the fence
-        wood = (196, 160, 116) if not night else (54, 52, 60)
-        d.rectangle((0, 316 * S, W * S, 324 * S), fill=wood); d.rectangle((0, 350 * S, W * S, 358 * S), fill=wood)
-        for x in range(10, W, 46):
-            d.polygon([(x * S, 380 * S), (x * S, 300 * S), ((x + 9) * S, 290 * S), ((x + 18) * S, 300 * S), ((x + 18) * S, 380 * S)], fill=mix(wood, (255, 255, 255), 0.12))
-        grass = (96, 164, 72) if not night else (22, 42, 34)
-        d.rectangle((0, GROUND * S, W * S, H * S), fill=grass)
-        for _ in range(900):
-            x = rng.uniform(0, W); y = rng.uniform(GROUND - 6, H); h = rng.uniform(6, 16)
-            c = mix(grass, (40, 90, 30) if not night else (10, 22, 18), rng.uniform(0, 0.6))
-            d.line((x * S, y * S, (x + rng.uniform(-4, 4)) * S, (y - h) * S), fill=c, width=S)
-        # flowers (stems, leaves, heads)
-        stem = (70, 140, 60) if not night else (24, 50, 36)
-        for x, y, col, kind in self.flowers:
-            col = col if not night else mix(col, (20, 30, 60), 0.72)
-            d.line((x * S, (GROUND + 8) * S, x * S, y * S), fill=stem, width=3 * S)
-            for ly in (y + 40, y + 80):
-                if ly < GROUND: d.ellipse(((x - 16) * S, (ly - 4) * S, x * S, (ly + 4) * S), fill=stem); d.ellipse((x * S, (ly + 8) * S, (x + 16) * S, (ly + 16) * S), fill=stem)
-            n, r = (14, 17) if kind == "daisy" else (12, 18) if kind == "cone" else (16, 15)
-            for i in range(n):
-                a = i * 2 * math.pi / n
-                ex, ey = x + math.cos(a) * r * 0.6, y + math.sin(a) * r * 0.45
-                d.ellipse(((ex - r * 0.45) * S, (ey - r * 0.22) * S, (ex + r * 0.45) * S, (ey + r * 0.22) * S), fill=mix(col, (0, 0, 0), 0.12 * (i % 2)))
-            centre = {"daisy": (240, 190, 40), "cone": (130, 70, 30), "zinnia": (200, 160, 40)}[kind]
-            centre = centre if not night else mix(centre, (20, 30, 60), 0.72)
-            d.ellipse(((x - 6) * S, (y - 5) * S, (x + 6) * S, (y + 5) * S), fill=centre)
-        # the milkweed: stems and leaves
-        leaf_c = (88, 158, 92) if not night else (24, 52, 42)
-        vein = mix(leaf_c, (220, 240, 200), 0.35)
-        for px, top, lean in self.plants:
-            d.line((px * S, (GROUND + 8) * S, (px + lean) * S, top * S), fill=mix(leaf_c, (40, 80, 40), 0.3), width=5 * S)
-            # (a cluster of pink milkweed flowers on top)
-            fc = (230, 150, 180) if not night else (60, 52, 80)
-            for k in range(9):
-                a = k * 0.7; r = 5 + k * 1.2
-                fx, fy = px + lean + math.cos(a) * r, top - 6 + math.sin(a) * r * 0.5
-                d.ellipse(((fx - 4) * S, (fy - 4) * S, (fx + 4) * S, (fy + 4) * S), fill=fc)
-        for x, y, a, l, w in self.leaves:
-            pts = []
-            for i in range(17):
-                t = i / 16; u = t * l; v = math.sin(t * math.pi) * w * 0.5
-                pts.append((x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)))
-            for i in range(16, -1, -1):
-                t = i / 16; u = t * l; v = -math.sin(t * math.pi) * w * 0.5
-                pts.append((x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)))
-            d.polygon([(px * S, py * S) for px, py in pts], fill=leaf_c)
-            d.line((x * S, y * S, (x + l * math.cos(a)) * S, (y + l * math.sin(a)) * S), fill=vein, width=S)
-        return img.resize((W, H), Image.LANCZOS)
+    def picture(self, k):
+        pixels = ctypes.create_string_buffer(W * H * 4)
+        if self.lib.bf_scene(pixels, k): raise RuntimeError("Cannot draw garden")
+        return Image.frombytes("RGB", (W,H), pixels.raw, "raw", "BGRX")
 
-    def leaf_point(self, i, t, up=0.0):
-        """A point along leaf i (t 0 base .. 1 tip), up px above its middle line (negative: below)."""
-        x, y, a, l, w = self.leaves[i]
-        u = t * l
-        # ("above": the side away from the ground)
-        nx, ny = -math.sin(a), math.cos(a)
-        if ny > 0: nx, ny = -nx, -ny
-        return x + u * math.cos(a) + nx * up, y + u * math.sin(a) + ny * up
-
-
-# ---------------------------------------------------------------------- the butterflies
 
 class Fly:
     __slots__ = ("kind", "age", "life", "wild", "x", "y", "vx", "vy", "heading", "phase", "state", "timer", "tx", "ty",
-                 "goal", "dry", "seed", "eggs")
+                 "goal", "dry", "seed", "eggs", "bank", "land", "air")
 
     def __init__(self, kind, x, y, wild=False, life=None, age=0.0):
         self.kind, self.age, self.wild = kind, age, wild
         self.life = life
         self.x, self.y, self.vx, self.vy = x, y, 0.0, 0.0
-        self.heading = -math.pi / 2; self.phase = random.uniform(0, 6)
+        self.heading = -math.pi / 2; self.phase = 0.0
         self.state, self.timer, self.tx, self.ty, self.goal = "fly", 0.0, x, y, None
         self.dry = 0.0
-        self.seed = random.uniform(0, 100)
+        self.seed = self.bank = self.land = self.air = 0.0
         self.eggs = 0
 
 
@@ -219,7 +122,7 @@ class App:
         self.touch = appkit.open_touch(DEVICE_CONF, "butterfly")
         self.presses = appkit.Presses(self.touch, self.clock)
         self.backlight = appkit.Backlight(DEVICE_CONF)
-        self.garden = Garden()
+        self.garden = Garden(self.fx.f)
         self.load()
         self.fireflies = [[self.rng.uniform(40, W - 40), self.rng.uniform(200, GROUND), self.rng.uniform(0, 6), self.rng.uniform(0, 6)] for _ in range(9)]
         self.event, self.event_at = None, -1e9
@@ -241,7 +144,7 @@ class App:
             for kind, p in (("monarch", 0.5), ("blue", 0.2)): self.eggs.append([free.pop(), kind, p])
             for kind, p in (("monarch", 0.35), ("swallowtail", 0.7)): self.cats.append([free.pop(), kind, p, self.rng.uniform(0.2, 0.8)])
             self.chrys.append([free.pop(), "painted", 0.8])
-            for kind in ("monarch", "white"):
+            for kind in ("monarch", "blue", "swallowtail", "white"):
                 self.flies.append(self.new_fly(kind, wild=True, edge=False))
             return
         self.created = s.get("created", self.clock.wall())
@@ -266,12 +169,22 @@ class App:
     def facts_on(self): return self.conf.get("FACTS", "1") != "0"
 
     def new_fly(self, kind, wild, edge=True, age=0.0, life=None, at=None):
+        index = len(self.flies)
         if at: x, y = at
         elif edge: x, y = self.rng.choice((-30, W + 30)), self.rng.uniform(150, 300)
-        else: x, y = self.rng.uniform(100, W - 100), self.rng.uniform(160, 300)
+        else:
+            x, y = ((358,175), (156,337), (584,182), (701,311))[index % 4]
+            x += self.rng.uniform(-14,14)
+            y += self.rng.uniform(-9,9) + (index // 4)*32
         f = Fly(kind, x, y, wild, life if life is not None else (self.rng.uniform(900, 2400) if wild else 1.0), age)
+        f.seed = self.rng.uniform(0, 100)
         f.phase = self.rng.uniform(0, 6)
-        self.pick_flower(f)
+        if not edge and not at and index < 4:
+            f.tx, f.ty = self.garden.flowers[(0,8,2,3)[index]]
+            f.goal = ("flower",)
+            f.phase = (1.14, .5, 2.33, 1.85)[index]
+            f.heading = (-2.27, -.75, -2.15, -1.02)[index]
+        else: self.pick_flower(f)
         return f
 
     def say(self, head, body):
@@ -284,8 +197,7 @@ class App:
         k = round(k * 20) / 20
         if not force and k == self.light_k: return
         self.light_k = k
-        self.bg = Image.blend(self.garden.night, self.garden.day, k)
-        self.fx.light(0.35 + 0.65 * k, night=(14, 22, 46))
+        self.bg = self.garden.picture(k)
         self.fx.blit(self.bg, 0, 0)
         self.shown = None
 
@@ -300,24 +212,31 @@ class App:
         key = (lt.tm_hour, lt.tm_min, self.counts(), self.event, self.fact_i, self.light_k)
         if key == self.shown: return
         self.shown = key
-        dark = self.light_k < 0.5
-        img = self.bg.crop(HEAD); d = ImageDraw.Draw(img, "RGBA")
-        ink, sub = ((20, 36, 60), (40, 60, 80)) if not dark else ((230, 236, 250), (180, 190, 220))
-        d.text((6, -6), "%d:%02d %s" % (lt.tm_hour % 12 or 12, lt.tm_min, "PM" if lt.tm_hour >= 12 else "AM"), font=font(54, True), fill=ink)
-        e, c, p, b = self.counts()
+        img = self.bg.crop(HEAD)
+        d = ImageDraw.Draw(img, "RGBA")
+        clock = "%d:%02d" % (lt.tm_hour % 12 or 12, lt.tm_min)
+        edge = d.textlength(clock, font=font(55, True)) + 15
+        d.text((6,-8), clock, font=font(55, True), fill="#fffdf4")
+        d.text((edge,23), "PM" if lt.tm_hour >= 12 else "AM", font=font(21, True), fill="#fffdf4")
         day = int((self.clock.wall() - self.created) // 86400) + 1
-        d.text((9, 62), "Day %d  ·  %d egg%s · %d caterpillar%s · %d chrysalis%s · %d butterfl%s" % (
-            day, e, "" if e == 1 else "s", c, "" if c == 1 else "s", p, "" if p == 1 else "es", b, "y" if b == 1 else "ies"), font=font(12, True), fill=sub)
+        d.text((edge+59,28), "DAY %d" % day, font=font(14, True), fill="#ffdf94")
+        e, c, p, b = self.counts()
+        tally = "%d egg%s  ·  %d caterpillar%s  ·  %d chrysalis%s  ·  %d butterfl%s" % (
+            e, "" if e == 1 else "s", c, "" if c == 1 else "s", p, "" if p == 1 else "es", b, "y" if b == 1 else "ies")
+        pt = 14
+        while pt > 11 and d.textlength(tally, font=font(pt, True)) > img.width - 14: pt -= 1
+        d.text((10,59), tally, font=font(pt, True), fill="#142d20")
+        d.text((10,58), tally, font=font(pt, True), fill="#faf8ed")
         self.head_img = img
         self.fx.blit(img, HEAD[0], HEAD[1])
         img = self.bg.crop(CARD); d = ImageDraw.Draw(img, "RGBA")
         head, body = self.event if self.event else ("BUTTERFLY FACT", FACTS[self.fact_i % len(FACTS)]) if self.facts_on() else (None, None)
         if head:
             w, h = img.size
-            lines = wrap(d, body, font(13), w - 24)[:4]
-            d.rounded_rectangle((0, 0, w - 1, 30 + 17 * len(lines)), radius=10, fill=(16, 34, 22, 200))
-            d.text((12, 7), head.upper(), font=font(13, True), fill=(250, 214, 90))
-            for i, l in enumerate(lines): d.text((12, 26 + i * 17), l, font=font(13), fill=(240, 248, 240))
+            lines = wrap(d, body, font(13), w - 34)[:4]
+            d.rounded_rectangle((0, 0, w - 1, 38 + 18 * len(lines)), radius=15, fill=(6, 30, 27, 187))
+            d.text((16, 10), head.upper(), font=font(12, True), fill="#ffda87")
+            for i, l in enumerate(lines): d.text((16, 29 + i * 18), l, font=font(13), fill=(240, 248, 240))
         self.fx.blit(img, CARD[0], CARD[1])
 
     def draw_hold(self, k):
@@ -335,8 +254,12 @@ class App:
         return [i for i in range(len(self.garden.leaves)) if i not in used]
 
     def pick_flower(self, f):
-        x, y, _, _ = self.rng.choice(self.garden.flowers + [(p[0] + p[2], p[1] - 6, None, None) for p in self.garden.plants])
-        f.tx, f.ty, f.goal = x, y - 4, ("flower",)
+        def score(point):
+            x, y = point
+            room = min([132] + [math.hypot(g.tx-x, g.ty-y) for g in self.flies if g is not f and g.state != "leave"])
+            return room + min(260, math.hypot(x-f.x, y-f.y))*.15 + self.rng.uniform(0,58)
+        f.tx, f.ty = max(self.garden.flowers, key=score)
+        f.goal = ("flower",)
 
     def life_step(self, dt):
         sp = self.speed() * dt
@@ -344,13 +267,13 @@ class App:
             e[2] += sp / STAGE["egg"]
             if e[2] >= 1:
                 self.eggs.remove(e); self.cats.append([e[0], e[1], 0.0, 0.3])
-                self.say("Hatched!", "A tiny %s caterpillar came out of its egg. Its first meal: the eggshell." % KINDS[e[1]][0].lower())
+                self.say("Hatched!", "A tiny %s caterpillar came out of its egg. Its first meal: the eggshell." % KINDS[e[1]].lower())
         for c in list(self.cats):
             c[2] += sp / STAGE["cat"]
             c[3] = max(0.15, min(0.85, c[3] + math.sin(self.clock.now() * 0.05 + c[0]) * dt * 0.004))
             if c[2] >= 1:
                 self.cats.remove(c); self.chrys.append([c[0], c[1], 0.0])
-                self.say("A chrysalis!", "The %s caterpillar has hung itself up and made a chrysalis. Inside, it's turning into a butterfly." % KINDS[c[1]][0].lower())
+                self.say("A chrysalis!", "The %s caterpillar has hung itself up and made a chrysalis. Inside, it's turning into a butterfly." % KINDS[c[1]].lower())
         for p in list(self.chrys):
             p[2] += sp / STAGE["chrys"]
             if p[2] >= 1:
@@ -359,7 +282,7 @@ class App:
                 f = self.new_fly(p[1], wild=False, at=(x, y + 10))
                 f.state, f.dry, f.heading = "dry", 0.0, math.pi / 2
                 self.flies.append(f)
-                self.say("A new butterfly!", "A %s came out of its chrysalis. Its wings are crumpled and wet: it hangs still until they dry." % KINDS[p[1]][0].lower())
+                self.say("A new butterfly!", "A %s came out of its chrysalis. Its wings are crumpled and wet: it hangs still until they dry." % KINDS[p[1]].lower())
         light = self.light_k
         for f in list(self.flies):
             if f.wild: f.age += dt
@@ -381,10 +304,10 @@ class App:
             if adults < 3 or (adults < MAX_ADULTS and self.rng.random() < 0.3):
                 kind = self.rng.choice(list(KINDS))
                 self.flies.append(self.new_fly(kind, wild=True))
-                self.say("A visitor", "A wild %s flew in for the flowers." % KINDS[kind][0].lower())
+                self.say("A visitor", "A wild %s flew in for the flowers." % KINDS[kind].lower())
 
     def fly_step(self, f, dt):
-        f.phase += dt * (16 if f.state in ("fly", "leave") else 1.2)
+        if f.state not in ("fly", "leave"): self.motion(f, dt)
         light = self.light_k
         if f.state == "dry":
             f.dry += dt / DRY_SECS
@@ -396,132 +319,55 @@ class App:
             if f.timer <= 0:
                 if f.state == "lay" and f.goal and f.goal[0] == "leaf":
                     i = f.goal[1]
-                    if i in self.free_leaves() or True:
-                        self.eggs.append([i, f.kind, 0.0]); f.eggs += 1
-                        self.say("An egg!", "A %s laid an egg on a milkweed leaf. It's as small as a pinhead." % KINDS[f.kind][0].lower())
+                    self.eggs.append([i, f.kind, 0.0]); f.eggs += 1
+                    self.say("An egg!", "A %s laid an egg on a milkweed leaf. It's as small as a pinhead." % KINDS[f.kind].lower())
                 f.state = "fly"; f.goal = None; self.pick_flower(f)
             return
         if f.state == "fly" and light < 0.3 and (not f.goal or f.goal[0] != "roost"):
-            x, y, _, _ = self.rng.choice(self.garden.flowers); f.tx, f.ty, f.goal = x, y - 4, ("roost",)
+            f.goal = ("roost",)
         dx, dy = f.tx - f.x, f.ty - f.y; dist = math.hypot(dx, dy)
         if dist < 4 and f.state == "fly":
             g = f.goal[0] if f.goal else "flower"
             f.x, f.y = f.tx, f.ty; f.vx = f.vy = 0
             if g == "leaf": f.state, f.timer = "lay", self.rng.uniform(5, 9)
             elif g == "roost": f.state, f.timer = "roost", 1e9
-            else: f.state, f.timer = "sip", self.rng.uniform(8, 30)
-            f.heading = -math.pi / 2 + self.rng.uniform(-0.6, 0.6)
+            else: f.state, f.timer = "sip", self.rng.uniform(5, 15)
             return
         if f.state == "leave" and (f.x < -50 or f.x > W + 50):
             self.flies.remove(f); return
-        sp = 70 if f.state == "leave" else 52
-        t = self.clock.now() + f.seed
-        wx, wy = math.sin(t * 1.7) * 40 + math.sin(t * 4.3) * 18, math.cos(t * 2.1) * 30 + math.sin(t * 6.1) * 22
-        if dist > 0.1:
-            k = min(1.0, dist / 30)
-            want_x, want_y = dx / dist * sp * k + wx * k, dy / dist * sp * k + wy * k - 0
-        else: want_x, want_y = 0, 0
-        f.vx += (want_x - f.vx) * min(1, dt * 3); f.vy += (want_y - f.vy) * min(1, dt * 3)
-        f.x += f.vx * dt; f.y += f.vy * dt
-        f.y = min(f.y, GROUND - 6)
-        if abs(f.vx) + abs(f.vy) > 5:
-            h = math.atan2(f.vy, f.vx)
-            dh = (h - f.heading + math.pi) % (2 * math.pi) - math.pi
-            f.heading += dh * min(1, dt * 5)
+        px = py = 0
+        for other in self.flies:
+            if f is other: continue
+            dx, dy = f.x-other.x, f.y-other.y
+            d = math.hypot(dx,dy)
+            if 0 < d < 102:
+                a = (102-d)*.89/d
+                px += dx*a
+                py += dy*a
+        self.motion(f, dt, px, py)
 
-    # -- drawing
-
-    def draw_fly(self, f):
-        fx = self.fx
-        name, wing, edge, spot, L, _, _, _ = KINDS[f.kind]
-        if f.state in ("fly", "leave"): open_k = 0.25 + 0.75 * abs(math.sin(f.phase))
-        elif f.state == "dry": open_k = 0.12 + 0.3 * f.dry
-        elif f.state == "roost": open_k = 0.1
-        else: open_k = 0.55 + 0.4 * math.sin(f.phase)
-        size = L * SCALE * (0.55 + 0.45 * f.dry if f.state == "dry" else 1.0)
-        th = f.heading; c, s = math.cos(th), math.sin(th)
-        def at(u, v): return f.x + u * c - v * s, f.y + u * s + v * c
-        fx.group()
-        for side in (-1, 1):
-            # (hind wing, then fore wing; an edge round each)
-            for (u, vv, a, b, col) in ((-0.22, 0.42, 0.44, 0.32, wing), (0.14, 0.55, 0.58, 0.38, wing)):
-                cx, cy = at(u * size, side * vv * size * open_k)
-                ang = th + math.pi / 2 + side * 0.25
-                fx.ell(cx, cy, a * size * open_k + 1.6, b * size + 1.6, edge, ang)
-                fx.ell(cx, cy, a * size * open_k, b * size, col, ang)
-            if open_k > 0.3:
-                if f.kind == "admiral":
-                    cx, cy = at(0.2 * size, side * 0.62 * size * open_k)
-                    fx.ell(cx, cy, 0.12 * size * open_k + 1, 0.3 * size, ADMIRAL_BAND, th + math.pi / 2 + side * 1.1)
-                cx, cy = at(0.3 * size, side * 0.92 * size * open_k)
-                fx.dot(cx, cy, max(1.2, 0.07 * size), spot)
-                if f.kind == "monarch":
-                    for k in (0.75, 0.5):
-                        cx, cy = at((0.3 - k * 0.2) * size, side * k * 1.1 * size * open_k)
-                        fx.dot(cx, cy, 1.1, spot)
-                if f.kind == "swallowtail":
-                    a0 = at(-0.5 * size, side * 0.3 * size * open_k); a1 = at(-0.85 * size, side * 0.38 * size * open_k)
-                    fx.line(a0[0], a0[1], a1[0], a1[1], 2.2, edge)
-                    cx, cy = at(-0.42 * size, side * 0.35 * size * open_k); fx.dot(cx, cy, 1.6, spot)
-        bx, by = at(0, 0)
-        fx.ell(bx, by, 0.5 * size, 0.1 * size + 0.6, (36, 28, 24), th)
-        hx, hy = at(0.46 * size, 0)
-        for side in (-1, 1):
-            ex, ey = at(0.85 * size, side * 0.22 * size)
-            fx.line(hx, hy, ex, ey, 1.0, (40, 32, 28)); fx.dot(ex, ey, 1.3, (40, 32, 28))
-
-    def draw_cat(self, c):
-        fx = self.fx; g = self.garden
-        i, kind, grow, pos = c
-        stripes = KINDS[kind][5]
-        n = 8; seg = 2.4 + 4.4 * grow; r = 2.4 + 4.2 * grow
-        t = self.clock.now() * 1.3 + i
-        fx.group()
-        for k in range(n):
-            tt = pos - (k - n / 2) * seg / g.leaves[i][3] * 0.9
-            hump = max(0.0, math.sin(t - k * 0.7)) * r * 0.5
-            x, y = g.leaf_point(i, max(0.05, min(0.98, tt)), r + 1 + hump)
-            fx.dot(x, y, r, stripes[k % len(stripes)])
-        hx, hy = g.leaf_point(i, max(0.05, min(0.98, pos + n / 2 * seg / g.leaves[i][3] * 0.9)), r + 1)
-        fx.dot(hx, hy, r * 1.05, (34, 30, 30))
-
-    def draw_egg(self, e):
-        x, y = self.garden.leaf_point(e[0], 0.6, 2.5)
-        self.fx.group()
-        self.fx.ell(x, y, 3.0, 3.8, (250, 246, 220)); self.fx.dot(x - 0.8, y - 1.2, 1.0, (255, 255, 255))
-
-    def draw_chrys(self, p):
-        fx = self.fx
-        i, kind, prog = p
-        x, y = self.garden.leaf_point(i, 0.5, -3)
-        z = 1.35
-        col = KINDS[kind][6]
-        if prog > 0.8: col = mix(col, KINDS[kind][1] if kind != "white" else (230, 230, 220), (prog - 0.8) / 0.2 * 0.8)
-        sway = math.sin(self.clock.now() * 0.8 + i) * 1.5
-        fx.group()
-        fx.line(x, y, x + sway * 0.3, y + 6 * z, 1.2, (60, 60, 50))
-        fx.ell(x + sway, y + 15 * z, 6.5 * z, 10 * z, col)
-        fx.ell(x + sway - 1.8 * z, y + 12 * z, 1.8 * z, 5 * z, mix(col, (255, 255, 255), 0.35))
-        for k in range(3): fx.dot(x + sway + (k - 1) * 3 * z, y + 8 * z, 1.1, (220, 180, 60))
+    def motion(self, f, dt, px=0, py=0):
+        m = (ctypes.c_float*9)(f.x,f.y,f.vx,f.vy,f.heading,f.phase,f.bank,f.land,f.air)
+        self.fx.f.bf_motion(m, STATES.index(f.state), f.seed, f.tx, f.ty, dt, px, py)
+        f.x,f.y,f.vx,f.vy,f.heading,f.phase,f.bank,f.land,f.air = m
 
     def draw(self):
-        fx = self.fx
-        fx.clear()
-        for e in self.eggs: self.draw_egg(e)
-        for c in self.cats: self.draw_cat(c)
-        for p in self.chrys: self.draw_chrys(p)
-        for f in sorted(self.flies, key=lambda f: f.state in ("fly", "leave")): self.draw_fly(f)
-        if self.light_k < 0.4:
-            fx.shade(512)
-            t = self.clock.now()
-            for ff in self.fireflies:
-                glow = max(0.0, math.sin(t * 0.9 + ff[2])) ** 3
-                fx.group()
-                if glow > 0.05:
-                    fx.alpha(int(110 * glow)); fx.dot(ff[0], ff[1], 7, (220, 255, 120))
-                    fx.alpha(256); fx.dot(ff[0], ff[1], 1.8, mix((60, 70, 40), (250, 255, 190), glow))
-            fx.shade(256); fx.alpha(256)
-        fx.frame()
+        fx = self.fx.f
+        now = self.clock.now()
+        self.fx.clear()
+        fx.bf_air(now)
+        species = tuple(KINDS)
+        for leaf, kind, prog in self.eggs: fx.bf_egg(leaf, prog)
+        for leaf, kind, grow, pos in self.cats: fx.bf_larva(leaf, species.index(kind), grow, pos, now)
+        for leaf, kind, prog in self.chrys: fx.bf_pupa(leaf, species.index(kind), prog, now)
+        for f in sorted(self.flies, key=lambda f: f.state in ("fly", "leave")):
+            fx.bf_adult(species.index(f.kind), STATES.index(f.state), f.x, f.y, f.heading, f.phase,
+                        f.bank, f.land, f.dry, f.seed)
+        if self.light_k < .4:
+            for i, (x, y, phase, _) in enumerate(self.fireflies):
+                glow = max(0, math.sin(now*(.82+.04*i) + phase))
+                fx.bf_glow(x, y, glow*math.sqrt(glow)*(1-self.light_k/.4))
+        self.fx.frame()
 
     def step(self, dt):
         self.set_light()

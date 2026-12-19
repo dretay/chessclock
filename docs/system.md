@@ -54,15 +54,39 @@ plus 1)).
 **The time.** The board has no clock battery. Every few minutes the countdown saves the time on the
 card (`/apps/data/system/clock`), and sets the clock back to it at the next start, so after a power cut
 it's only behind by how long the board was off. With WiFi, network time puts it right: `ntpd`
-(`pool.ntp.org`) starts once DHCP has an address (udhcpc's hook,
-`/usr/share/udhcpc/default.script.d/ntp`; started any earlier, it can't look up its servers and only
-tries again minutes later). Its event script, `/usr/sbin/ntp-event`, saves the time it gets on the
+(`pool.ntp.org`) starts each time there's a network (the `net.up` event, below: `/etc/events.d/20-ntp`;
+started any earlier, it can't look up its servers and only tries again minutes later). Its event script, `/usr/sbin/ntp-event`, saves the time it gets on the
 card too, and touches `/var/run/ntp-synced`, which Settings > Device › shows as "in step, checked
 ...". **The time zone**: `/etc/localtime` leads to `/apps/data/system/localtime`, a link to the
 zone's file that `S00app` makes (New York) if it's missing, and Settings > Device › **Time zone**
 changes (the zones in `BR2_TARGET_TZ_ZONELIST`; the list on the page is `ZONES` in
 `apps/system/vacation_layout.py`). An app started afterwards uses the new zone; the countdown, which
 runs Device settings in its own process, uses it at once.
+
+**Events.** A small message bus tells programs what changed, much as Android's broadcasts do:
+`event` ([package/eventbus](../package/eventbus)), with no daemon.
+
+| event | when | sent by |
+|---|---|---|
+| `wifi.connected iface=wlan0` | joined a network (no address yet) | `wpa_cli -a`, from `S35wifi` (`/usr/sbin/wifi-event`) |
+| `wifi.disconnected iface=wlan0` | lost it, or the WiFi stopped | the same |
+| `net.up iface=... ip=... lease=new` (or `renewed`) | an address, its route and DNS servers are set | udhcpc's hook (`default.script.d/event`) |
+| `net.down iface=...` | no way out to the network is left | the same, and `10-dhcp` |
+| `time.synced` | the time was heard from the network (again every 11 minutes or so) | `ntp-event` |
+| `time.unsynced` | the time servers stopped answering | the same |
+
+So WiFi connecting leads to an address (`/etc/events.d/10-dhcp` starts udhcpc, or has it ask again: it
+can't see the WiFi come and go), and that to the time (`20-ntp`). Three ways to listen:
+
+- **a handler**: an executable in `/etc/events.d` (the base system's), run with the event and its values
+  as arguments, in name order, one event at a time, stopped after a minute;
+- **a running program**, such as an app's service: `event wait net.up 30` (returns at once if that's how
+  things are already; exits 1 when the time's up), or `event listen net time | while read -r name rest; do ...`,
+  which starts with how things are, then prints each event as it comes;
+- **a look now**: `event get net`, or the one-line file `/var/run/events/state/net`.
+
+`event send TOPIC.STATE [KEY=VALUE...]` sends one; any topic will do. An app should manage without `event`
+too (`command -v event`): an older base system doesn't have it.
 
 **Security.** No password logins over the network: root has no usable password. The WiFi build has an
 SSH server (dropbear, `S50dropbear`) for the developer, keys only and only in developer mode: it starts
