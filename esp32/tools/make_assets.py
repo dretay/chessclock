@@ -70,21 +70,40 @@ def plates(app, pack):
             got.append(jpeg(f"plate/{app}/{name.split('.')[0]}", 800, 480, gzip.decompress((folder / name).read_bytes()), PLATE_QUALITY, 0))
         if name == "ui.bin.gz" and bytes(pack[at:at + size]) == common_ui():      # (the same in most: once)
             pack[at:at + size] = bytes(size)
-    detail = folder / "detail.jpg"                       # (sharper on the panel: tools/themegen/detail.py, as it is)
-    if detail.exists():
-        got.append((f"detail/{app}", 1280 * 768 * 3, detail.read_bytes(), JPEG))
-    light = folder / "light.jpg"                         # (and where its windows' light goes, at that size)
-    if light.exists():
-        got.append((f"light/{app}", 1280 * 768 * 3, light.read_bytes(), JPEG))
-    cards, alpha = folder / "cards.jpg", folder / "cards_a.png"      # (its flip cards twice the size: their colour, how much is card)
-    if cards.exists() and alpha.exists():
-        a = Image.open(alpha).convert("L")
-        got.append((f"cards/{app}", a.width * a.height * 3, cards.read_bytes(), JPEG))
-        got.append(packed(f"cardsa/{app}", struct.pack("<HH", a.width, a.height // 20) + a.tobytes()))    # (a half's size first)
+    if sharp_fresh(app, folder):                         # (made from another scene: worse than none)
+        detail = folder / "detail.jpg"                       # (sharper on the panel: tools/themegen/detail.py, as it is)
+        if detail.exists():
+            got.append((f"detail/{app}", 1280 * 768 * 3, detail.read_bytes(), JPEG))
+        light = folder / "light.jpg"                         # (and where its windows' light goes, at that size)
+        if light.exists():
+            got.append((f"light/{app}", 1280 * 768 * 3, light.read_bytes(), JPEG))
+        cards, alpha = folder / "cards.jpg", folder / "cards_a.png"      # (its flip cards twice the size: their colour, how much is card)
+        if cards.exists() and alpha.exists():
+            a = Image.open(alpha).convert("L")
+            got.append((f"cards/{app}", a.width * a.height * 3, cards.read_bytes(), JPEG))
+            got.append(packed(f"cardsa/{app}", struct.pack("<HH", a.width, a.height // 20) + a.tobytes()))    # (a half's size first)
     hi = ROOT / "apps/system/ui/ui_hi.bin.gz"            # (its text 1.6 times the size: the panel's, for the pages drawn again there)
     if hi.exists():
         got.append(packed(f"uihi/{app}", ui_hi(entry(bytes(pack), "ui.bin.gz") if any(entry(bytes(pack), "ui.bin.gz")) else common_ui())))
     return [packed(f"scene/{app}", bytes(pack)), *got]
+
+
+def sharp_fresh(app, folder):
+    """Whether the app's sharper pictures (detail.py) are made from its scene as it is now: if not, made again (the photo's
+    work folder is on this machine), or left out with a warning (the board then shows that app as the engine draws it)."""
+    sys.path.insert(0, str(ROOT / "tools/themegen"))
+    import sharp_stamp
+    if sharp_stamp.fresh(str(folder)):
+        return True
+    if (ROOT / "tools/themegen/work" / app / "photo.jpg").exists():
+        print(f"{app}: its scene changed since its sharper pictures were made: making them again (tools/themegen/detail.py)", file=sys.stderr)
+        r = subprocess.run([sys.executable, str(ROOT / "tools/themegen/detail.py"), app], capture_output=True, text=True)
+        if r.returncode == 0 and sharp_stamp.fresh(str(folder)):
+            return True
+        print(f"{app}: detail.py failed: {r.stderr.strip()[-300:]}", file=sys.stderr)
+    print(f"WARNING: {app}: its sharper pictures (detail.jpg, light.jpg, cards) are older than its scene, and can't be made "
+          f"again here (no tools/themegen/work/{app}/): left out, the board shows it as the engine draws it", file=sys.stderr)
+    return False
 
 
 def ui_images(blob):

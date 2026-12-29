@@ -18,6 +18,9 @@ light.jpg: where the windows' light goes at that size (the engine adds it to who
 Into the glass: where the photo is darker than the plate enlarged shows, out of the frames and rails, as much light in
 all round about as before (64 = as it is, all three channels the same).
 
+sharp.json: what they were all made from (sharp_stamp.py): esp32/tools/make_assets.py makes them again when the scene
+changes, or leaves them out if it can't (no work/APP/).
+
 cards.jpg and cards_a.png: the flip cards (scene_pack.py's, in the scene's card_style) twice the size, the ten one under
 another, their colour (premultiplied: black where there's no card) and how much of each pixel is card. The board draws
 them, shrunk to the size the cards are shown at, over the engine's own wherever the picture is still those."""
@@ -145,9 +148,11 @@ def main():
     a = [x for x in a if x != "--cards"]
     apps = APPS if a == ["--all"] else a
     if not apps: sys.exit(__doc__)
+    import sharp_stamp
     for app in apps:
         if not only_cards: detail(app, sheet)
         cards(app)
+        if not only_cards: sharp_stamp.write(scene_dir(app))     # (what they're made from: make_assets.py checks it)
 
 
 if __name__ == "__main__":
