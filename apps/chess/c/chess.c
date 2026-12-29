@@ -1015,7 +1015,7 @@ static void set_level(double p)
 static void apply_brightness(bool ease_there)
 {
     if (k_sim > 0) return;
-    double target = k_is_night(&device, k_wall()) ? night_level : day_level;
+    double target = k_brightness(&device, k_wall(), day_level, night_level);
     if (ease_there && shown_level >= 0 && target != shown_level) {
         if (!(fade.on && fade.to == target)) { fade.on = true; fade.from = shown_level; fade.to = target; fade.t0 = k_now(); }
         return;

@@ -457,8 +457,7 @@ int aquarium_main(void)
         if (k_sim <= 0 && k_now() - light_at >= 60) {              /* (the backlight: the device's day and night brightness) */
             light_at = k_now();
             k_conf_read(&device, "../device.conf");
-            bool dim = k_is_night(&device, k_wall());
-            kp_backlight(atoi(k_conf_get(&device, dim ? "NIGHT_BRIGHTNESS" : "DAY_BRIGHTNESS", dim ? "30" : "100")));
+            kp_backlight(k_brightness(&device, k_wall(), atoi(k_conf_get(&device, "DAY_BRIGHTNESS", "100")), atoi(k_conf_get(&device, "NIGHT_BRIGHTNESS", "30"))));
         }
         if (k_sim > 0) k_advance(frame);
         else kp_sleep(frame - (k_now() - t0));

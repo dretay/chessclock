@@ -103,6 +103,8 @@ static uint8_t *plate[3];             /* day, dusk, night: RGB888; only the ones
 static char plate_dir[512];
 static const char *plate_names[3] = {"day.rgb.gz", "dusk.rgb.gz", "night.rgb.gz"};
 static pix_t *base;                   /* blended plates + window light */
+static int scene_open;                /* (vfx_base: the scene's open, base is its) */
+static pix_t *unlit;                  /* base without the windows' light (VACFX_MCU: for vfx_unlit), or NULL */
 static pix_t *out;                    /* the frame being built */
 static uint32_t *fb; static size_t fb_len; static int fb_stride = W; static int fb_fd = -1;
 static uint8_t *wc;                   /* water: 0 = not water, else how much it ripples (calm under the hull) */
@@ -354,6 +356,7 @@ static void reblend_rows(int count) {
         const int y = reblend_row++;
         pix_t *row = base + y * W;
         for (int x = 0; x < W; x++) row[x] = blend_px(y * W + x);
+        if (unlit) memcpy(unlit + y * W, row, W * sizeof(pix_t));
         for (int k = row_start[y]; k < row_start[y + 1]; k++) base[lidx[k]] = lit_px(base[lidx[k]], k);
         spans_add(rlo, rhi, y, 0, W - 1);
     }
@@ -1175,6 +1178,8 @@ int vfx_open(const char *fbdev, const char *theme) {
     fb = NULL; fb_len = 0;                  /* (the panel's buffer is the port's: see copy_out) */
     base = malloc(W * H * sizeof(pix_t)); out = vfx_mcu_out(); wc = calloc(W * H, 1);
     if (!out || !base || !wc) { fprintf(stderr, "vacfx: out of memory\n"); return -1; }
+    unlit = calloc(W * H, sizeof(pix_t));   /* (not needed: without it, no vfx_unlit) */
+    scene_open = 1;
 #else
     fb_fd = open(fbdev, O_RDWR | O_CREAT, 0644); if (fb_fd < 0) { perror(fbdev); return -1; }
     struct stat st; fstat(fb_fd, &st);
@@ -1788,7 +1793,21 @@ unsigned vfx_selftest(void) {
 }
 int vfx_particles(void) { return np; }
 
+/* The background (base: the plates blended for the time of day, with the windows' light) while it's what's under the
+   picture (not while a Settings page or a screen has it: they use base for their own), with the plates' weights
+   (0..256 each); else NULL. And where the water is (W x H, 0: not water). For a screen sharper than W x H: the ESP32's
+   (esp32/main/frame.c) adds the plates' detail at its own size where the picture is the plain background. */
+const void *vfx_base(int w[3]) {
+    if (w) { w[0] = wgt[0]; w[1] = wgt[1]; w[2] = wgt[2]; }
+    return scene_open && base && !ui_bg ? base : NULL;
+}
+const uint8_t *vfx_water_map(void) { return scene_open ? wc : NULL; }
+/* base without the windows' light, while vfx_base gives base: the light is base less this (the ESP32 puts it where the
+   windows' glass is, at its own size), or NULL */
+const void *vfx_unlit(void) { return scene_open && base && !ui_bg ? unlit : NULL; }
+
 void vfx_close(void) {
+    scene_open = 0;
     tw_free(); free(wcustom); wcustom = NULL;
 #ifndef VACFX_MCU
     if (fb && fb != MAP_FAILED) munmap(fb, fb_len);

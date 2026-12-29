@@ -420,6 +420,9 @@ static void bl_find(void)
     bl_max = max;
 }
 #endif
+bool kp_updates_page(kimg *s, void (*show)(void), uint32_t a, uint32_t at, bool open) { (void)s; (void)show; (void)a; (void)at; (void)open; return false; }
+bool kp_has_room_light(void) { return false; }
+float kp_room_light(void) { return NAN; }
 bool kp_has_backlight(void)
 {
 #ifdef __linux__

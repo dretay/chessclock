@@ -350,8 +350,9 @@ def edge_to_sky(day, notsky):
 def lerp(a, b, t): return a + (b - a) * t
 
 
-def sky_gradient(stops, horizon):
+def sky_gradient(stops, horizon, size=(W, H)):
     """A sky: colours from the top to the horizon (stops: [(0..1, (r, g, b))]), the last one below it."""
+    W, H = size
     im = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im)
     for y in range(H):
         t = min(1.0, y / max(1, horizon))
@@ -364,7 +365,8 @@ def sky_gradient(stops, horizon):
 
 def grade(day, n, d, horizon):
     """The photo at night (n = 1) or dusk (d = 1): desaturated, each channel scaled, a warm or cool tint
-    rising from the horizon (the cruise's grade)."""
+    rising from the horizon (the cruise's grade). At the day picture's size (detail.py: the panel's)."""
+    W, H = day.size
     out = Image.blend(day, day.convert("L").convert("RGB"), 0.45 * n + 0.15 * d)
     mr, mg, mb = lerp(1, 0.16, n) * lerp(1, 0.92, d), lerp(1, 0.2, n) * lerp(1, 0.66, d), lerp(1, 0.34, n) * lerp(1, 0.58, d)
     r, g, b = out.split()

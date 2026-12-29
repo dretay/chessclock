@@ -2,10 +2,10 @@ include(${CMAKE_CURRENT_LIST_DIR}/../apps.cmake)
 set(MONO ${CMAKE_CURRENT_LIST_DIR}/../../package/modinstall/src/monocypher)
 set(TABLE ${CMAKE_CURRENT_BINARY_DIR}/apps_table.c)
 idf_component_register(
-    SRCS main.c port.c display.c frame.c touch.c rtc.c store.c assets.c wifi.c wifi_page.c http.c web.c remote.c
+    SRCS main.c port.c display.c frame.c touch.c calibrate.c light.c rtc.c store.c assets.c wifi.c wifi_page.c http.c web.c remote.c
         band.c band_data.c c6.c release.c update.c update_page.c ${MONO}/monocypher.c ${MONO}/monocypher-ed25519.c ${TABLE} ${KIT_SRC}
     INCLUDE_DIRS . ${KIT} ${MONO} ${CMAKE_BINARY_DIR}
-    PRIV_REQUIRES esp_lcd esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_hal_uart esp_hal_usb esp_partition esp_timer esp_rom esp_psram nvs_flash pthread
+    PRIV_REQUIRES esp_lcd esp_driver_cam esp_driver_isp esp_mm ov02c10 espressif__esp_cam_sensor espressif__esp_sccb_intf esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_hal_uart esp_hal_usb esp_partition esp_timer esp_rom esp_psram nvs_flash pthread
         esp_wifi esp_netif esp_event esp_http_client esp-tls mbedtls esp_http_server app_update esp_app_format esp_driver_jpeg
     EMBED_FILES ../../apps/system/web/index.html
     EMBED_TXTFILES ../../board/licheepi_nano/rootfs-overlay/etc/modules/trusted.keys)

@@ -40,6 +40,7 @@
 #include "rtc.h"
 #include "store.h"
 #include "touch.h"
+#include "light.h"
 #include "update.h"
 #include "wifi.h"
 
@@ -137,8 +138,14 @@ static void command(const char *line)
     else if (!strcmp(line, "update")) { upd_status_t u; update_status(&u); if (u.state == UPD_THERE) update_install(); else { update_check(); printf("update: looking (`update` again installs it, if there's one)\n"); } }
     else if (!strcmp(line, "web on") || !strcmp(line, "web off")) { store_save("../web", line[5] == 'n' ? NULL : "off", line[5] == 'n' ? 0 : 3); restart(line); }
     else if (!strcmp(line, "c6 update")) c6_update();
+    else if (!strcmp(line, "detail on") || !strcmp(line, "detail off")) { frame_detail_off = line[8] == 'f'; printf("detail: %s\n", frame_detail_off ? "off (800x480, enlarged)" : "on, where there is some"); }
+    else if (!strncmp(line, "pictures ", 9)) { port_set_device("PACKS_URL", strcmp(line + 9, "off") ? line + 9 : ""); printf("pictures: from %s\n", strcmp(line + 9, "off") ? line + 9 : "the catalog"); }
     else if (!strcmp(line, "stats")) stats_now = true;
-    else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, stats\n");
+    else if (!strcmp(line, "touch")) touch_report();
+    else if (!strcmp(line, "light")) { light_level(); light_report(); }      /* (and measuring, for 3 minutes) */
+    else if (!strcmp(line, "light grid")) light_grid();
+    else if (!strcmp(line, "calibrate")) { touch_forget_calibration(); restart(line); }
+    else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, touch, calibrate, light, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, detail on|off, pictures URL|off, stats\n");
 }
 static TaskHandle_t app_task;
 void port_app_task(void) { app_task = xTaskGetCurrentTaskHandle(); }
@@ -214,6 +221,15 @@ bool kp_save(const char *name, const void *buf, int len) { return store_save(nam
 double kp_autosave(void) { return 600; }          /* (each save is flash written) */
 void kp_backlight(int percent) { display_backlight(percent); }
 bool kp_has_backlight(void) { return true; }
+/* (not while a new firmware's pictures are still to come: that page is the one that's shown) */
+bool kp_updates_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text, bool open)
+{
+    if (update_unfinished()) return false;
+    if (open) update_page(screen, show, accent, accent_text);
+    return true;
+}
+bool kp_has_room_light(void) { return true; }
+float kp_room_light(void) { return light_level(); }        /* (asking keeps the camera measuring: light.c) */
 void kp_start(void) {}
 bool kp_rotated(void) { return false; }           /* (upside down is the display's and the touch's here, not the app's) */
 

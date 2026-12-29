@@ -5,7 +5,10 @@
 The scenes are scene packs as the STM32's (stm32/tools/make_scene_pack.py --whole: RGB565 pictures, the cards at their
 size), deflated: they're inflated into PSRAM when the app starts; their three big pictures apart, as JPEGs (half the size). A pack is made again only when its app's files,
 or what makes it, changed. The cruise's map and the icons are JPEGs too.
-Beside OUT it writes assets_id.h: which assets these are, for the firmware that goes with them."""
+OUT has every app's (for the checks on the Mac, and a board flashed with them all); beside it, packs/APP.bin has one app's,
+with every app's icon (the Apps page shows them all): only one app's pictures are on the board at a time, fetched when
+another is chosen (main/packs.c). Beside OUT it writes assets_id.h: which assets these are, OUT's and each pack's, for the
+firmware that goes with them."""
 import functools
 import gzip
 import hashlib
@@ -67,6 +70,12 @@ def plates(app, pack):
             got.append(jpeg(f"plate/{app}/{name.split('.')[0]}", 800, 480, gzip.decompress((folder / name).read_bytes()), PLATE_QUALITY, 0))
         if name == "ui.bin.gz" and bytes(pack[at:at + size]) == common_ui():      # (the same in most: once)
             pack[at:at + size] = bytes(size)
+    detail = folder / "detail.jpg"                       # (sharper on the panel: tools/themegen/detail.py, as it is)
+    if detail.exists():
+        got.append((f"detail/{app}", 1280 * 768 * 3, detail.read_bytes(), JPEG))
+    light = folder / "light.jpg"                         # (and where its windows' light goes, at that size)
+    if light.exists():
+        got.append((f"light/{app}", 1280 * 768 * 3, light.read_bytes(), JPEG))
     return [packed(f"scene/{app}", bytes(pack)), *got]
 
 
@@ -76,7 +85,7 @@ ART = {"aquarium": "fx/lagoon.bin", "build": "fx/fleet.bin", "butterfly": "fx/ga
 FILES = {"earth": ["*.rgb.gz", "*.idx.gz"], "planetarium": ["art/*"]}
 PHOTOS = {"earth_day.rgb.gz": (1024, 512), "earth_night.rgb.gz": (1024, 512)}
 DEFLATED, JPEG = 0, 1
-TILE_QUALITY, PLATE_QUALITY, ICON_QUALITY = 86, 90, 92
+TILE_QUALITY, PLATE_QUALITY, ICON_QUALITY = 86, 95, 92      # (the plates: 95, or the night's stars ring)
 
 
 def packed(name, data):
@@ -122,22 +131,42 @@ def make(app):
     return done + [packed(*g) for g in got] + [tile(f, f"{app}/{f.parent.name}/{f.name.split('.')[0]}") for f in sorted(folder.glob("map/tiles/*/*.rgb.gz"))]
 
 
+def write(path, files):
+    """The assets file (assets.h's format): its id."""
+    at = 48 + 56 * len(files)
+    head, data = b"", b""
+    for name, size, body, how in files:
+        head += struct.pack("<40sIIII", name.encode(), at + len(data), len(body), size, how)
+        data += body + bytes(-len(body) % 4)
+    start, rest = struct.pack("<4sIII", b"ASF2", len(files), at + len(data), 0), head + data
+    ident = hashlib.sha512(start + rest).digest()[:32]
+    path.write_bytes(start + ident + rest)
+    return ident.hex()
+
+
 with ThreadPoolExecutor(4) as pool:
     common_ui()
-    files = [packed("ui/countdown", common_ui())] + [f for got in pool.map(make, ids) for f in got]
-at = 48 + 56 * len(files)
-head, data = b"", b""
-for name, size, body, how in files:
-    head += struct.pack("<40sIIII", name.encode(), at + len(data), len(body), size, how)
-    data += body + bytes(-len(body) % 4)
-total = at + len(data)
-if total > room:
-    sys.exit(f"the assets are {total} bytes: more than the {room} of their partition (partitions.csv)")
-start, rest = struct.pack("<4sIII", b"ASF2", len(files), total, 0), head + data
-ident = hashlib.sha512(start + rest).digest()[:32]
-out.write_bytes(start + ident + rest)
-line = f'#define ASSETS_ID "{ident.hex()}"\n'
+    each = dict(zip(ids, pool.map(make, ids)))
+ui = packed("ui/countdown", common_ui())
+icons = [f for app in ids for f in each[app] if f[0] == f"icon/{app}"]
+everything = write(out, [ui] + [f for app in ids for f in each[app]])
+(out.parent / "packs").mkdir(exist_ok=True)
+lines, biggest = [], (0, "")
+for app in ids:
+    countdown = json.loads((ROOT / "apps" / app / "app.json").read_text()).get("runtime") == "countdown"
+    files = ([ui] if countdown else []) + icons + [f for f in each[app] if not f[0].startswith("icon/")]
+    path = out.parent / "packs" / f"{app}.bin"
+    ident = write(path, files)
+    size = path.stat().st_size
+    if size > room:
+        sys.exit(f"{app}'s pictures are {size} bytes: more than the {room} of their partition (partitions.csv)")
+    biggest = max(biggest, (size, app))
+    lines.append(f'    {{ "{app}", "{ident}", {size} }},')
+text = (f'#define ASSETS_ID "{everything}"      /* all of them (OUT) */\n'
+        "/* each app's, with every app's icon: only the chosen one's are on the board (packs.c) */\n"
+        "static const struct { const char *app, *id; long size; } PACKS[] = {\n" + "\n".join(lines) + "\n};\n")
 header = out.parent / "assets_id.h"
-if not header.exists() or header.read_text() != line:
-    header.write_text(line)
-print(f"{out}: {len(files)} assets, {total / 1048576:.1f} MB of {room / 1048576:.1f}")
+if not header.exists() or header.read_text() != text:
+    header.write_text(text)
+print(f"{out}: {sum(len(f) for f in each.values()) + 1} assets, {out.stat().st_size / 1048576:.1f} MB; one app's: at most "
+      f"{biggest[0] / 1048576:.1f} MB ({biggest[1]}) of {room / 1048576:.1f}")

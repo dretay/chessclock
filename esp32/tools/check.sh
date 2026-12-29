@@ -35,10 +35,10 @@ for a in $TRIPS; do
     env ${D:+DATA=$D} TAPS="3,400,300" ASAN_OPTIONS=detect_leaks=0 $B/countdown $a 12 $B/shots/screen-$a.ppm $B/assets.bin >$B/shots/screen-$a.log 2>&1 &&
         grep -qE '^(board|map|weather):|following|ok:' $B/shots/screen-$a.log && echo "screen-$a: ok" || { echo "screen-$a: FAILED"; grep -vE '^ +#[1-9][0-9]' $B/shots/screen-$a.log | head; exit 1; }
 done
-# updates: the page, an install, off at night; a new firmware waiting for its pictures
-UPDATE=0.2.0 SECS=9 by_touch updates aquarium "5,400,234 6,470,358 7,688,40" "aquarium: ok"
-UPDATE=0.2.0 SECS=12 by_touch updates-install aquarium "5,400,234 6,470,358 7,688,40 9,400,247" "installs 0.2.0"
-SECS=10 by_touch updates-off cruise "5,560,430 7,470,358 8,688,40 9,660,354" "device: AUTO_UPDATE=off"
+# updates (Settings > Apps > Updates): the page, an install, off at night; a new firmware waiting for its pictures
+UPDATE=0.2.0 SECS=9 by_touch updates cruise "5,306,41 7,548,41" "cruise: ok"
+UPDATE=0.2.0 SECS=12 by_touch updates-install cruise "5,306,41 7,548,41 9,400,247" "installs 0.2.0"
+SECS=12 by_touch updates-off cruise "5,306,41 7,548,41 9,660,354" "device: AUTO_UPDATE=off"
 UNFINISHED=1 ASAN_OPTIONS=detect_leaks=0 $B/countdown cruise 4 $B/shots/updates-unfinished.ppm $B/assets.bin >$B/shots/updates-unfinished.log 2>&1 && echo "updates-unfinished: ok" || { echo "updates-unfinished: FAILED"; exit 1; }
 # the web remote: Settings by a finger held from afar; the live controls: the fireworks twice (each time they're asked for), midnight
 far() { REMOTE="$3" ASAN_OPTIONS=detect_leaks=0 $B/countdown $2 12 $B/shots/$1.ppm $B/assets.bin >$B/shots/$1.log 2>&1 || { echo "$1: FAILED"; exit 1; }; }

@@ -16,4 +16,6 @@ double kp_autosave(void) { return 600; } void kp_present(void) {} void kp_row(in
 int kp_page(const char *w) { return 0; } void kp_open_page(const char *w) {} void kp_set_utc(double u) {} void kp_set_zone(const char *z) {}
 int kp_apps(kpapp *o, int m) { return 0; } const char *kp_current_app(void) { return ""; } bool kp_app_icon(const char *i, uint32_t *p) { return false; }
 void kp_run_app(const char *i) {} void kp_backlight(int p) {} bool kp_has_backlight(void) { return false; }
+bool kp_updates_page(kimg *s, void (*show)(void), uint32_t a, uint32_t at, bool open) { (void)s; (void)show; (void)a; (void)at; (void)open; return false; }
+bool kp_has_room_light(void) { return false; } float kp_room_light(void) { return 0.0f / 0.0f; }
 

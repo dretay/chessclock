@@ -151,8 +151,39 @@ static int minutes(const char *t, int dflt)
     return t && sscanf(t, "%d:%d", &h, &m) == 2 ? h * 60 + m : dflt;
 }
 
+/* the room's light (kp_room_light, in stops) as measured on the ESP32 board (28 Dec 2026): all the lights on +3.6, a dim
+   evening room -0.4, a finger over the camera -2.0, the lights off -2.8 */
+#define ROOM_DARK (-1.8f)                  /* below: dark (night) ... */
+#define ROOM_LIT (-1.0f)                   /* ... above: lit again (between: as it was, so it doesn't flicker) */
+#define ROOM_DIM (-2.5f)                   /* the brightness from the night's here ... */
+#define ROOM_BRIGHT (2.5f)                 /* ... to the day's here */
+#define ROOM_HOLD 120                      /* seconds a change has to last (someone in front of it isn't night) */
+bool k_by_room(const kconf *device)
+{
+    return kp_has_room_light() && !strcmp(k_conf_get(device, "ROOM_LIGHT", "off"), "on") && !isnan(kp_room_light());
+}
+static bool room_dark(float l)
+{
+    static int dark = -1; static double since = -1;       /* (dark: -1 not known yet, so the first reading counts at once) */
+    const bool want = dark == 1 ? !(l > ROOM_LIT) : l < ROOM_DARK;
+    if (dark < 0) { dark = want; return want; }
+    if (want == (dark == 1)) { since = -1; return dark == 1; }
+    const double now = kp_mono();
+    if (since < 0) since = now;
+    if (now - since >= ROOM_HOLD) { dark = want; since = -1; printf("kit: the room is %s now\n", want ? "dark: night" : "lit: day"); }
+    return dark == 1;
+}
+int k_brightness(const kconf *device, double wall, int day, int night)
+{
+    if (!k_by_room(device)) return k_is_night(device, wall) ? night : day;
+    const float l = kp_room_light();
+    if (room_dark(l)) return night;
+    const float f = fminf(1, fmaxf(0, (l - ROOM_DIM) / (ROOM_BRIGHT - ROOM_DIM)));
+    return (int)lroundf(night + (day - night) * f);
+}
 bool k_is_night(const kconf *device, double wall)
 {
+    if (k_by_room(device)) return room_dark(kp_room_light());
     ktm t; k_local(wall, &t);
     int m = t.hour * 60 + t.min;
     int s = minutes(k_conf_get(device, "NIGHT_START", NULL), 21 * 60), e = minutes(k_conf_get(device, "NIGHT_END", NULL), 7 * 60);
@@ -353,8 +384,7 @@ void k_hands_off(int fps, void (*step)(float dt), void (*on_hold)(void), void (*
         if (k_sim <= 0 && k_now() - light_at >= 60) {        /* (the backlight: the device's day and night brightness) */
             light_at = k_now();
             k_conf_read(&device, "../device.conf");
-            bool dim = k_is_night(&device, k_wall());
-            kp_backlight(atoi(k_conf_get(&device, dim ? "NIGHT_BRIGHTNESS" : "DAY_BRIGHTNESS", dim ? "30" : "100")));
+            kp_backlight(k_brightness(&device, k_wall(), atoi(k_conf_get(&device, "DAY_BRIGHTNESS", "100")), atoi(k_conf_get(&device, "NIGHT_BRIGHTNESS", "30"))));
         }
         if (k_sim > 0) k_advance(frame);
         else kp_sleep(frame - (k_now() - t0));

@@ -5,9 +5,11 @@
     esp32/tools/publish.py [--key KEY] [--repo OWNER/NAME]
 
 Both builds (tools/build.sh v3, then v1) have to be of VERSION, which has to be new. It makes a release
-base-esp32p4-VERSION with each chip revision's firmware and its signed statement, and the pictures they need, unless the last
-version's are the same; then the catalog's "bases" gets esp32p4-v3 and esp32p4-v1 (the frames take only their own board's):
-version, size, url, sig, and pictures (id, size, url). KEY default: ~/.config/licheepi-nano/module-signing.pem.
+base-esp32p4-VERSION with each chip revision's firmware and its signed statement, and each app's pictures (build-v3/packs:
+a board has only the chosen app's, and fetches another's when it's chosen) that aren't published already; then the catalog's
+"bases" gets esp32p4-v3 and esp32p4-v1 (the frames take only their own board's: version, size, url, sig), and its "pictures"
+each pack, by id (app, size, url), kept for good: a firmware fetches its own, by the id it was built knowing. KEY default:
+~/.config/licheepi-nano/module-signing.pem.
 
 In the firmware: the touch controller's own isn't (it's the maker's, with no licence: tools/flash.sh writes it apart)."""
 import json
@@ -37,9 +39,14 @@ def built_version(path):
     return head[48:80].split(b"\0")[0].decode()
 
 
+def packs(build):
+    """{app: id} of a build's pictures (assets_id.h)."""
+    return dict(re.findall(r'\{ "([\w-]+)", "(\w{64})", \d+ \}', open(os.path.join(build, "assets_id.h")).read()))
+
+
 def entries(version, catalog, out, base_url, key):
-    """The packages, made in OUT: (files to send, the catalog's entries by board)."""
-    files, bases, ids = [], {}, set()
+    """The packages, made in OUT: (files to send, the catalog's entries by board, its new pictures by id)."""
+    files, bases, tables = [], {}, []
     for rev in REVISIONS:
         build, board = os.path.join(ESP, f"build-{rev}"), f"esp32p4-{rev}"
         firmware = os.path.join(build, "clock.bin")
@@ -47,11 +54,11 @@ def entries(version, catalog, out, base_url, key):
             sys.exit(f"no build-{rev}: tools/build.sh {rev}")
         if built_version(firmware) != version:
             sys.exit(f"build-{rev} is version {built_version(firmware)}, not {version}: tools/build.sh {rev}")
-        ident = re.search(r'"(\w{64})"', open(os.path.join(build, "assets_id.h")).read())[1]
-        ids.add(ident)
-        with open(os.path.join(build, "assets.bin"), "rb") as f:
-            if f.read(48)[16:].hex() != ident:
-                sys.exit(f"build-{rev}'s assets aren't the ones its firmware knows: tools/build.sh {rev}")
+        tables.append(packs(build))
+        for app, ident in tables[-1].items():
+            with open(os.path.join(build, "packs", f"{app}.bin"), "rb") as f:
+                if f.read(48)[16:].hex() != ident:
+                    sys.exit(f"build-{rev}'s pictures for {app} aren't the ones its firmware knows: tools/build.sh {rev}")
         name = f"base-{board}-{version}.bin"
         path = os.path.join(out, name)
         shutil.copyfile(firmware, path)
@@ -60,19 +67,18 @@ def entries(version, catalog, out, base_url, key):
                                "image-size": size, "image-sha512": sha}, key)
         files += [path, sig]
         bases[board] = {"version": version, "board": board, "size": size, "url": base_url + name, "sig": base_url + name + ".sig"}
-    if len(ids) > 1:
-        sys.exit("the two builds have different assets: build both again (tools/build.sh v3, tools/build.sh v1)")
-    ident = ids.pop()
-    pictures = next((b["pictures"] for b in (catalog.get("bases") or {}).values() if (b.get("pictures") or {}).get("id") == ident), None)
-    if not pictures:
-        name = f"pictures-esp32p4-{ident[:12]}.bin"
+    if any(t != tables[0] for t in tables):
+        sys.exit("the two builds have different pictures: build both again (tools/build.sh v3, tools/build.sh v1)")
+    known, pictures = catalog.get("pictures") or {}, {}
+    for app, ident in tables[0].items():
+        if ident in known:
+            continue                                         # (the same as a version before: published already)
+        name = f"pictures-esp32p4-{app}-{ident[:12]}.bin"
         path = os.path.join(out, name)
-        shutil.copyfile(os.path.join(ESP, "build-v3", "assets.bin"), path)
+        shutil.copyfile(os.path.join(ESP, "build-v3", "packs", f"{app}.bin"), path)
         files.append(path)
-        pictures = {"id": ident, "size": os.path.getsize(path), "url": base_url + name}
-    for b in bases.values():
-        b["pictures"] = pictures
-    return files, bases
+        pictures[ident] = {"app": app, "size": os.path.getsize(path), "url": base_url + name}
+    return files, bases, pictures
 
 
 def write_catalog(catalog, out, key):
@@ -105,7 +111,7 @@ def main():
     if out:
         os.makedirs(out, exist_ok=True)
         catalog = {"apps": []}
-        files, catalog["bases"] = entries(version, catalog, out, base_url or f"file://{os.path.abspath(out)}/", key)
+        files, catalog["bases"], catalog["pictures"] = entries(version, catalog, out, base_url or f"file://{os.path.abspath(out)}/", key)
         write_catalog(catalog, out, key)
         print(f"{tag}: in {out}; nothing was published")
         return
@@ -120,13 +126,14 @@ def main():
         if publish.gh("release", "view", publish.CATALOG_TAG, "-R", repo, check=False).returncode == 0:
             publish.gh("release", "download", publish.CATALOG_TAG, "-R", repo, "-p", "catalog.json", "-D", tmp)
             catalog = json.load(open(os.path.join(tmp, "catalog.json")))
-        files, bases = entries(version, catalog, tmp, f"https://github.com/{repo}/releases/download/{tag}/", key)
+        files, bases, pictures = entries(version, catalog, tmp, f"https://github.com/{repo}/releases/download/{tag}/", key)
         print(f"{tag}, to {repo}:", *(f"  {os.path.basename(f)}  {os.path.getsize(f):,} bytes" for f in files), sep="\n")
         if input("Publish it? Every ESP32-P4 frame with updates on installs it tonight. [y/N] ").strip().lower() != "y":
             sys.exit("nothing was published")
         publish.gh("release", "create", tag, *files, "-R", repo, "--title", f"ESP32-P4 firmware {version}",
-                   "--notes", "The firmware for the ESP32-P4 board, signed (esp32/tools/publish.py). Boards install it by themselves, or from Settings > Device > WiFi > Updates.")
+                   "--notes", "The firmware for the ESP32-P4 board, signed (esp32/tools/publish.py). Boards install it by themselves, or from Settings > Apps > Updates.")
         catalog.setdefault("bases", {}).update(bases)
+        catalog.setdefault("pictures", {}).update(pictures)
         publish.gh("release", "upload", publish.CATALOG_TAG, *write_catalog(catalog, tmp, key), "-R", repo, "--clobber")
         print(f"published {tag}, and the catalog")
 

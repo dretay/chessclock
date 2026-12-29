@@ -47,6 +47,9 @@ void kp_run_app(const char *id);
 /* the backlight, 0..100 (where there's one) */
 void kp_backlight(int percent);       /* (0: off, for fading the screen out) */
 bool kp_has_backlight(void);           /* a light to set (false: a desktop; fade the picture instead) */
+bool kp_has_room_light(void);          /* a way to measure the room's light (the ESP32 board's camera) */
+float kp_room_light(void);             /* it, in stops (each twice the light; only relative); NAN: none yet. Asking is what
+                                          keeps it measuring: not asked for a while, a camera is left off */
 
 /* Only where an app is built with KIT_ASSETS (the ESP32-P4): its pictures aren't in the program but in the platform's
    own store, by name ("art/build", "earth/earth_day.rgb"). NULL: not there (and *size 0). */

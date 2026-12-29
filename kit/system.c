@@ -142,7 +142,7 @@ static int tap(kpg *p, void (*show)(void))
 /* ================================================================ Device settings */
 static const char *MONTHS[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 static const int DAY_CHOICES[] = { 25, 50, 75, 100 }, NIGHT_CHOICES[] = { 10, 25, 50, 75 };
-enum { W_CANCEL = 1, W_SAVE, W_DISPLAY, W_ZONE, W_BACK, W_MORE, W_SPIN = 100, W_DAY = 200, W_NIGHT = 300, W_PICK = 400 };
+enum { W_CANCEL = 1, W_SAVE, W_DISPLAY, W_ZONE, W_BACK, W_MORE, W_BY_CLOCK, W_BY_ROOM, W_SPIN = 100, W_DAY = 200, W_NIGHT = 300, W_PICK = 400 };
 /* the date and time's columns: month, day, year, hour, minute, AM/PM (x, width) */
 static const int COL_X[6] = { 182, 290, 378, 514, 602, 690 }, COL_W[6] = { 100, 80, 106, 80, 80, 80 };
 
@@ -208,7 +208,7 @@ static void draw_main(kpg *p, const kclock *c, const char *zone)
     button(p, 616, 404, 776, 458, "Save", true, W_SAVE);
 }
 
-static void draw_display(kpg *p, const int bright[2], const kconf *dev)
+static void draw_display(kpg *p, const int bright[2], const kconf *dev, bool room)
 {
     title(p, "Display");
     panel(p, 20, 78, 780, 262);
@@ -216,7 +216,7 @@ static void draw_display(kpg *p, const int bright[2], const kconf *dev)
     hours_text(a, sizeof a, k_conf_get(dev, "NIGHT_START", NULL), "21:00");
     hours_text(b, sizeof b, k_conf_get(dev, "NIGHT_END", NULL), "7:00");
     snprintf(sub, sizeof sub, "%s to %s", a, b);
-    const char *label[2] = { "Daytime", "Night" }, *subs[2] = { "brightness", sub };
+    const char *label[2] = { "Daytime", "Night" }, *subs[2] = { room ? "in a bright room" : "brightness", room ? "a dark room" : sub };
     for (int r = 0; r < 2; r++) {
         int y = 96 + r * 84;
         k_text(p->im, 40, y + 28, label[r], k_font(22, true), TEXT, "ls");
@@ -227,7 +227,16 @@ static void draw_display(kpg *p, const int bright[2], const kconf *dev)
             chip(p, x0, y, x0 + 122, y + 52, s, bright[r] == v, (r ? W_NIGHT : W_DAY) + i);
         }
     }
-    k_text(p->im, KIT_W / 2, 300, "every app shares these", k_font(16, false), FAINT, "mm");
+    int below = 300;
+    if (kp_has_room_light()) {                               /* (night, and how bright, from the room's light: the camera) */
+        panel(p, 20, 272, 780, 352);
+        k_text(p->im, 40, 306, "Night and brightness", k_font(22, true), TEXT, "ls");
+        k_text(p->im, 40, 328, "by the room: the camera (no picture is kept)", k_font(15, false), FAINT, "ls");
+        chip(p, 420, 286, 594, 338, "By the clock", !room, W_BY_CLOCK);
+        chip(p, 604, 286, 766, 338, "By the room", room, W_BY_ROOM);
+        below = 378;
+    }
+    k_text(p->im, KIT_W / 2, below, "every app shares these", k_font(16, false), FAINT, "mm");
     button(p, 24, 404, 224, 458, "\xE2\x80\xB9 Back", false, W_BACK);
 }
 
@@ -259,10 +268,11 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
     char zone[48]; snprintf(zone, sizeof zone, "%s", kp_zone()[0] ? kp_zone() : "Etc/UTC");
     const int was[2] = { atoi(k_conf_get(&dev, "DAY_BRIGHTNESS", "100")), atoi(k_conf_get(&dev, "NIGHT_BRIGHTNESS", "25")) };
     int bright[2] = { closest(DAY_CHOICES, was[0]), closest(NIGHT_CHOICES, was[1]) };
+    const bool room_was = !strcmp(k_conf_get(&dev, "ROOM_LIGHT", "off"), "on"); bool room = room_was;
     int page = 0;                                             /* 0 the main one, 1 Display, 2 the zones */
     for (;;) {
         p->n = 0;
-        if (page == 0) draw_main(p, &c, zone); else if (page == 1) draw_display(p, bright, &dev); else draw_zones(p, zone);
+        if (page == 0) draw_main(p, &c, zone); else if (page == 1) draw_display(p, bright, &dev, room); else draw_zones(p, zone);
         int w = tap(p, show);
         if (w >= W_SPIN && w < W_SPIN + 12) { int col = (w - W_SPIN) / 2; spin(&c, col, (w - W_SPIN) % 2 ? -1 : 1); }
         else if (w >= W_DAY && w < W_DAY + 4) { bright[0] = DAY_CHOICES[w - W_DAY]; kp_backlight(bright[0]); }
@@ -275,6 +285,7 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
                 c.v[0] = t.mon; c.v[1] = t.mday; c.v[2] = t.year; c.v[3] = t.hour % 12 ? t.hour % 12 : 12; c.v[4] = t.min; c.v[5] = t.hour >= 12;
             }
         }
+        else if (w == W_BY_CLOCK || w == W_BY_ROOM) room = w == W_BY_ROOM;
         else if (w == W_DISPLAY) page = 1;
         else if (w == W_ZONE) page = 2;
         else if (w == W_MORE) k_device_more.open(screen, show, accent, accent_text);
@@ -293,24 +304,25 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
             char s[8];
             if (bright[0] != was[0]) { snprintf(s, sizeof s, "%d", bright[0]); k_conf_set(&dev, "../device.conf", "DAY_BRIGHTNESS", s); }
             if (bright[1] != was[1]) { snprintf(s, sizeof s, "%d", bright[1]); k_conf_set(&dev, "../device.conf", "NIGHT_BRIGHTNESS", s); }
+            if (room != room_was) k_conf_set(&dev, "../device.conf", "ROOM_LIGHT", room ? "on" : "off");
             break;
         }
         else break;                                           /* (Cancel, or a minute untouched) */
     }
     k_conf_read(&dev, "../device.conf");                     /* (the backlight as saved: day or night) */
-    bool dim = k_is_night(&dev, k_wall());
-    kp_backlight(atoi(k_conf_get(&dev, dim ? "NIGHT_BRIGHTNESS" : "DAY_BRIGHTNESS", dim ? "25" : "100")));
+    kp_backlight(k_brightness(&dev, k_wall(), atoi(k_conf_get(&dev, "DAY_BRIGHTNESS", "100")), atoi(k_conf_get(&dev, "NIGHT_BRIGHTNESS", "25"))));
 }
 
 /* ================================================================ Apps */
 #define ICON_W 240
 #define ICON_H 144
-enum { A_BACK = 1, A_MORE, A_APP = 100 };
+enum { A_BACK = 1, A_MORE, A_UPDATES, A_APP = 100 };
 
 static void draw_apps(kpg *p, const kpapp *apps, int n, int first, const char *cur, uint32_t *icon)
 {
     title(p, "Apps");
     button(p, 646, 18, 776, 64, "\xE2\x80\xB9 Back", false, A_BACK);
+    if (kp_updates_page(p->im, NULL, 0, 0, false)) button(p, 466, 18, 630, 64, "Updates \xE2\x80\xBA", false, A_UPDATES);   /* (where the frames' Get apps is) */
     int shown = n - first < 6 ? n - first : 6, pages = (n + 5) / 6;
     if (pages > 1) { char s[32]; snprintf(s, sizeof s, "More  %d/%d", first / 6 + 1, pages); button(p, 24, 18, 174, 64, s, false, A_MORE); }
     const int gap = 20, x0 = (KIT_W - 3 * ICON_W - 2 * gap) / 2, top = shown > 3 ? 92 : (KIT_H - ICON_H) / 2 - 10;
@@ -341,6 +353,7 @@ void k_apps_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t acc
         draw_apps(p, apps, n, first, cur, icon);
         int w = tap(p, show);
         if (w == A_MORE) { first = first + 6 < n ? first + 6 : 0; continue; }
+        if (w == A_UPDATES) { kp_updates_page(screen, show, accent, accent_text, true); continue; }
         if (w >= A_APP && w < A_APP + n && strcmp(apps[w - A_APP].id, cur)) {
             const kpapp *a = &apps[w - A_APP];
             k_rrect_blend(screen, KIT_W / 2 - 230, KIT_H / 2 - 50, KIT_W / 2 + 230, KIT_H / 2 + 50, 18, 0x080E1Eu, 240);

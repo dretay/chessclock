@@ -11,6 +11,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "assets.h"
+#include "apps.h"
 #include "assets_id.h"
 #include "kit_port.h"
 #include "port.h"
@@ -26,7 +27,6 @@
 #define CATALOG "https://github.com/dretay/chessclock/releases/download/catalog/catalog.json"
 #define TRYING "../trying"                        /* NVS: the version just installed, until it's known how it went */
 #define SKIP "../skip"                            /* one that didn't work */
-#define PICTURES "../pictures"                    /* "ID SIZE URL": the ones a new firmware needs */
 
 extern const char keys[] asm("_binary_trusted_keys_start");
 const char *release_keys(void) { return keys; }
@@ -89,21 +89,18 @@ static bool look(void)                            /* is there a newer one? */
 }
 static void install(void)
 {
-    char err[100] = "", have[65], need[560];
+    char err[100] = "";
     set(UPD_LOADING, NULL);
     printf("update: installing %s\n", found.version);
-    assets_id(have);
-    const bool other = strcmp(have, found.pics_id) != 0;
-    const int n = snprintf(need, sizeof need, "%s %lld %s", found.pics_id, found.pics_size, found.pics_url);
-    /* (both noted before the slot's changed: without it, they mean nothing) */
-    if (!store_save(TRYING, found.version, (int)strlen(found.version)) || !store_save(PICTURES, need, other ? n : 0)) snprintf(err, sizeof err, "couldn't save what's being done");
+    /* (noted before the slot's changed: without it, it means nothing. Its pictures: it fetches its own, as for another app) */
+    if (!store_save(TRYING, found.version, (int)strlen(found.version))) snprintf(err, sizeof err, "couldn't save what's being done");
     else if (release_install(&found, BOARD, percent, err, sizeof err)) {
         set(UPD_RESTARTS, NULL);
         printf("update: the board restarts, into %s\n", found.version);
         vTaskDelay(pdMS_TO_TICKS(1500));
         esp_restart();
     }
-    store_save(TRYING, NULL, 0); store_save(PICTURES, NULL, 0);
+    store_save(TRYING, NULL, 0);
     printf("update: %s\n", err);
     set(UPD_FAILED, err);
 }
@@ -130,20 +127,43 @@ static void settle(void)
     printf("update: %s works: kept\n", st.version);
     set(UPD_IDLE, NULL);
 }
+/* ---- the pictures: only the chosen app's are on the board (tools/make_assets.py: one pack each, with every app's icon) */
+static int pack_of(const char *id) { for (size_t i = 0; i < sizeof PACKS / sizeof *PACKS; i++) if (!strcmp(PACKS[i].app, id)) return (int)i; return -1; }
+static const char *installed(void)        /* whose pictures are in flash: an app's, "*" every app's, NULL none of this build's */
+{
+    char have[65]; assets_id(have);
+    if (!strcmp(have, ASSETS_ID)) return "*";
+    for (size_t i = 0; i < sizeof PACKS / sizeof *PACKS; i++) if (!strcmp(have, PACKS[i].id)) return PACKS[i].app;
+    return NULL;
+}
+const char *update_installed(void) { const char *a = installed(); return a && strcmp(a, "*") ? a : NULL; }
+/* where they are: PACKS_URL (device.conf: a folder, as tools/serve_pictures.sh's), else the catalog's entry for them; they're
+   checked against the id this firmware has for them, so they can come from anywhere */
+static bool pack_url(int k, char *url, int cap, char *err, int err_size)
+{
+    static kconf c; k_conf_read(&c, "../device.conf");
+    const char *base = k_conf_get(&c, "PACKS_URL", "");
+    long long size;
+    if (!*base) return release_pack(catalog, PACKS[k].id, url, cap, &size, err, err_size);
+    snprintf(url, (size_t)cap, "%s%spictures-esp32p4-%s-%.12s.bin", base, base[strlen(base) - 1] == '/' ? "" : "/", PACKS[k].app, PACKS[k].id);
+    return true;
+}
 static void fetch_pictures(void)
 {
-    char need[560], id[65], url[400], err[100]; long long size;
-    if (!recall(PICTURES, need, sizeof need) || sscanf(need, "%64s %lld %399s", id, &size, url) != 3) { unfinished = false; return; }
+    char url[400], err[100];
+    const int k = pack_of(app->id);
+    if (k < 0) { unfinished = false; return; }
+    printf("update: %s's pictures aren't here: fetching them (%ld KB)\n", app->id, PACKS[k].size / 1024);
     for (;;) {
         set(UPD_PICTURES, st.why);
         snprintf(err, sizeof err, "Waiting for WiFi");
-        if (wifi_online() && release_pictures(id, url, size, percent, err, sizeof err)) break;
-        printf("update: the pictures: %s\n", err);
+        if (wifi_online() && pack_url(k, url, sizeof url, err, sizeof err) && release_pictures(PACKS[k].id, url, PACKS[k].size, percent, err, sizeof err)) break;
+        static char said[100];
+        if (strcmp(said, err)) printf("update: the pictures: %s\n", strcpy(said, err));      /* (each reason once) */
         xSemaphoreTake(lock, portMAX_DELAY); snprintf(st.why, sizeof st.why, "%s", err); xSemaphoreGive(lock);
         vTaskDelay(pdMS_TO_TICKS(wifi_online() ? 20000 : 2000));
     }
-    store_save(PICTURES, NULL, 0);
-    printf("update: the pictures are there: the board restarts\n");
+    printf("update: %s's pictures are there: the board restarts\n", app->id);
     vTaskDelay(pdMS_TO_TICKS(200));
     esp_restart();
 }
@@ -176,17 +196,16 @@ void update_begin(bool on, const char *url)
     pics = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, 0x40, "assets");
     esp_ota_img_states_t s;
     pending = esp_ota_get_state_partition(esp_ota_get_running_partition(), &s) == ESP_OK && s == ESP_OTA_IMG_PENDING_VERIFY;
-    char was[33], need[560], have[65];
+    char was[33];
     if (recall(TRYING, was, sizeof was) && !pending) {
         if (strcmp(was, st.version)) { printf("update: %s didn't work: it won't be tried again by itself\n", was); store_save(SKIP, was, (int)strlen(was)); }
         store_save(TRYING, NULL, 0);
     }
-    assets_id(have);
-    if (recall(PICTURES, need, sizeof need)) {
-        if (!strncmp(need, ASSETS_ID, 64) && strcmp(have, ASSETS_ID)) unfinished = true;
-        else store_save(PICTURES, NULL, 0);                    /* (there already, or another firmware's) */
-    }
-    printf("update: firmware %s (%s)%s\n", st.version, BOARD, strcmp(have, ASSETS_ID) && !unfinished ? ": THE ASSETS IN FLASH ARE ANOTHER BUILD'S (tools/flash.sh without --app)" : "");
+    const char *in = installed(); char have[65]; assets_id(have);
+    const int k = pack_of(app->id);
+    /* (by id: apps with no pictures of their own have the same pictures, the icons) */
+    unfinished = !in || (strcmp(in, "*") && k >= 0 && strcmp(have, PACKS[k].id));
+    printf("update: firmware %s (%s); the pictures in flash: %s\n", st.version, BOARD, !in ? "none of this build's" : !strcmp(in, "*") ? "every app's" : in);
     /* (in internal RAM: it writes to flash) */
     xTaskCreatePinnedToCore(run, "update", 14 * 1024, NULL, 2, &task, 1);
 }

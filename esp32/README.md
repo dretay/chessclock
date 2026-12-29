@@ -19,7 +19,7 @@ The apps are the same C as on the frame (`kit/`, `apps/*/c/`, `apps/countdown/c/
 
 | MagicBand+ | the fireworks' cues, over Bluetooth |
 | Remote | the screen in a browser, presses on it, and the Mac previewer's live controls |
-| Updates | by itself at night, or Device > WiFi > Updates |
+| Updates | by itself at night, or Settings > Apps > Updates |
 
 There's no Get apps: the apps are part of the firmware, so a new one comes with an update. No sound (no app makes any yet).
 
@@ -48,6 +48,27 @@ frame keeps only its hash.) `Forget` removes it from the settings, though flash 
 The C6 runs its own firmware, ESP-Hosted's, which comes on it from the factory. The version it has is in the log at the
 start (`wifi: the C6's firmware is ...`). If it doesn't answer, everything else still works.
 
+## The first start
+
+It asks for five targets to be touched (the touch screen's calibration, kept in NVS), then for a network (Back skips it).
+The command `calibrate` asks again. Without one, the first board's is used: the touch controller's axes turned out to be
+the screen's, not swapped as the driver this was taken from says.
+
+## The room's light
+
+Device settings > Display > Night and brightness: **By the room** sets the night (dim, for the apps that change at night)
+and the brightness from the camera, instead of the clock's night hours. Off at first. While it's on, the camera is started
+every 20 seconds for about a second; the pictures are only added up (exposure and gain moved until it's mid-grey: the
+sensor has no exposure control of its own), never kept or sent, and the web remote has nothing of it. Not asked for 3
+minutes, it stays off. Without a reading (no camera, not measured yet) it's the clock's.
+
+What dark and bright are was measured on the first board (`kit/kit.c`, ROOM_*): all the lights on +3.6 stops, a dim room
+-0.4, a finger over it -2.0, the lights off -2.8. Night is below -1.8, day again above -1.0, each only once it's lasted 2
+minutes; the brightness goes from the night's at -2.5 to the day's at +2.5. The commands `light` (and measuring, for 3
+minutes) and `light grid` (the next picture as 16 x 9 numbers) show what it sees.
+
+The camera's driver (`components/ov02c10`) is Guition's, Apache-2.0: see its README.
+
 ## The web remote and the Mac's controls
 
 `http://ADDRESS/` (its address is on the WiFi page) shows the screen, and clicks on it are touches. **Anyone on the same
@@ -69,8 +90,20 @@ The firmware is in flash twice. An update goes to the copy that isn't running, a
 keys: `trusted.keys`), and is tried: it's kept once it has run for a minute and reached the catalog. If it crashes first, or
 hasn't in 10 minutes, the old one is back and that version isn't installed by itself again.
 
-The pictures are there only once. If the new firmware needs others, it fetches them before it shows any app ("Finishing the
-update"). Turned off then, it goes on at the next start, but **it needs WiFi to finish**.
+## One app's pictures at a time
+
+Only the chosen app's pictures are on the board (with every app's icon, for the Apps page). Choosing another restarts
+the board into "Getting the pictures": its pictures are fetched over WiFi (the cruise's, the largest, take about half a
+minute), checked against the ids the firmware was built knowing, and then it starts. The same happens after an update,
+whose pictures may have changed. Turned off part way, it goes on at the next start; with no WiFi there, the page offers
+the app whose pictures are still there.
+
+They come from the catalog (`"pictures"`, by id, every one ever published), or from `PACKS_URL` in `device.conf`. Before
+anything is published, serve them from the Mac:
+
+```sh
+tools/serve_pictures.sh                 # then, in tools/log.sh: pictures http://THE_MAC:8765/   (pictures off: the catalog)
+```
 
 To publish one: a higher number in `VERSION`, both builds, then
 
@@ -102,7 +135,7 @@ On the Mac: Apple's `container`, with the `espressif/idf:v6.1` image, and `uv`. 
 
 ```sh
 tools/build.sh v3        # or v1: the firmware and the assets  -> build-v3/
-tools/flash.sh           # both, over USB (--app: the firmware only)
+tools/flash.sh           # both, over USB (--app: the firmware only; PICTURES=castle: whose, the cruise's if not)
 tools/log.sh             # the log, and commands (Ctrl-] ends it)
 ```
 
@@ -121,6 +154,11 @@ Commands, typed into the log:
 | `now 2026-12-24 18:30` | set the clock, local time |
 | `hold`, `tap X Y` | a press held, for Settings; a tap (in 800x480) |
 | `wifi` | how the WiFi is; `wifi NAME<tab>PASSWORD` joins, `wifi forget` forgets |
+| `touch` | what the touch controller says, and where |
+| `light`, `light grid` | the room's light, from the camera (above) |
+| `detail on`, `detail off` | a countdown scene's detail at the panel's size, or as it was (Sharper scenes) |
+| `pictures URL`, `pictures off` | where another app's pictures come from: a folder (`tools/serve_pictures.sh`), or the catalog |
+| `calibrate` | the touch screen calibrated again (the board restarts) |
 | `update` | look for a newer version; again: install it |
 | `web off`, `web on` | the web remote |
 | `c6 update` | the C6's firmware (above) |
@@ -161,11 +199,12 @@ In this order, as each step needs the one before:
 * **Apps** (`apps.cmake`): each is linked into one object with only its `main` visible, as they share names. Their
   variables are in PSRAM. One runs at a time; changing it restarts the chip.
 * **Assets** (`tools/make_assets.py`, `main/assets.c`): the scenes, the apps' pictures and icons, compressed, in their own
-  flash partition, unpacked into PSRAM when an app wants them. The fleet map's tiles are JPEGs (7 MB otherwise).
+  flash partition, unpacked into PSRAM when an app wants them. The fleet map's tiles are JPEGs (7 MB otherwise). One app's
+  are there at a time (`build-v3/packs/APP.bin`); `assets.bin` has them all, for the checks on the Mac.
 * **WiFi** (`main/wifi.c`) has a task of its own: the app never waits for it. `main/wifi_page.c` is its page.
 * **Bluetooth** (`main/band.c`): an advertisement is six commands to the C6's controller, so there's no Bluetooth stack.
 * **Updates**: `main/release.c` is what to trust and where it goes (the same code on the Mac, for `tools/check_update.sh`),
-  `main/update.c` when, and the flash. The firmware is built knowing which assets are its own (`assets_id.h`).
+  `main/update.c` when, and the flash. The firmware is built knowing every app's pictures' id (`assets_id.h`).
 * **The screens' data**: `apps/countdown/c/fetch.c` does in C what the frame's Python does (`parks/waits.py`,
   `weather/fetch.py`, `ships/fetch.py`): change both. `main/fetching.c` runs it, and keeps the weather and the ships'
   schedules in NVS too, so they're there after a power cut.
@@ -176,10 +215,21 @@ In this order, as each step needs the one before:
 | `0x10000` | settings, the screens' data (nvs) | |
 | `0x80000` | the touch controller's firmware | |
 | `0x90000`, `0x410000` | firmware, twice, 3.5 MB each | 3.3 MB |
-| `0x790000` | assets, 8.4 MB | 8.2 MB |
+| `0x790000` | one app's pictures, 8.4 MB | 2.1 MB at most (the cruise's) |
 
-It's nearly full: another countdown app is about 700 KB of assets, so something would have to shrink first. The scenes'
-pictures are JPEGs (quality 90); their cards and the apps' pictures aren't.
+With only one app's pictures there, an app has room for about four times what the cruise has now.
+
+## Sharper scenes
+
+The scene engine draws at 800x480 (its effects, water, cards), and the panel shows that 1.6 times the size. A countdown
+app's scene also has its detail at the panel's 1280x768 (`detail.jpg`, from `tools/themegen/detail.py`: the scene made
+again from its photo at that size, and how much brighter or darker each panel pixel is than the enlarged plate). `frame.c`
+puts it on wherever a pixel is the plain background (the engine's `vfx_base`), not water, mixed for the time of day
+(`countdown_port.c`). The windows' light too: the engine adds it to whole 800x480 pixels, so `light.jpg` says where it
+goes at the panel's size (the glass, not the frames), and `frame.c` puts the light (the background less the engine's
+`vfx_unlit`) there. The plates are dithered into RGB565 as they're loaded, or a night sky is bands. About 300 to 400 KB
+of pictures an app; it costs next to nothing to draw, as only tiles that really
+changed are drawn now. `detail off` in the log shows the scene as it was, to compare. The scenes' pictures are JPEGs (quality 90); their cards and the apps' pictures aren't.
 
 ## Checking without a board
 

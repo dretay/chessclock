@@ -1,7 +1,7 @@
 /* Updates (main/release.c) on this Mac, the flash two files:
  *   update find CATALOG_URL BOARD              what it has for it
- *   update install CATALOG_URL BOARD DIR       DIR/slot.bin, and DIR/pics.bin in place of what's there (CUT=N: the power goes
- *                                              after N sectors of the pictures)
+ *   update install CATALOG_URL BOARD DIR ID    DIR/slot.bin, and DIR/pics.bin: the pictures with that id (an app's pack,
+ *                                              build-v3/assets_id.h), over what's there (CUT=N: the power goes after N sectors)
  *   update valid PICS                          whether the pictures in that file would be used, and their id
  *   update band CUE [preview]                  the advertisement, in hex
  * KEYS: the trusted keys' file. */
@@ -57,8 +57,11 @@ int main(int argc, char **argv)
     dir = argv[4];
     if (getenv("CUT")) cut = atoi(getenv("CUT"));
     if (!release_install(&r, argv[3], NULL, err, sizeof err)) { printf("no: %s\n", err); return 1; }
+    if (argc < 6) return 2;
+    char url[400]; long long size;
+    if (!release_pack(argv[2], argv[5], url, sizeof url, &size, err, sizeof err)) { printf("no: %s\n", err); return 1; }
     pics = in_dir("pics.bin", "r+b");
-    const bool ok = release_pictures(r.pics_id, r.pics_url, r.pics_size, NULL, err, sizeof err);
+    const bool ok = release_pictures(argv[5], url, size, NULL, err, sizeof err);
     fclose(pics);
     printf("%s\n", ok ? "installed" : err);
     return !ok;

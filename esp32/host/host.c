@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/time.h>
@@ -31,6 +32,9 @@ static void fail(const char *what) { fprintf(stderr, "%s: %s (frame %d)\n", app-
 
 static void check(void)                       /* the frame, scaled whole, against the buffer just drawn a change at a time */
 {
+    frame_layers l; int plain = 0, lights = 0;
+    frame_detail_now(&l);
+    const uint16_t *bg = l.bg; const uint8_t *water = l.water, *detail = l.detail;
     /* (scaled here by its definition, not by frame.c: each of the panel's pixels from the four around it) */
     for (int Y = 0; Y < 768; Y++)
         for (int X = 0; X < 1280; X++) {
@@ -39,13 +43,35 @@ static void check(void)                       /* the frame, scaled whole, agains
 #define AT(x, y) frame_px[((y) < 0 ? 0 : (y) > 479 ? 479 : (y)) * 800 + ((x) < 0 ? 0 : (x) > 799 ? 799 : (x))]
             const uint16_t p = fb[back][flip ? (1279 - X) * 800 + Y + 16 : X * 800 + 799 - 16 - Y];
             const int sh[3] = { 11, 5, 0 }, m[3] = { 31, 63, 31 };
+            /* (the plain background, not water, where there's detail: the frame's pixel nearest, then times the detail) */
+            const int nx = (10 * X + 5) / 16, ny = (10 * Y + 5) / 16, mul = detail && AT(nx, ny) == bg[ny * 800 + nx] && !(water && water[ny * 800 + nx]) ? detail[Y * 1280 + X] : 0;
+            plain += mul > 0;
+            /* (and the windows' light: in a tile, the panel's eight by eight, with any plain pixel lit, the light (the frame
+               less the unlit, scaled the same) is times the light's own map, and the detail's only on the unlit) */
+            bool lit = false;
+            for (int r = 0; mul && l.unlit && r < 5 && !lit; r++)
+                for (int c = 0; c < 5; c++) {
+                    const int i = (Y / 8 * 5 + r) * 800 + X / 8 * 5 + c;
+                    lit |= frame_px[i] == bg[i] && !(water && water[i]) && frame_px[i] != l.unlit[i];
+                }
+            lights += lit;
             for (int c = 0; c < 3; c++) {
 #define C(x, y) (AT(x, y) >> sh[c] & m[c])
+#define CU(x, y) (l.unlit[((y) < 0 ? 0 : (y) > 479 ? 479 : (y)) * 800 + ((x) < 0 ? 0 : (x) > 799 ? 799 : (x))] >> sh[c] & m[c])
                 const int top = (C(x0, y0) * (32 - u) + C(x0 + 1, y0) * u) >> 5, low = (C(x0, y0 + 1) * (32 - u) + C(x0 + 1, y0 + 1) * u) >> 5;
-                if ((p >> sh[c] & m[c]) != (top * (32 - v) + low * v) >> 5) { fprintf(stderr, "at %d,%d: ", X, Y); fail("the panel isn't the app's frame"); }
+                int want = mul ? ((top * (32 - v) + low * v) * mul + 1024) >> 11 : (top * (32 - v) + low * v) >> 5;
+                if (lit) {
+                    const int ut = (CU(x0, y0) * (32 - u) + CU(x0 + 1, y0) * u) >> 5, ul = (CU(x0, y0 + 1) * (32 - u) + CU(x0 + 1, y0 + 1) * u) >> 5;
+                    const int vv = top * (32 - v) + low * v, uu = ut * (32 - v) + ul * v;
+                    want = (uu * mul + (vv > uu ? vv - uu : 0) * l.light[Y * 1280 + X] + 1024) >> 11;
+                }
+                want = want > m[c] ? m[c] : want;
+                if ((p >> sh[c] & m[c]) != want) { fprintf(stderr, "at %d,%d: ", X, Y); fail("the panel isn't the app's frame"); }
             }
         }
     checks++;
+    if (detail && !plain) fail("there's detail, but none of the panel is the plain background");
+    if (getenv("LIGHTS_SEEN")) fprintf(stderr, "checked: %d of the panel's pixels with the windows' light at its size\n", lights);
 }
 static void touches(void)
 {
@@ -94,7 +120,7 @@ void kp_present(void)
 }
 /* time goes by as it's slept, a little with each frame: the same every run */
 double kp_mono(void) { return at; }
-double kp_utc(void) { return T0 + at; }
+double kp_utc(void) { static double h = -1; if (h < 0) h = getenv("HOURS") ? atof(getenv("HOURS")) : 0; return T0 + h * 3600 + at; }   /* (HOURS: later) */
 void kp_sleep(double s)
 {
     if (!pthread_main_np()) { struct timespec t = { (time_t)s, (long)((s - (time_t)s) * 1e9) }; nanosleep(&t, NULL); return; }   /* (an app's thread) */
@@ -146,7 +172,7 @@ int wifi_networks(wifi_net_t *out, int max)
 }
 void wifi_join(const char *ssid, const char *pw) { snprintf(joined, sizeof joined, "%s", ssid); joined_at = at; refused = !strcmp(pw, "wrongwrong"); printf("joins %s with '%s'\n", ssid, pw); }
 void wifi_forget(void) { joined[0] = 0; }
-/* pretend updates: UPDATE=1.2.3 is the version there is; UNFINISHED=1: its pictures are still to come */
+/* pretend updates: UPDATE=1.2.3 is the version there is; UNFINISHED=1: the app's pictures are still to come (INSTALLED: whose are) */
 static double upd_at = -1; static int upd_step; static bool upd_auto = true;
 static upd_status_t upd(void)
 {
@@ -163,6 +189,7 @@ void update_install(void) { upd_step = 2; upd_at = at; printf("installs %s\n", g
 void update_auto(bool on) { upd_auto = on; }
 bool update_is_auto(void) { return upd_auto; }
 bool update_unfinished(void) { return getenv("UNFINISHED") != NULL; }
+const char *update_installed(void) { const char *v = getenv("INSTALLED"); return v && *v ? v : NULL; }   /* (pretend: the app whose pictures are there) */
 void port_set_device(const char *key, const char *value) { printf("device: %s=%s\n", key, value); }
 void band_cue(const char *cue, const char *slot) { printf("band: %s, %s\n", cue, slot ? slot : "a burst"); }
 void band_preview(const char *cue) { printf("band: preview of %s\n", cue ? cue : "none"); }
@@ -175,6 +202,15 @@ void kp_start(void) {}
 bool kp_rotated(void) { return false; }
 void kp_backlight(int p) {}
 bool kp_has_backlight(void) { return true; }
+/* (not while a new firmware's pictures are still to come: that page is the one that's shown) */
+bool kp_updates_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text, bool open)
+{
+    if (update_unfinished()) return false;
+    if (open) update_page(screen, show, accent, accent_text);
+    return true;
+}
+bool kp_has_room_light(void) { return true; }
+float kp_room_light(void) { const char *v = getenv("ROOM_LIGHT"); return v && *v ? strtof(v, NULL) : NAN; }   /* (pretend: in stops) */
 void (*app_open_page)(const char *which);
 int kp_page(const char *which)
 {
@@ -207,7 +243,7 @@ int main(int argc, char **argv)
     if (argc < 4) return 2;
     for (int i = 0; i < NAPPS; i++) if (!strcmp(APPS[i].id, argv[1])) app = &APPS[i];
     if (!app) { fprintf(stderr, "no app %s\n", argv[1]); return 2; }
-    secs = atof(argv[2]); out = argv[3]; flip = getenv("FLIP") != NULL;
+    secs = atof(argv[2]); out = argv[3]; flip = getenv("FLIP") != NULL; frame_detail_off = getenv("NO_DETAIL") != NULL;   /* (NO_DETAIL: as the log's "detail off") */
     void *all = NULL; long n = 0;
     FILE *f = argc > 4 ? fopen(argv[4], "rb") : NULL;
     if (f) { fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); all = malloc((size_t)n); fread(all, 1, (size_t)n, f); fclose(f); }

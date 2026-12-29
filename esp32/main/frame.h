@@ -25,3 +25,17 @@ void frame_draw(uint16_t *fb, bool flip, int *y0, int *y1);
 const uint16_t *frame_shown(void);                      /* the frame as it was at the last frame_take */
 void frame_redraw(void);                                /* all of it with the next frame_take */
 void frame_touch(int px, int py, bool flip, int *x, int *y);     /* the panel's pixel, in the frame's */
+
+/* Sharper than the frame, the countdown's scene (countdown_port.c): where a frame pixel is exactly the background's (bg,
+   SCENE_W x SCENE_H) and isn't water (water, the same size, 0: not water; or NULL), its panel pixels are made brighter or
+   darker by detail (DETAIL_W x DETAIL_H, 64: as they are). And with unlit (the background without the windows' light)
+   and light (DETAIL_W x DETAIL_H, 64: as it is), the light (bg less unlit) is put where light says, the windows' glass,
+   and the detail only on what's under it. */
+#define DETAIL_W (SCENE_W * 8 / 5)
+#define DETAIL_H (SCENE_H * 8 / 5)
+typedef struct { const uint16_t *bg, *unlit; const uint8_t *water, *detail, *light; } frame_layers;
+void frame_detail(const frame_layers *l);               /* NULL, or no bg or detail: none */
+void frame_detail_now(frame_layers *l);                 /* (host.c's check) */
+void frame_redraw_detail(int y0, int y1);               /* its rows y0 to y1 (exclusive) changed */
+extern void (*frame_before)(void);                      /* called by frame_take, first */
+extern bool frame_detail_off;                           /* (the log's "detail off": to compare) */

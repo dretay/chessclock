@@ -61,7 +61,7 @@ static const kjson *obj(const kjson *o, const char *k) { const kjson *v = k_json
 /* ================================================================ settings */
 static kconf conf;
 static const char *DEVICE_KEYS[] = { "TOUCH_X_MIN", "TOUCH_X_MAX", "TOUCH_Y_MIN", "TOUCH_Y_MAX", "TOUCH_SWAP_XY", "DAY_BRIGHTNESS",
-                                     "NIGHT_BRIGHTNESS", "NIGHT_START", "NIGHT_END", "CPU_MHZ", "CATALOG_URL", "ROTATE" };
+                                     "NIGHT_BRIGHTNESS", "NIGHT_START", "NIGHT_END", "CPU_MHZ", "CATALOG_URL", "ROTATE", "ROOM_LIGHT" };
 /* countdown.conf the first time: the runtime's (apps/countdown/countdown.conf), then the app's defaults.conf's keys
    it lacks (as apps.settings_file, but for the settings from before apps and another app's, which the frame's Python
    has long since moved) */
@@ -402,7 +402,9 @@ static void update_backlight(double t)
     double now = kp_mono();
     if (now - bl_at < 0.25) return;
     double dt = now - bl_at; bl_at = now;
-    double target = is_night(t) ? st.night_bright : st.day_bright;
+    /* (by the room's light, unless it's a preview, or the Mac's controls have set the hour) */
+    double target = !sim && !live.hour_set && k_by_room(&conf) ? k_brightness(&conf, k_wall(), st.day_bright, st.night_bright)
+                  : is_night(t) ? st.night_bright : st.day_bright;
     if (bl_shown < 0) bl_shown = target;
     else { double step = 100.0 / 60 * fmin(dt, 1.0); bl_shown += fmax(-step, fmin(step, target - bl_shown)); }
     bl_percent = (int)nearbyint(bl_shown); apply_backlight();

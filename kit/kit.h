@@ -115,8 +115,11 @@ void k_conf_read(kconf *c, const char *name);    /* (a key twice: the later, as 
 const char *k_conf_get(const kconf *c, const char *key, const char *dflt);
 void k_conf_put(kconf *c, const char *key, const char *val);                     /* in memory only */
 void k_conf_set(kconf *c, const char *name, const char *key, const char *val);   /* and saved: that line only, the rest kept */
-/* the device's settings (night hours, brightness): night by NIGHT_START..NIGHT_END (21:00-7:00) */
+/* the device's settings (night hours, brightness): night by NIGHT_START..NIGHT_END (21:00-7:00), or, with ROOM_LIGHT=on
+   and a light sensor (kp_room_light), when the room is dark; the clock's again while there's no reading */
 bool k_is_night(const kconf *device, double wall);
+bool k_by_room(const kconf *device);              /* night and the brightness go by the room's light now */
+int k_brightness(const kconf *device, double wall, int day, int night);   /* the backlight: day's or night's, or by the room */
 
 /* ---------------------------------------------------------------- touch: presses made into taps and holds */
 typedef struct { int kind; int x, y, dx, dy; } kpress;                  /* kind: K_TAP, K_DRAG, K_HOLD */
@@ -148,6 +151,9 @@ void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t a
 void k_apps_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text);
 /* a page of the platform's own, one more row on Device settings (the ESP32-P4's WiFi); name NULL, as it starts: none */
 typedef struct { const char *name; void (*value)(char *out, int size); void (*open)(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text); } kpage;
+/* the port's: the board's own updates (the ESP32's: its firmware and pictures), a page opened from the Apps page where the
+   frames' "Get apps" is; false: none here (open false: only asks) */
+bool kp_updates_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text, bool open);
 extern kpage k_device_more;
 /* time zones, for a platform without zoneinfo: the frame's 18 (k_zone_name(0..k_zones()-1)), each's label ("US
    Eastern"), and the offset from UTC at a time (false: not one of them) */

@@ -11,6 +11,9 @@ void vfx_rotate(int on);                     /* the picture upside down */
 void vfx_dither(int on);
 void vfx_fade(int level);                    /* 0 black .. 256 the picture */
 void vfx_redraw(void);
+const void *vfx_base(int w[3]);              /* the background while it's under the picture, and the plates' weights; else NULL */
+const uint8_t *vfx_water_map(void);          /* W x H: 0 where it isn't water */
+const void *vfx_unlit(void);                 /* the background without the windows' light (only VACFX_MCU), or NULL */
 
 /* the scene: what theme.json says (vacation.py's App.__init__) */
 void vfx_scene(int hz, int s1x, int s1y, int s2x, int s2y, int smoke_scale_q8, int fw_scale_q8, int bx, int by, int sx, int sy,

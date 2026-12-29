@@ -104,7 +104,7 @@ static void bars(int x, int y, int n)
 }
 void wifi_page(kimg *screen, void (*present)(void), uint32_t accent, uint32_t accent_text)
 {
-    enum { BACK = 1, FORGET, AGAIN, MORE, UPDATES, PICK = 100 };
+    enum { BACK = 1, FORGET, AGAIN, MORE, PICK = 100 };
     static wifi_net_t nets[24];
     im = screen; show = present; gold = accent; gold_text = accent_text;
     int first = 0; char drawn[400] = "";
@@ -138,7 +138,6 @@ void wifi_page(kimg *screen, void (*present)(void), uint32_t accent, uint32_t ac
             }
             if (n < 1 && st != WIFI_BROKEN) k_text(im, 400, 230, n < 0 ? "Looking for networks\xE2\x80\xA6" : "No networks in range", k_font(22, false), FAINT, "mm");
             button(24, 410, 184, 464, "\xE2\x80\xB9 Back", BUTTON, BACK);
-            if (!update_unfinished()) button(600, 16, 776, 62, "Updates \xE2\x80\xBA", BUTTON, UPDATES);
             if (n > ROWS) button(204, 410, 364, 464, "More", BUTTON, MORE);
             if (n >= 0 && st != WIFI_BROKEN) button(384, 410, 564, 464, "Look again", BUTTON, AGAIN);
             if (ssid[0]) button(584, 410, 776, 464, "Forget", BUTTON, FORGET);
@@ -146,7 +145,6 @@ void wifi_page(kimg *screen, void (*present)(void), uint32_t accent, uint32_t ac
         }
         const int k = press(0.5);
         if (k == BACK) return;
-        if (k == UPDATES) { update_page(im, show, accent, accent_text); drawn[0] = 0; press(-1); }
         if (k == MORE) first = first + ROWS < n ? first + ROWS : 0;
         else if (k == AGAIN) { first = 0; wifi_scan(); }
         else if (k == FORGET) wifi_forget();

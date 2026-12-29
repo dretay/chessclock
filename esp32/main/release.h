@@ -7,13 +7,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-typedef struct { char version[33], url[400], sig[400]; long long size; char pics_id[65], pics_url[400]; long long pics_size; } release_t;
+typedef struct { char version[33], url[400], sig[400]; long long size; } release_t;
 
 /* the catalog's firmware for BOARD. False, and why: no answer, not signed, none for this board... */
 bool release_find(const char *catalog_url, const char *board, release_t *r, char *err, int err_size);
 int release_compare(const char *a, const char *b);      /* versions: < 0, 0, > 0 */
 /* downloads it into the other slot, checks it (the statement first), and has it start next time. Nothing's changed if false */
 bool release_install(const release_t *r, const char *board, void (*percent)(int), char *err, int err_size);
+/* where the pictures with that id are (the catalog's "pictures": {ID: {"app", "size", "url"}}, every one ever published:
+   a firmware asks for its own, however old) */
+bool release_pack(const char *catalog_url, const char *id, char *url, int url_size, long long *size, char *err, int err_size);
 /* the pictures over the ones there: from the first byte written until it's true, there are none that are valid */
 bool release_pictures(const char *id, const char *url, long long size, void (*percent)(int), char *err, int err_size);
 

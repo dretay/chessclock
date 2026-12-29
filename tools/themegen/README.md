@@ -10,6 +10,7 @@ Every app's scene is made the same way: from one daytime photo, in the previewer
 |---|---|
 | `photo_scene.py` | a photo into a scene: dusk and night graded from it, the sky found (the AI model, `segment.py`, or by colour), trials to compare, kept into the app; and everything the Scene Builder does to one (lights on a sphere, windows, water, effects, layout) |
 | `scene_pack.py WORK OUT` | a scene's work folder (`work/APP/`: `day.png`, `dusk.png`, `night.png`, `mask.png`, `windows.png`, `scene.json`...) into what the device loads (`apps/APP/scenes/NAME/`: raw and gzipped, so the board decodes no images): plates, mask, window light, twinkle lights, the cards, `theme.json` |
+| `detail.py APP...` | a scene's detail at the ESP32-P4 panel's 1280x768 (`detail.jpg`, beside its plates; `light.jpg`: where its windows' light goes at that size): made from its photo again, at that size; the board makes its plates that much sharper where nothing's drawn over them. Run it again whenever a scene's plates change |
 | `card_extras.py` | the cards' colon (the last day's HH:MM) and the glowing greeting text, used by `scene_pack.py` |
 | `segment.py` | what each pixel is (sky, water, building...), SegFormer in the AI environment (`tools/setup.sh --ai`) |
 | `app_icon.py`, `app_splash.py` | an app's icon and boot splash, from its scene |

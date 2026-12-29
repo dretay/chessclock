@@ -78,27 +78,43 @@ static bool text(const kjson *o, const char *key, char *out, size_t cap)
     const char *s = k_json_str(k_json_get(o, key), "");
     return *s && strlen(s) < cap && snprintf(out, cap, "%s", s) > 0;
 }
-bool release_find(const char *url, const char *board, release_t *r, char *err, int err_size)
+static kjson *signed_catalog(const char *url, char **text_out, char *err, int err_size)    /* NULL: why in err */
 {
-    char sig_url[420]; size_t n = 0, m = 0; statement_t st; bool ok = false;
-    memset(r, 0, sizeof *r);
+    char sig_url[420]; size_t n = 0, m = 0; statement_t st; kjson *j = NULL;
     snprintf(sig_url, sizeof sig_url, "%s.sig", url);
     char *cat = kp_http_get(url, AGENT, &n, err, err_size), *sig = cat ? kp_http_get(sig_url, AGENT, &m, err, err_size) : NULL;
     if (sig && statement(sig, m, &st, err, err_size)) {
         uint8_t h[64]; crypto_sha512(h, (const uint8_t *)cat, n);
         if (strcmp(st.id, "catalog") || (long long)n != st.size || memcmp(h, st.sha512, 64)) WHY("the catalog isn't the one that was signed");
-        else {
-            kjson *j = k_json_parse(cat);
-            const kjson *b = k_json_get(k_json_get(j, "bases"), board), *p = k_json_get(b, "pictures");
-            if (!j) WHY("the catalog is damaged");
-            else if (!b) WHY("nothing's been published for this board yet");
-            else if (!text(b, "version", r->version, sizeof r->version) || !text(b, "url", r->url, sizeof r->url) || !text(b, "sig", r->sig, sizeof r->sig)
-                     || !text(p, "id", r->pics_id, sizeof r->pics_id) || strlen(r->pics_id) != 64 || !text(p, "url", r->pics_url, sizeof r->pics_url)) WHY("the catalog's entry is incomplete");
-            else { r->size = (long long)k_json_num(k_json_get(b, "size"), 0); r->pics_size = (long long)k_json_num(k_json_get(p, "size"), 0); ok = true; }
-            k_json_free(j);
-        }
+        else if (!(j = k_json_parse(cat))) WHY("the catalog is damaged");
     }
-    free(cat); free(sig);
+    free(sig);
+    if (j) *text_out = cat; else free(cat);
+    return j;
+}
+bool release_find(const char *url, const char *board, release_t *r, char *err, int err_size)
+{
+    char *cat; bool ok = false;
+    memset(r, 0, sizeof *r);
+    kjson *j = signed_catalog(url, &cat, err, err_size);
+    if (!j) return false;
+    const kjson *b = k_json_get(k_json_get(j, "bases"), board);
+    if (!b) WHY("nothing's been published for this board yet");
+    else if (!text(b, "version", r->version, sizeof r->version) || !text(b, "url", r->url, sizeof r->url) || !text(b, "sig", r->sig, sizeof r->sig)) WHY("the catalog's entry is incomplete");
+    else { r->size = (long long)k_json_num(k_json_get(b, "size"), 0); ok = true; }
+    k_json_free(j); free(cat);
+    return ok;
+}
+bool release_pack(const char *catalog_url, const char *id, char *url, int url_size, long long *size, char *err, int err_size)
+{
+    char *cat; bool ok = false;
+    kjson *j = signed_catalog(catalog_url, &cat, err, err_size);
+    if (!j) return false;
+    const kjson *p = k_json_get(k_json_get(j, "pictures"), id);
+    if (!p) WHY("these pictures haven't been published");
+    else if (!text(p, "url", url, (size_t)url_size)) WHY("the catalog's entry is incomplete");
+    else { *size = (long long)k_json_num(k_json_get(p, "size"), 0); ok = true; }
+    k_json_free(j); free(cat);
     return ok;
 }
 
@@ -129,7 +145,6 @@ bool release_install(const release_t *r, const char *board, void (*percent)(int)
     if (!good) return false;
     if (strcmp(st.id, "base") || strcmp(st.kind, "base") || strcmp(st.board, board)) return WHY("it's for another board (%s)", st.board);
     if (strcmp(st.version, r->version)) return WHY("it's version %s, not %s", st.version, r->version);
-    if (r->pics_size > (long long)pics_room()) return WHY("its pictures don't fit");
     load_t *l = calloc(1, sizeof *l);
     if (!l) return WHY("no memory");
     l->size = st.size; l->percent = percent; l->shown = -1; crypto_sha512_init(&l->hash);

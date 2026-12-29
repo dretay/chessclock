@@ -2,7 +2,9 @@
  * assets in flash into PSRAM when it starts. vacfx.c is built as for the STM32 (VACFX_MCU, VFX_PIX16), with its header and
  * pack format (stm32/src/countdown/): it draws into the firmware's frame and says what changed.
  * The screens between countdowns: their data is fetched over WiFi (fetching.c), the cruise's map tiles are in the assets.
- * MagicBand+: band.c. The live controls: remote.c, over the network (web.c). */
+ * MagicBand+: band.c. The live controls: remote.c, over the network (web.c).
+ * Sharper than the engine's 800x480: the scene's detail at the panel's size (tools/themegen/detail.py), mixed here for the
+ * time of day as the engine mixes its plates, and put on the panel by frame.c where the picture is the plain background. */
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +21,7 @@
 #include "kit_port.h"
 #include "pack.h"
 #include "remote.h"
+#include "vacfx.h"
 #include "vacfx_mcu.h"
 #undef free
 #undef access
@@ -100,6 +103,40 @@ void cdp_cpu_mhz(int mhz) { (void)mhz; }
 void cdp_on_stop(void (*stop)(int)) { (void)stop; }
 const char *cdp_live_file(void) { return LIVE_FILE; }
 
+/* ---- the detail: day, dusk and night's side by side (RGB), and mixed, a band of rows a frame */
+static uint8_t *detail3, *detail, *light; static int mixed[3] = { -1, -1, -1 }, mix_row = DETAIL_H; static bool paused;
+static void detail_load(void)
+{
+    char name[40]; size_t n;
+    snprintf(name, sizeof name, "detail/%s", app->id);
+    detail3 = assets_have(name) ? assets_load(name, &n) : NULL;
+    if (detail3 && n == DETAIL_W * DETAIL_H * 3 && (detail = malloc(DETAIL_W * DETAIL_H))) memset(detail, 64, DETAIL_W * DETAIL_H);
+    else { free(detail3); detail3 = NULL; }
+    /* where the windows' light goes at the panel's size: one channel of three (a JPEG) */
+    snprintf(name, sizeof name, "light/%s", app->id);
+    uint8_t *rgb = detail && assets_have(name) ? assets_load(name, &n) : NULL;
+    if (rgb && n == DETAIL_W * DETAIL_H * 3 && (light = malloc(DETAIL_W * DETAIL_H)))
+        for (int i = 0; i < DETAIL_W * DETAIL_H; i++) light[i] = rgb[3 * i];
+    free(rgb);
+    printf("%s: %s%s\n", app->id, detail ? "its scene's detail at the panel's size" : "no detail for its scene: 800x480", light ? ", its windows' light too" : "");
+}
+static void detail_tick(void)
+{
+    int w[3]; const uint16_t *b = vfx_base(w);
+    if (!detail || paused || !b) { frame_detail(NULL); return; }
+    if (memcmp(w, mixed, sizeof w)) { memcpy(mixed, w, sizeof w); mix_row = 0; }
+    const frame_layers l = { b, vfx_unlit(), vfx_water_map(), detail, light };
+    frame_detail(&l);
+    if (mix_row < DETAIL_H) {
+        const int from = mix_row, end = mix_row + 96 < DETAIL_H ? mix_row + 96 : DETAIL_H;
+        for (; mix_row < end; mix_row++) {
+            const uint8_t *s = detail3 + mix_row * DETAIL_W * 3; uint8_t *d = detail + mix_row * DETAIL_W;
+            for (int x = 0; x < DETAIL_W; x++, s += 3) d[x] = (uint8_t)((s[0] * w[0] + s[1] * w[1] + s[2] * w[2] + 128) >> 8);
+        }
+        frame_redraw_detail(from, end);
+    }
+}
+
 /* Settings' Device and Apps: the kit's pages, over the countdown, whose picture is put back after. (Choosing an app doesn't
    come back: kp_run_app restarts.) */
 static kimg page_im;
@@ -115,12 +152,41 @@ static void open_page(const char *which)
     page_im = k_new(SCENE_W, SCENE_H);
     if (was && page_im.px) {
         memcpy(was, frame_px, size);
+        paused = true;
         (strcmp(which, "apps") ? k_device_page : k_apps_page)(&page_im, page_show, 0xE6C36Eu, 0x10141Eu);
+        paused = false;
         memcpy(frame_px, was, size);
         for (int y = 0; y < SCENE_H; y++) frame_mark(y, 0, SCENE_W - 1);
         kp_present();
     } else printf("no memory for the %s page\n", which);
     k_free(&page_im); free(was);
+}
+
+/* 8-bit RGB into RGB565, the error carried on to the pixels after (Floyd-Steinberg): the dark skies' few levels would
+   otherwise be bands (the engine's pictures are RGB565 here, and it blends them as they are). Measured against a 4x4
+   ordered dither, scaled as the panel does and blurred as the eye does: less left of the bands, and no beat with the 1.6. */
+static void dither565(uint16_t *to, const uint8_t *rgb, int w, int h)
+{
+    int16_t *e = calloc((size_t)(w + 2) * 3 * 2, sizeof *e);       /* this row's error and the next's (16ths), a pixel more each side */
+    if (!e) { for (int k = 0; k < w * h; k++) to[k] = (uint16_t)((rgb[3 * k] >> 3) << 11 | (rgb[3 * k + 1] >> 2) << 5 | rgb[3 * k + 2] >> 3); return; }
+    static const int bits[3] = { 5, 6, 5 };
+    for (int y = 0; y < h; y++) {
+        int16_t *cur = e + (y & 1) * (w + 2) * 3, *next = e + !(y & 1) * (w + 2) * 3;
+        memset(next, 0, (size_t)(w + 2) * 3 * sizeof *e);
+        for (int x = 0; x < w; x++) {
+            uint16_t p = 0;
+            for (int c = 0; c < 3; c++) {
+                const int max = (1 << bits[c]) - 1, v = rgb[(y * w + x) * 3 + c] * 16 + cur[(x + 1) * 3 + c];
+                int q = (v * max + 255 * 8) / (255 * 16); q = q < 0 ? 0 : q > max ? max : q;
+                const int err = v - q * 255 * 16 / max;                     /* (against what it shows as) */
+                cur[(x + 2) * 3 + c] += (int16_t)(err * 7 / 16);
+                next[x * 3 + c] += (int16_t)(err * 3 / 16); next[(x + 1) * 3 + c] += (int16_t)(err * 5 / 16); next[(x + 2) * 3 + c] += (int16_t)(err / 16);
+                p = (uint16_t)(p << bits[c] | q);
+            }
+            to[y * w + x] = p;
+        }
+    }
+    free(e);
 }
 
 /* its three big pictures, JPEGs beside it, into their places in the pack */
@@ -132,7 +198,7 @@ static bool plates(void)
         snprintf(name, sizeof name, "%s.rgb.gz", P[i]); uint16_t *to = vfx_mcu_find(name, &room);
         snprintf(name, sizeof name, "plate/%s/%s", app->id, P[i]); uint8_t *rgb = assets_load(name, &n);
         const bool ok = to && rgb && room == SCENE_W * SCENE_H * 2 && n == SCENE_W * SCENE_H * 3;
-        for (int k = 0; ok && k < SCENE_W * SCENE_H; k++) to[k] = (uint16_t)((rgb[3 * k] >> 3) << 11 | (rgb[3 * k + 1] >> 2) << 5 | rgb[3 * k + 2] >> 3);
+        if (ok) dither565(to, rgb, SCENE_W, SCENE_H);
         free(rgb);
         if (!ok) return false;
     }
@@ -158,5 +224,7 @@ int countdown_app_main(void)
         return 1;
     }
     app_open_page = open_page;
+    detail_load();
+    frame_before = detail_tick;
     return countdown_main();
 }

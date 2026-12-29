@@ -2,10 +2,11 @@
  * third_party/gsl3680.bin, tools/fetch_deps.sh, tools/flash.sh),
  * about a second, in the task here. Then it's read 60 times a second.
  *
- * Its registers, the start's order and the report's layout, with the sensor's size (14 x 26 electrodes, 64 steps each, its
- * axes the panel's swapped), are as chipguyhere's driver has them, measured on this board:
+ * Its registers, the start's order and the report's layout are as chipguyhere's driver has them, measured on this board
+ * (where a touch is, on this one, was measured again: calibrate.c):
  * github.com/chipguyhere/JC8012P4A1C_display (src/gsl3680_touch.cpp, MIT licence, (c) 2026 chipguyhere). */
 #include "touch.h"
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,6 +17,7 @@
 #include "freertos/task.h"
 #include "board.h"
 #include "frame.h"
+#include "store.h"
 
 #define PAGE (4 + 128)                    /* a page's number, its 32 words; 0xFFFFFFFF: after the last */
 static const uint8_t *fw, *fw_end;
@@ -23,6 +25,17 @@ static const uint8_t *fw, *fw_end;
 static i2c_master_dev_handle_t dev;
 static volatile uint32_t state;           /* bit 31 a finger down, x << 16, y: one word, so never half changed */
 static bool flipped;
+static volatile uint32_t raw;             /* the same, as the controller says it (the calibration's) */
+/* the calibration (calibrate.c): x = a[0] rx + a[1] ry + a[2], y likewise, in the frame's pixels, the right way up as it
+   was then (flip). Until there is one, the first board's (28 Dec 2026, the worst of five targets 3 px off): its axes
+   are the frame's, not swapped as chipguyhere's driver has them */
+typedef struct { uint32_t magic; float a[6]; uint32_t flip; } cal_t;
+#define CAL_MAGIC 0x31414354u                                     /* "TCA1" */
+#define CAL_FILE "../touchcal"
+static cal_t cal = { CAL_MAGIC, { 0.4798f, -0.0016f, 0.4f, 0.0001f, 0.5700f, -20.0f }, 0 };
+static const cal_t FIRST = { CAL_MAGIC, { 0.4798f, -0.0016f, 0.4f, 0.0001f, 0.5700f, -20.0f }, 0 };
+static volatile bool calibrated;
+static volatile uint32_t reads, fails; static uint8_t last[24]; static volatile int64_t last_good, last_raw;
 
 static bool put(uint8_t reg, const void *data, size_t n)
 {
@@ -81,25 +94,36 @@ static void touch_task(void *arg)
     for (;; ms(15)) {
         uint8_t d[24];
         const int64_t t = esp_timer_get_time();
-        if (get(0x80, d, sizeof d))
+        reads++;
+        const bool ok = get(0x80, d, sizeof d);
+        if (!ok) fails++;
+        else if (d[0]) { memcpy(last, d, sizeof d); last_raw = t; }      /* (for the command `touch`) */
+        if (ok)
             for (int i = 0; i < (d[0] > 5 ? 5 : d[0]); i++) {      /* the first finger with a place */
                 const uint8_t *p = d + 4 + 4 * i;
                 const int sy = p[0] | p[1] << 8, sx = p[2] | (p[3] & 0x0F) << 8;
                 if (sy & 0xF000) continue;                          /* (flagged: just landing, or lifting) */
-                int px = sy * PANEL_W / (14 * 64), py = PANEL_H - 1 - sx * PANEL_H / (26 * 64), x, y;
-                px = px >= PANEL_W ? PANEL_W - 1 : px; py = py < 0 ? 0 : py;
-                frame_touch(px, py, flipped, &x, &y);
+                int x, y;
+                {
+                    const float fx = cal.a[0] * sx + cal.a[1] * sy + cal.a[2], fy = cal.a[3] * sx + cal.a[4] * sy + cal.a[5];
+                    x = (int)lroundf(fx); y = (int)lroundf(fy);
+                    if (cal.flip != flipped) { x = SCENE_W - 1 - x; y = SCENE_H - 1 - y; }
+                    x = x < 0 ? 0 : x >= SCENE_W ? SCENE_W - 1 : x; y = y < 0 ? 0 : y >= SCENE_H ? SCENE_H - 1 : y;
+                }
                 state = 1u << 31 | (uint32_t)x << 16 | (uint32_t)y;
-                good = t;
+                raw = 1u << 31 | (uint32_t)sx << 16 | (uint32_t)sy;
+                good = t; last_good = t;
                 break;
             }
-        if (t - good > 60000) state = 0;                           /* (one report missed isn't a finger lifted) */
+        if (t - good > 60000) state = raw = 0;                           /* (one report missed isn't a finger lifted) */
     }
 }
 
 void touch_start(bool flip)
 {
     flipped = flip;
+    if (store_load(CAL_FILE, &cal, sizeof cal) == sizeof cal && cal.magic == CAL_MAGIC) calibrated = true;
+    printf("touch: %s\n", calibrated ? "calibrated" : "not calibrated yet");
     const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, 0x41, "touchfw"); const void *at; esp_partition_mmap_handle_t map;
     if (!p || esp_partition_mmap(p, 0, p->size, ESP_PARTITION_MMAP_DATA, &at, &map) != ESP_OK || !memcmp(at, "\xFF\xFF\xFF\xFF", 4)) { printf("touch: no firmware for it in flash (tools/flash.sh writes it)\n"); return; }
     fw = at; fw_end = fw + p->size;
@@ -107,6 +131,31 @@ void touch_start(bool flip)
     if (i2c_master_bus_add_device(board_i2c, &c, &dev) != ESP_OK) return;
     xTaskCreatePinnedToCore(touch_task, "touch", 4096, NULL, 5, NULL, 1);
 }
+void touch_report(void)
+{
+    const int64_t t = esp_timer_get_time(); const uint32_t s = state;
+    printf("touch: %s %u,%u; %u reads, %u failed; a finger %.1f s ago, flagged %.1f s ago; last report:", s >> 31 ? "DOWN" : "up", (unsigned)(s >> 16 & 0x7FFF), (unsigned)(s & 0xFFFF),
+           (unsigned)reads, (unsigned)fails, last_good ? (t - last_good) / 1e6 : -1, last_raw ? (t - last_raw) / 1e6 : -1);
+    for (int i = 0; i < 24; i++) printf(" %02x", last[i]);
+    printf("\n");
+}
+bool touch_raw(int *rx, int *ry)
+{
+    const uint32_t s = raw;
+    if (!(s >> 31)) return false;
+    *rx = s >> 16 & 0x7FFF; *ry = s & 0xFFFF;
+    return true;
+}
+bool touch_calibrated(void) { return calibrated; }
+void touch_set_calibration(const float a[6])
+{
+    calibrated = false;
+    if (!a) { cal = FIRST; return; }
+    cal.magic = CAL_MAGIC; memcpy(cal.a, a, sizeof cal.a); cal.flip = flipped;
+    calibrated = true;
+}
+void touch_save_calibration(void) { if (calibrated) store_save(CAL_FILE, &cal, sizeof cal); }
+void touch_forget_calibration(void) { calibrated = false; cal = FIRST; store_save(CAL_FILE, NULL, 0); }
 bool touch_read(int *x, int *y)
 {
     const uint32_t s = state;

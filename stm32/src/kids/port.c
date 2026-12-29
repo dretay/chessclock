@@ -14,6 +14,7 @@
  *   hold                   a press held 2.2 s in the middle of the screen (opens Settings)
  *   tap X Y                a tap at X, Y (800x480)
  *   stats                  the frame timings now */
+#include <math.h>
 #include <errno.h>
 #include <malloc.h>
 #include <stdbool.h>
@@ -169,6 +170,9 @@ int kp_load(const char *name, void *buf, int max) { return store_load(name, buf,
 bool kp_save(const char *name, const void *buf, int len) { return store_save(name, buf, len); }
 double kp_autosave(void) { return 600; }      /* (each save is flash written: every 10 minutes, not each minute) */
 void kp_backlight(int percent) { (void)percent; }
+bool kp_updates_page(kimg *s, void (*show)(void), uint32_t a, uint32_t at, bool open) { (void)s; (void)show; (void)a; (void)at; (void)open; return false; }
+bool kp_has_room_light(void) { return false; }
+float kp_room_light(void) { return NAN; }
 bool kp_has_backlight(void) { return false; }
 void kp_start(void) {}
 bool kp_rotated(void) { return false; }
