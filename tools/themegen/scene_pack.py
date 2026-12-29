@@ -268,6 +268,7 @@ def window_lights(glass, colour, thin=True, frame=None, groups=(), found=(), sof
 
 # ---- the cards: parchment, ink digits (cards.bin.gz, VFC1)
 CW, CH, SS = 138, 192, 3
+def card_size(): return CW * SS // 3, CH * SS // 3        # (SS 6: twice the size, for a bigger screen: cards_hi)
 PAPER, INK = (236, 224, 196), (58, 36, 22)
 
 
@@ -305,7 +306,7 @@ def card(digit):
     out = im.convert("RGBA")
     mask = Image.new("L", (w, h), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=14 * SS, fill=255)
     out.putalpha(mask)
-    return out.resize((CW, CH), Image.LANCZOS)
+    return out.resize(card_size(), Image.LANCZOS)
 
 
 def card_black(digit):
@@ -331,7 +332,7 @@ def card_black(digit):
     for x0 in (0, w - 4 * SS): d.rectangle([x0, mid - 7 * SS, x0 + 4 * SS, mid + 7 * SS], fill=(6, 6, 8, 255))
     mask = Image.new("L", (w, h), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], radius=14 * SS, fill=255)
     im.putalpha(mask)
-    return im.resize((CW, CH), Image.LANCZOS)
+    return im.resize(card_size(), Image.LANCZOS)
 
 
 SANS = os.path.join(REPO, "assets", "fonts", "BarlowCondensed-SemiBold.ttf")    # (Google Fonts, OFL: the departure board's)
@@ -387,7 +388,7 @@ def card_wood(digit):
     for x0 in (0, w - 4 * SS): d.rectangle([x0, mid - 7 * SS, x0 + 4 * SS, mid + 7 * SS], fill=(30, 18, 10))
     edge = Image.new("L", (w, h), 0); ImageDraw.Draw(edge).rounded_rectangle([0, 0, w - 1, h - 1], 8 * SS, outline=255, width=4 * SS)
     im = Image.composite(ImageChops.multiply(im, Image.new("RGB", (w, h), (170, 150, 135))), im, edge.filter(ImageFilter.GaussianBlur(3 * SS)))
-    return rounded(im, 8 * SS).resize((CW, CH), Image.LANCZOS)
+    return rounded(im, 8 * SS).resize(card_size(), Image.LANCZOS)
 
 
 def card_board(digit):
@@ -406,7 +407,7 @@ def card_board(digit):
     d.line([(0, mid + SS), (w, mid + SS)], fill=(58, 58, 62), width=max(1, SS // 3))
     d.line([(0, 0), (w, 0)], fill=(64, 64, 70), width=SS)
     for x0 in (2 * SS, w - 5 * SS): d.rectangle([x0, mid - 4 * SS, x0 + 3 * SS, mid + 4 * SS], fill=(92, 92, 98))   # (hinge pins)
-    return rounded(im, 6 * SS).resize((CW, CH), Image.LANCZOS)
+    return rounded(im, 6 * SS).resize(card_size(), Image.LANCZOS)
 
 
 DISNEY = os.path.join(REPO, "assets", "fonts", "NewWaltDisney.ttf")            # (the "New Walt Disney Font": the Disney cards')
@@ -441,7 +442,7 @@ def card_disney(digit):
     d.line([(0, mid + SS), (w, mid + SS)], fill=(78, 100, 170), width=max(1, SS // 3))
     d.line([(0, 0), (w, 0)], fill=(96, 120, 196), width=SS)
     for x0 in (2 * SS, w - 5 * SS): d.rectangle([x0, mid - 4 * SS, x0 + 3 * SS, mid + 4 * SS], fill=(214, 176, 96))
-    return rounded(im, 12 * SS).resize((CW, CH), Image.LANCZOS)
+    return rounded(im, 12 * SS).resize(card_size(), Image.LANCZOS)
 
 
 CARD_STYLES = {"parchment": card, "black": card_black, "wood": card_wood, "board": card_board, "disney": card_disney}   # (scene.json "card_style")
@@ -471,6 +472,20 @@ def cards_blob(greeting, style="parchment"):
     for img in (banner(greeting), card_extras.colon(CH)):
         blob += struct.pack("<HH", img.width, img.height) + premultiplied(img)
     return bytes(blob)
+
+
+def cards_hi(style="parchment", times=2):
+    """The ten cards `times` the size, one under another (RGBA, not premultiplied): for a screen that shows the scene
+    bigger than 800x480 (esp32/: detail.py writes them beside the scene)."""
+    global SS
+    was, SS = SS, 3 * times
+    try:
+        draw = CARD_STYLES.get(style, card)
+        cards = [draw(k) for k in range(10)]
+    finally: SS = was
+    out = Image.new("RGBA", (cards[0].width, cards[0].height * 10))
+    for k, c in enumerate(cards): out.paste(c, (0, k * c.height))
+    return out
 
 
 def water_into(work, out_dir):

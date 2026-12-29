@@ -24,7 +24,7 @@
 #include "board.h"
 #include "ov02c10.h"
 
-#define EVERY_MS 2000                 /* between measurements (the camera's on for a tenth of a second or so of it) */
+#define EVERY_MS 2000                /* between measurements (the camera's on for a tenth of a second or so of it) */
 #define TARGET 110                    /* the picture's mean brightness aimed at, of 255 */
 
 static esp_cam_sensor_device_t *cam;
@@ -80,7 +80,6 @@ static int mean(bool *from_isp)
 
 static void measure(void)
 {
-    if (esp_cam_ctlr_start(csi) != ESP_OK) { printf("light: the camera's interface didn't start\n"); return; }
     int on = 1; esp_cam_sensor_ioctl(cam, ESP_CAM_SENSOR_IOC_S_STREAM, &on);
     int m = -1; bool isp_mean = false;
     for (int round = 0; round < 10; round++) {
@@ -96,7 +95,6 @@ static void measure(void)
     }
     if (grid_wanted) { grid_wanted = false; bool f; printf("light: mean %d at exposure %d, gain %.2fx\n", m, exp_now, gains[gain_now] / 1000.0); isp_ae_ctlr_t a = ae; ae = NULL; printf("light: the frame's own mean %d\n", mean(&f)); ae = a; grid(); }
     on = 0; esp_cam_sensor_ioctl(cam, ESP_CAM_SENSOR_IOC_S_STREAM, &on);
-    esp_cam_ctlr_stop(csi);
     if (m < 0) return;
     /* light ~ brightness / (exposure x gain): in stops, 0 being mid-grey at the longest exposure and the most gain */
     const float l = log2f((m > 1 ? m : 1) / (float)TARGET) - log2f((float)exp_now * gains[gain_now] / ((float)exp_max * gains[ngain - 1]));
@@ -148,6 +146,10 @@ static bool start(void)
     if (esp_isp_new_processor(&ic, &isp) != ESP_OK || esp_isp_enable(isp) != ESP_OK) { printf("light: the ISP wasn't set up\n"); return false; }
     const esp_isp_ae_config_t ac = { .sample_point = ISP_AE_SAMPLE_POINT_0, .window = { .top_left = { 0, 0 }, .btm_right = { W - 1, H - 1 } } };
     if (esp_isp_new_ae_controller(isp, &ac, &ae) != ESP_OK || esp_isp_ae_controller_enable(ae) != ESP_OK) { printf("light: (no ISP measurement: the frame's own)\n"); ae = NULL; }
+    /* The receiver is started once and left so: only the sensor's stream is turned on and off. (Stopped and started each
+       time, now and then a picture's DMA went on after the stop, and the start set it up again while it ran: its pictures
+       written over the heap, then "MSPI PSRAM error" or a store fault in malloc. With no stream it only waits.) */
+    if (esp_cam_ctlr_start(csi) != ESP_OK) { printf("light: the camera's interface didn't start\n"); return false; }
     set_exposure(exp_max / 2, 0);
     printf("light: camera %dx%d, exposure %d-%d lines, %d gains to %.1fx\n", W, H, exp_min, exp_max, ngain, gains[ngain - 1] / 1000.0);
     return true;

@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "vacfx.h"
 #include "vacfx_mcu.h"        /* stm32/: the scene pack, the frame buffer, free() that ignores the pack's own data */
 #else
 #include <fcntl.h>
@@ -39,6 +40,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
+#include "vacfx.h"
 #include <unistd.h>
 #ifdef VACFX_DLOPEN_ZLIB
 /* built without zlib's headers (e.g. against a toolchain that doesn't have them): use the board's
@@ -1069,7 +1071,20 @@ static void cards_rect_s(int n, int sp, int *a, int *b, int *c, int *d) {
     if (*c < cx + 62) *c = cx + 62;
     if (*d < cards_top + shadow_oy + shadow_h) *d = cards_top + shadow_oy + shadow_h;
 }
+/* what draw_cards drew, last: for a screen that draws the cards again, sharper (vfx_card_ops) */
+static vfx_card_op cops[2 * 4 + 4]; static int ncops;
+static void cop(int img, int flap, int x, int y, int hh, int from_bottom, int level) {
+    if (ncops < (int)(sizeof cops / sizeof *cops)) cops[ncops++] = (vfx_card_op){ (uint8_t)img, (uint8_t)flap, (uint8_t)from_bottom, (int16_t)x, (int16_t)y, (int16_t)hh, (uint16_t)level };
+}
+static int cards_live;                       /* (the countdown's on the screen, all drawn since the last page or screen) */
+int vfx_card_ops(const vfx_card_op **ops) { *ops = cops; return cards_live ? ncops : 0; }
+const uint8_t *vfx_card_img(int img, int *w, int *h) {
+    if (img < 0 || img >= 20 || !card_top[img >> 1]) return NULL;
+    *w = card_w; *h = card_h / 2;
+    return img & 1 ? card_bot[img >> 1] : card_top[img >> 1];
+}
 static void draw_cards(int t_ms, int clip) {
+    ncops = 0;
     if (days < 0) return;
     const int level = lerp_i(256, 205, night_lvl), half = card_h / 2;
     if (banner_on && banner_img) {
@@ -1086,14 +1101,18 @@ static void draw_cards(int t_ms, int clip) {
         const int el = flip_start[k] < 0 ? flip_ms : t_ms - flip_start[k];
         if (el >= flip_ms || el < 0) {
             sprite(card_top[d], card_w, half, x, cards_top, level, clip); sprite(card_bot[d], card_w, half, x, hinge, level, clip);
+            cop(d * 2, 0, x, cards_top, 0, 0, level); cop(d * 2 + 1, 0, x, hinge, 0, 0, level);
             continue;
         }
         const int od = old_dig[k], ph = el * (LUT / 2) / flip_ms;                 /* 0..half a turn */
         sprite(card_top[d], card_w, half, x, cards_top, level, 0);                 /* behind: the new top */
         sprite(card_bot[od], card_w, half, x, hinge, level, 0);                    /* and the old bottom */
         const int c = sin_lut[(ph + LUT / 4) & (LUT - 1)];                         /* cos: 1 .. -1 (Q14) */
-        if (c > 0) flap(card_top[od], x, hinge, half * c >> 14, 1, level * (160 + (96 * c >> 14)) >> 8);   /* old top folding down */
-        else flap(card_bot[d], x, hinge, half * -c >> 14, 0, level * (160 + (96 * -c >> 14)) >> 8);        /* new bottom falling */
+        cop(d * 2, 0, x, cards_top, 0, 0, level); cop(od * 2 + 1, 0, x, hinge, 0, 0, level);
+        if (c > 0) { flap(card_top[od], x, hinge, half * c >> 14, 1, level * (160 + (96 * c >> 14)) >> 8);      /* old top folding down */
+                     cop(od * 2, 1, x, hinge, half * c >> 14, 1, level * (160 + (96 * c >> 14)) >> 8); }
+        else { flap(card_bot[d], x, hinge, half * -c >> 14, 0, level * (160 + (96 * -c >> 14)) >> 8);          /* new bottom falling */
+               cop(d * 2 + 1, 1, x, hinge, half * -c >> 14, 0, level * (160 + (96 * -c >> 14)) >> 8); }
     }
     const int lab = days == 1 ? 1 : 0;
     if (label_gap >= 0) sprite(label_img[lab], label_w[lab], label_h[lab], cx - label_w[lab] / 2, cards_top + card_h + label_gap, level, clip);
@@ -1477,7 +1496,7 @@ int vfx_frame(int t_ms) {
     int dt = last_t < 0 ? 40 : t_ms - last_t; dt = clampi(dt, 0, 200); last_t = t_ms; frame_no++;
     /* last frame's particle footprints become this frame's refresh */
     for (int y = 0; y < H; y++) { rlo[y] = nlo[y]; rhi[y] = nhi[y]; nlo[y] = 1; nhi[y] = 0; }
-    if (full_redraw) { for (int y = 0; y < H; y++) { rlo[y] = 0; rhi[y] = W - 1; } full_redraw = 0; }
+    if (full_redraw) { for (int y = 0; y < H; y++) { rlo[y] = 0; rhi[y] = W - 1; } full_redraw = 0; cards_live = 1; }
     /* time of day: a few rows of re-blending per frame */
     double ts = now_s();
     reblend_rows(40);
@@ -1544,6 +1563,7 @@ void vfx_ui_close(void);
 int vfx_ui_open_scene(const char *ui_dir);
 /* the scene's settings_bg.rgb.gz behind; a scene without one (the STM32's packs leave it out): the countdown, softened */
 int vfx_ui_open(const char *ui_dir, const char *theme_dir) {
+    cards_live = 0;
     char path[600]; snprintf(path, sizeof path, "%s/settings_bg.rgb.gz", theme_dir);
     if (access(path, F_OK)) return vfx_ui_open_scene(ui_dir);
     return vfx_ui_open_bg(ui_dir, theme_dir, "settings_bg.rgb.gz");
@@ -1567,6 +1587,7 @@ static int ui_load(const char *ui_dir) {
 /* The background lives in the countdown's blended picture (base), which isn't used meanwhile and is blended
    again when the page closes: memory is tight. The picture is RGB888 (a scene's settings_bg.rgb.gz). */
 int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name) {
+    cards_live = 0;
     if (ui_load(ui_dir)) return -1;
     ui_bg = base;
 #ifdef VFX_PIX16
@@ -1585,6 +1606,7 @@ int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name) 
 /* with the countdown's own picture behind, softened (a blur, a little darker): for a scene without a
    settings_bg.rgb.gz (the STM32's packs leave it out) */
 int vfx_ui_open_scene(const char *ui_dir) {
+    cards_live = 0;
     if (ui_load(ui_dir)) return -1;
     ui_bg = base;
     static uint16_t acc_r[W], acc_g[W], acc_b[W];
@@ -1611,6 +1633,7 @@ int vfx_ui_open_scene(const char *ui_dir) {
 }
 /* with a background put together from pieces (the fleet map's tiles): starts black */
 int vfx_ui_open_blank(const char *ui_dir) {
+    cards_live = 0;
     if (ui_load(ui_dir)) return -1;
     ui_bg = base; memset(ui_bg, 0, W * H * sizeof(pix_t)); return 0;
 }

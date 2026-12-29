@@ -39,3 +39,32 @@ void frame_detail_now(frame_layers *l);                 /* (host.c's check) */
 void frame_redraw_detail(int y0, int y1);               /* its rows y0 to y1 (exclusive) changed */
 extern void (*frame_before)(void);                      /* called by frame_take, first */
 extern bool frame_detail_off;                           /* (the log's "detail off": to compare) */
+
+/* Sharper flip cards: the engine's, drawn again from pictures at the panel's size, while the countdown is what's shown
+   (not under a Settings page or between countdowns: NULL then). ops: vfx_card_op's (vacfx.h), in order; lo: the engine's halves (premultiplied RGBA, lw x lh), hi: the same at hw x hh (lw and lh times 1.6, rounded).
+   Where the engine's card lets the scene through (its edges; at night, a little of all of it), so does this. */
+typedef struct { uint8_t img, flap, from_bottom; int16_t x, y, hh; uint16_t level; } frame_card_op;
+typedef struct {
+    int n; frame_card_op op[12];
+    const uint8_t *lo[20], *hi[20]; int lw, lh, hw, hh;
+} frame_cards_t;
+void frame_cards(const frame_cards_t *c);               /* (from frame_before) NULL: none */
+extern bool frame_cards_off;                            /* (the log's "cards off") */
+bool frame_card_valid(int x, int y);                    /* (host.c's check) the cards are drawn again there */
+int frame_card_at(bool hi, int x, int y, int c[3]);     /* (and) the cards there: how much is card, its colour */
+static inline int frame_div255(int x) { return (x + 128 + ((x + 128) >> 8)) >> 8; }     /* x / 255, rounded (x < 65536) */
+/* a card's pixel's background, of one channel: q (the frame's, 8 bits) less lc (the engine's card there), as much as
+   the engine's card (la of 255) let through, now ha's; or if that's too little to go by, s (the frame, scaled) */
+static inline int frame_card_bg(int q, int lc, int la, int ha, int s)
+{
+    static const uint16_t inv[256] = {
+#define I4(n) 65535 / ((n) ? (n) : 1), 65535 / ((n) + 1), 65535 / ((n) + 2), 65535 / ((n) + 3)
+#define I16(n) I4(n), I4((n) + 4), I4((n) + 8), I4((n) + 12)
+        I16(0), I16(16), I16(32), I16(48), I16(64), I16(80), I16(96), I16(112), I16(128), I16(144), I16(160), I16(176), I16(192), I16(208), I16(224), I16(240)
+#undef I16
+#undef I4
+    };
+    if (la < 255 && 255 - ha <= 2 * (255 - la)) return q > lc ? (int)((uint32_t)(q - lc) * (uint32_t)(255 - ha) * inv[255 - la] >> 16) : 0;
+    return frame_div255(s * (255 - ha));
+}
+static inline int frame_up(int v) { return (v * 8 + (v < 0 ? -2 : 2)) / 5; }    /* a frame coordinate on the panel's picture */

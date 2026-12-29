@@ -1,6 +1,7 @@
 /* The apps' frame onto the panel: see frame.h. Bilinear, with constant weights: the panel's pixel k of a tile's eight is
  * at (k + 1/2) * 5/8 - 1/2 of its five, which needs one pixel more on each side. */
 #include "frame.h"
+#include <stdlib.h>
 #include <string.h>
 #include "kit_port.h"
 
@@ -10,13 +11,19 @@
 
 uint16_t *frame_px;
 void (*frame_before)(void);
-bool frame_detail_off;
+bool frame_detail_off, frame_cards_off;
 static uint16_t *copy;
 static frame_layers layers;                     /* (set in frame_take, read in frame_draw: never at once) */
 static uint8_t marked[TH][TW], now[TH][TW], before[TH][TW];
 static uint8_t dry[TH][(TW + 7) / 8];           /* tiles (bits) with background that isn't water: only they get detail */
 static uint8_t again[TH]; static bool whole;     /* all of it, those rows: drawn, changed or not */
+static uint8_t force[TH][(TW + 7) / 8];         /* tiles (bits) drawn, changed or not */
 #define DRY(t, x) (dry[t][(x) >> 3] >> ((x) & 7) & 1)
+#define FORCED(t, x) (force[t][(x) >> 3] >> ((x) & 7) & 1)
+
+/* the cards (frame_cards): as at the last frame_take, where they are (in the frame: x0 to x1, y0 to y1, exclusive), and
+   each op's place on the panel's picture */
+static frame_cards_t cards; static int cx0, cy0, cx1, cy1, hx[12], hy[12], hhh[12];
 
 void frame_init(uint16_t *px, uint16_t *second) { frame_px = px; copy = second; frame_redraw(); }
 const uint16_t *frame_shown(void) { return copy; }
@@ -76,6 +83,81 @@ void frame_detail(const frame_layers *l)
 
 void frame_detail_now(frame_layers *l) { *l = layers; }
 
+static void redraw_area(int x0, int y0, int x1, int y1)       /* (the frame's pixels, exclusive) */
+{
+    for (int t = (y0 - 1) / 5 < 0 ? 0 : (y0 - 1) / 5; t < TH && t * 5 <= y1; t++)
+        for (int x = (x0 - 1) / 5 < 0 ? 0 : (x0 - 1) / 5; x < TW && x * 5 <= x1; x++) { marked[t][x] = 1; force[t][x >> 3] |= (uint8_t)(1 << (x & 7)); }
+}
+void frame_cards(const frame_cards_t *c)
+{
+    frame_cards_t n; memset(&n, 0, sizeof n);
+    if (c && c->n > 0 && c->hw > 0 && !frame_cards_off) {
+        n.n = c->n < 12 ? c->n : 12; memcpy(n.op, c->op, sizeof *n.op * (size_t)n.n);
+        memcpy(n.lo, c->lo, sizeof n.lo); memcpy(n.hi, c->hi, sizeof n.hi);
+        n.lw = c->lw; n.lh = c->lh; n.hw = c->hw; n.hh = c->hh;
+    }
+    if (!memcmp(&n, &cards, sizeof n)) return;
+    if (cards.n) redraw_area(cx0, cy0, cx1, cy1);
+    cards = n;
+    cx0 = SCENE_W; cy0 = SCENE_H; cx1 = cy1 = 0;
+    for (int i = 0; i < n.n; i++) {
+        const frame_card_op *o = &n.op[i];
+        const int top = o->flap ? (o->from_bottom ? o->y - o->hh : o->y) : o->y, bot = o->flap ? top + o->hh : o->y + n.lh;
+        cx0 = o->x < cx0 ? o->x : cx0; cx1 = o->x + n.lw > cx1 ? o->x + n.lw : cx1;
+        cy0 = top < cy0 ? top : cy0; cy1 = bot > cy1 ? bot : cy1;
+        hx[i] = frame_up(o->x); hy[i] = frame_up(o->y); hhh[i] = frame_up(o->hh);
+    }
+    cx0 = cx0 < 0 ? 0 : cx0; cy0 = cy0 < 0 ? 0 : cy0; cx1 = cx1 > SCENE_W ? SCENE_W : cx1; cy1 = cy1 > SCENE_H ? SCENE_H : cy1;
+    if (!n.n || cx1 <= cx0 || cy1 <= cy0) { cards.n = 0; return; }
+    redraw_area(cx0, cy0, cx1, cy1);
+}
+
+/* the cards' ops composited at the pixel (x, y), of the frame's (hi false) or the panel's picture: premultiplied */
+int frame_card_at(bool hi, int x, int y, int c[3]);
+bool frame_card_valid(int x, int y)
+{
+    return cards.n && x >= cx0 && x < cx1 && y >= cy0 && y < cy1;
+}
+static int card_at(bool hi, int x, int y, int c[3], const uint8_t *ops, int nops)     /* (ops: which of them, in order) */
+{
+    const int w = hi ? cards.hw : cards.lw, h = hi ? cards.hh : cards.lh;
+    int A = 0; c[0] = c[1] = c[2] = 0;
+    for (int j = 0; j < nops; j++) {
+        const int i = ops[j]; const frame_card_op *o = &cards.op[i];
+        const uint8_t *im = hi ? cards.hi[o->img] : cards.lo[o->img];
+        const int ox = hi ? hx[i] : o->x, oy = hi ? hy[i] : o->y, u = x - ox;
+        if (!im || u < 0 || u >= w) continue;
+        const uint8_t *s; int a;
+        if (!o->flap) {
+            const int v = y - oy; if (v < 0 || v >= h) continue;
+            s = im + ((size_t)v * w + u) * 4; a = s[3] * o->level >> 8;
+        } else {
+            const int hh = hi ? hhh[i] : o->hh; if (hh <= 0) continue;
+            const int v = o->from_bottom ? y - (oy - hh) : y - oy; if (v < 0 || v >= hh) continue;
+            int sr = v * h / hh; sr = sr >= h ? h - 1 : sr;
+            s = im + ((size_t)sr * w + u) * 4; a = s[3];
+        }
+        if (!a) continue;
+        const int ia = 255 - a;
+        for (int k = 0; k < 3; k++) c[k] = (s[k] * o->level >> 8) + frame_div255(c[k] * ia);
+        A = a + frame_div255(A * ia);
+    }
+    return A;
+}
+static const uint8_t ALL[12] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+int frame_card_at(bool hi, int x, int y, int c[3]) { return card_at(hi, x, y, c, ALL, cards.n); }
+/* the ops that may draw on a tile (its five by five, and a pixel more: the panel's rounding) */
+static int card_ops(int tx, int ty, uint8_t *ops)
+{
+    int n = 0;
+    for (int i = 0; i < cards.n; i++) {
+        const frame_card_op *o = &cards.op[i];
+        const int top = o->flap ? (o->from_bottom ? o->y - o->hh : o->y) : o->y, bot = o->flap ? top + o->hh : o->y + cards.lh;
+        if (o->x - 1 < tx * 5 + 5 && o->x + cards.lw + 1 > tx * 5 && top - 1 < ty * 5 + 5 && bot + 1 > ty * 5) ops[n++] = (uint8_t)i;
+    }
+    return n;
+}
+
 int frame_take(void)
 {
     if (frame_before) frame_before();
@@ -91,7 +173,7 @@ int frame_take(void)
             }
         for (int t = 0; t < TH; t++)
             for (int x = 0; x < TW; x++)
-                if (marked[t][x] && !again[t]) {
+                if (marked[t][x] && !again[t] && !FORCED(t, x)) {
                     bool near = false;
                     for (int u = t > 0 ? t - 1 : 0; u <= t + 1 && u < TH && !near; u++)
                         for (int v = x > 0 ? x - 1 : 0; v <= x + 1 && v < TW; v++) near |= changed[u][v];
@@ -99,7 +181,7 @@ int frame_take(void)
                 }
         memset(now, 0, sizeof now);
     }
-    whole = false; memset(again, 0, sizeof again);
+    whole = false; memset(again, 0, sizeof again); memset(force, 0, sizeof force);
     int tiles = 0;
     for (int t = 0; t < TH; t++) {
         int a = TW, b = -1;
@@ -150,12 +232,47 @@ static void tile(uint16_t *fb, bool flip, int tx, int ty, const frame_layers *l)
                 lit |= plain[r][c] && l->unlit && copy[i] != l->unlit[i];
             }
     if (lit) across(hu, l->unlit, tx, ty);
+    /* the cards' pixels (of the five by five) that are still the engine's, and how much of each is card */
+    uint8_t ca[5][5], cc[5][5][3]; bool card = false; uint8_t ops[12]; int nops = 0;
+    if (cards.n && tx * 5 + 5 > cx0 && tx * 5 < cx1 && ty * 5 + 5 > cy0 && ty * 5 < cy1 && (nops = card_ops(tx, ty, ops)) > 0)
+        for (int r = 0; r < 5; r++)
+            for (int c = 0; c < 5; c++) {
+                const int x = tx * 5 + c, y = ty * 5 + r;
+                int v[3] = { 0, 0, 0 };
+                ca[r][c] = (uint8_t)(x >= cx0 && x < cx1 && y >= cy0 && y < cy1 ? card_at(false, x, y, v, ops, nops) : 0);
+                cc[r][c][0] = (uint8_t)v[0]; cc[r][c][1] = (uint8_t)v[1]; cc[r][c][2] = (uint8_t)v[2];
+                card |= ca[r][c] > 0;
+            }
+    /* the cards at the panel's size, by rows (as their pictures are kept: the panel's columns would miss the cache) */
+    uint8_t ha[8][8], hc[8][8][3];       /* (bytes: the draw task's stack is small) */
+    for (int j = 0; card && j < 8; j++)
+        for (int k = 0; k < 8; k++) {
+            int v[3] = { 0, 0, 0 };
+            ha[j][k] = (uint8_t)(ca[nearest[j]][nearest[k]] ? card_at(true, tx * 8 + k, ty * 8 + j, v, ops, nops) : 0);
+            hc[j][k][0] = (uint8_t)v[0]; hc[j][k][1] = (uint8_t)v[1]; hc[j][k][2] = (uint8_t)v[2];
+        }
     /* down: the picture's columns are the panel's rows, so each eight pixels written are side by side */
     const int X = tx * 8, Y = ty * 8 + FRAME_TOP;
     uint16_t *d = flip ? fb + (PANEL_H - 1 - X) * PANEL_W + Y : fb + X * PANEL_W + (PANEL_W - 1 - Y);
     for (int k = 0; k < 8; k++, d += flip ? -PANEL_W : PANEL_W)
         for (int j = 0; j < 8; j++) {
             const uint32_t a = h[from[j]][k], b = h[from[j] + 1][k], f = part[j];
+            if (card && ca[nearest[j]][nearest[k]]) {
+                /* the card at the panel's size, over what the engine's card lets through of the scene there */
+                const int la = ca[nearest[j]][nearest[k]]; const uint8_t *lc = cc[nearest[j]][nearest[k]];
+                const uint16_t q = copy[(ty * 5 + nearest[j]) * SCENE_W + tx * 5 + nearest[k]];
+                const uint32_t p0 = lerp(a, b, f), p = (p0 | p0 >> 16) & 0xFFFF;
+                const int fq[3] = { (q >> 11) << 3 | q >> 13, (q >> 5 & 63) << 2 | (q >> 9 & 3), (q & 31) << 3 | (q >> 2 & 7) };
+                const int fp[3] = { (int)(p >> 11) << 3 | (int)(p >> 13), (int)(p >> 5 & 63) << 2 | (int)(p >> 9 & 3), (int)(p & 31) << 3 | (int)(p >> 2 & 7) };
+                static const uint8_t bayer[4][4] = { { 0, 4, 1, 5 }, { 6, 2, 7, 3 }, { 1, 5, 0, 4 }, { 7, 3, 6, 2 } };
+                const int dz = bayer[j & 3][k & 3];
+                int o[3];
+                for (int m = 0; m < 3; m++) o[m] = hc[j][k][m] + frame_card_bg(fq[m], lc[m], la, ha[j][k], fp[m]);
+                int rd = (o[0] + dz) >> 3, gr = (o[1] + (dz >> 1)) >> 2, bl = (o[2] + dz) >> 3;
+                rd = rd > 31 ? 31 : rd; gr = gr > 63 ? 63 : gr; bl = bl > 31 ? 31 : bl;
+                d[flip ? j : -j] = (uint16_t)(rd << 11 | gr << 5 | bl);
+                continue;
+            }
             if (any && plain[nearest[j]][nearest[k]]) {
                 /* (before it's rounded: each channel with five bits more, then times the detail, in 64ths) */
                 const int at = (ty * 8 + j) * DETAIL_W + X + k;

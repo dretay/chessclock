@@ -37,6 +37,7 @@ static bool IRAM_ATTR on_scan(esp_lcd_panel_handle_t p, esp_lcd_dpi_panel_event_
     return woken == pdTRUE;
 }
 
+unsigned draw_spare;                                 /* (the draw task's stack never used: port.c's stats) */
 static void draw_task(void *arg)
 {
     int back = 1;
@@ -56,6 +57,7 @@ static void draw_task(void *arg)
             back = !back;
         }
         st.draw_us += (uint32_t)(esp_timer_get_time() - t0);
+        draw_spare = uxTaskGetStackHighWaterMark(NULL);
         st.shown++;
         if (!lit) { lit = true; display_backlight(level); }
         xSemaphoreGive(idle);

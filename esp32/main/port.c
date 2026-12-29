@@ -138,6 +138,7 @@ static void command(const char *line)
     else if (!strcmp(line, "update")) { upd_status_t u; update_status(&u); if (u.state == UPD_THERE) update_install(); else { update_check(); printf("update: looking (`update` again installs it, if there's one)\n"); } }
     else if (!strcmp(line, "web on") || !strcmp(line, "web off")) { store_save("../web", line[5] == 'n' ? NULL : "off", line[5] == 'n' ? 0 : 3); restart(line); }
     else if (!strcmp(line, "c6 update")) c6_update();
+    else if (!strcmp(line, "cards on") || !strcmp(line, "cards off")) { frame_cards_off = line[7] == 'f'; printf("cards: %s\n", frame_cards_off ? "off (the engine's, enlarged)" : "on, at the panel's size"); }
     else if (!strcmp(line, "detail on") || !strcmp(line, "detail off")) { frame_detail_off = line[8] == 'f'; printf("detail: %s\n", frame_detail_off ? "off (800x480, enlarged)" : "on, where there is some"); }
     else if (!strncmp(line, "pictures ", 9)) { port_set_device("PACKS_URL", strcmp(line + 9, "off") ? line + 9 : ""); printf("pictures: from %s\n", strcmp(line + 9, "off") ? line + 9 : "the catalog"); }
     else if (!strcmp(line, "stats")) stats_now = true;
@@ -145,7 +146,7 @@ static void command(const char *line)
     else if (!strcmp(line, "light")) { light_level(); light_report(); printf("backlight: %d%%\n", display_backlight_now()); }      /* (and measuring, for 3 minutes) */
     else if (!strcmp(line, "light grid")) light_grid();
     else if (!strcmp(line, "calibrate")) { touch_forget_calibration(); restart(line); }
-    else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, touch, calibrate, light, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, detail on|off, pictures URL|off, stats\n");
+    else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, touch, calibrate, light, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, detail on|off, cards on|off, pictures URL|off, stats\n");
 }
 static TaskHandle_t app_task;
 void port_app_task(void) { app_task = xTaskGetCurrentTaskHandle(); }
@@ -189,8 +190,9 @@ void kp_present(void)
     printf("%s: %.1f fps, busy %d%%; %u shown, %u%% of the screen each, drawn in %.1f ms", app->id, frames / secs, (int)(100 - slept * 100 / secs),
            (unsigned)s.shown, (unsigned)(s.tiles * 100 / n / (SCENE_W * SCENE_H / 25)), s.draw_us / 1000.0 / n);
     if (s.late) printf(", THE PANEL NOT SCANNING %u times", (unsigned)s.late);
-    printf("; free: %u KB inside, %u KB of PSRAM; stack %u\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
-           (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    extern unsigned draw_spare;
+    printf("; free: %u KB inside, %u KB of PSRAM; stack %u, the draw task's %u\n", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+           (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), (unsigned)uxTaskGetStackHighWaterMark(NULL), draw_spare);
     frames = 0; slept = 0; log_at = now;
 }
 void kp_sleep(double secs)

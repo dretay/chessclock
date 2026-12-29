@@ -4,7 +4,9 @@
  * The screens between countdowns: their data is fetched over WiFi (fetching.c), the cruise's map tiles are in the assets.
  * MagicBand+: band.c. The live controls: remote.c, over the network (web.c).
  * Sharper than the engine's 800x480: the scene's detail at the panel's size (tools/themegen/detail.py), mixed here for the
- * time of day as the engine mixes its plates, and put on the panel by frame.c where the picture is the plain background. */
+ * time of day as the engine mixes its plates, and put on the panel by frame.c where the picture is the plain background.
+ * The flip cards too: drawn twice the size (detail.py), shrunk here to the size they're shown at on the panel, and drawn
+ * by frame.c over the engine's own, as they flip. */
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -120,8 +122,10 @@ static void detail_load(void)
     free(rgb);
     printf("%s: %s%s\n", app->id, detail ? "its scene's detail at the panel's size" : "no detail for its scene: 800x480", light ? ", its windows' light too" : "");
 }
+static void cards_tick(void);
 static void detail_tick(void)
 {
+    cards_tick();
     int w[3]; const uint16_t *b = vfx_base(w);
     if (!detail || paused || !b) { frame_detail(NULL); return; }
     if (memcmp(w, mixed, sizeof w)) { memcpy(mixed, w, sizeof w); mix_row = 0; }
@@ -135,6 +139,75 @@ static void detail_tick(void)
         }
         frame_redraw_detail(from, end);
     }
+}
+
+/* ---- the cards at the panel's size: the engine's halves (lw x lh) times 1.6, from the pictures twice the pack's size */
+static uint8_t *card_hi; static int hi_lw, hi_lh, hi_w, hi_h; static bool cards_none;
+/* premultiplied RGBA, sw x sh, shrunk (or grown a little) to dw x dh: each pixel the average of what it covers */
+static void resample(uint8_t *d, int dw, int dh, const uint8_t *rgb, const uint8_t *alpha, int stride, int sw, int sh)
+{
+    float *row = malloc(sizeof *row * (size_t)dw * 4 * (size_t)sh);
+    if (!row) return;
+    const float kx = (float)sw / dw, ky = (float)sh / dh;
+    for (int y = 0; y < sh; y++)                                     /* across, every row */
+        for (int x = 0; x < dw; x++) {
+            const float a = x * kx, b = a + kx; float acc[4] = { 0 }, wsum = 0;
+            for (int i = (int)a; i < sw && i < b; i++) {
+                const float w = (i + 1 < b ? i + 1 : b) - (i > a ? i : a);
+                if (w <= 0) continue;
+                const size_t at = (size_t)y * stride + (size_t)i;
+                const float al = alpha[at];
+                for (int c = 0; c < 3; c++) { const float v = rgb[at * 3 + c]; acc[c] += w * (v < al ? v : al); }
+                acc[3] += w * al; wsum += w;
+            }
+            for (int c = 0; c < 4; c++) row[((size_t)y * dw + x) * 4 + c] = wsum ? acc[c] / wsum : 0;
+        }
+    for (int y = 0; y < dh; y++)                                     /* then down */
+        for (int x = 0; x < dw; x++) {
+            const float a = y * ky, b = a + ky; float acc[4] = { 0 }, wsum = 0;
+            for (int i = (int)a; i < sh && i < b; i++) {
+                const float w = (i + 1 < b ? i + 1 : b) - (i > a ? i : a);
+                if (w <= 0) continue;
+                for (int c = 0; c < 4; c++) acc[c] += w * row[((size_t)i * dw + x) * 4 + c];
+                wsum += w;
+            }
+            for (int c = 0; c < 4; c++) d[((size_t)y * dw + x) * 4 + c] = (uint8_t)(wsum ? acc[c] / wsum + 0.5f : 0);
+        }
+    free(row);
+}
+static uint8_t *cards_made(int lw, int lh, int *hw, int *hh)
+{
+    char name[40]; size_t n, na;
+    snprintf(name, sizeof name, "cards/%s", app->id); uint8_t *rgb = assets_have(name) ? assets_load(name, &n) : NULL;
+    snprintf(name, sizeof name, "cardsa/%s", app->id); uint8_t *alpha = rgb && assets_have(name) ? assets_load(name, &na) : NULL;
+    const int mw = alpha && na >= 4 ? alpha[0] | alpha[1] << 8 : 0, mh = alpha && na >= 4 ? alpha[2] | alpha[3] << 8 : 0;   /* (a half's) */
+    *hw = frame_up(lw); *hh = frame_up(lh);
+    uint8_t *set = NULL;
+    if (mw && n == (size_t)mw * mh * 20 * 3 && na == 4 + (size_t)mw * mh * 20 && (set = malloc((size_t)*hw * *hh * 4 * 20)))
+        for (int i = 0; i < 20; i++)
+            resample(set + (size_t)i * *hw * *hh * 4, *hw, *hh, rgb + (size_t)i * mw * mh * 3, alpha + 4 + (size_t)i * mw * mh, mw, mw, mh);
+    free(rgb); free(alpha);
+    if (set) printf("%s: its cards at the panel's size (%dx%d a half)\n", app->id, *hw, *hh);
+    return set;
+}
+static void cards_tick(void)
+{
+    const vfx_card_op *ops; const int n = vfx_card_ops(&ops);
+    int lw = 0, lh = 0; const uint8_t *first = vfx_card_img(0, &lw, &lh);
+    if (paused || !n || !first || cards_none) { frame_cards(NULL); return; }
+    uint8_t *old = NULL;
+    if (lw != hi_lw || lh != hi_lh) {                                /* (another size: the first time, or three digits) */
+        int w, h; uint8_t *made = cards_made(lw, lh, &w, &h);
+        if (!made) { cards_none = true; frame_cards(NULL); free(card_hi); card_hi = NULL; return; }
+        old = card_hi; card_hi = made; hi_lw = lw; hi_lh = lh; hi_w = w; hi_h = h;
+    }
+    frame_cards_t c; memset(&c, 0, sizeof c);
+    c.n = n < 12 ? n : 12;
+    for (int i = 0; i < c.n; i++) c.op[i] = (frame_card_op){ ops[i].img, ops[i].flap, ops[i].from_bottom, ops[i].x, ops[i].y, ops[i].hh, ops[i].level };
+    for (int i = 0; i < 20; i++) { int w, h; c.lo[i] = vfx_card_img(i, &w, &h); c.hi[i] = card_hi + (size_t)i * hi_w * hi_h * 4; }
+    c.lw = lw; c.lh = lh; c.hw = hi_w; c.hh = hi_h;
+    frame_cards(&c);
+    free(old);                                                       /* (frame_draw isn't running: frame_take is) */
 }
 
 /* Settings' Device and Apps: the kit's pages, over the countdown, whose picture is put back after. (Choosing an app doesn't

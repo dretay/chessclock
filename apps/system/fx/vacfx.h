@@ -14,6 +14,12 @@ void vfx_redraw(void);
 const void *vfx_base(int w[3]);              /* the background while it's under the picture, and the plates' weights; else NULL */
 const uint8_t *vfx_water_map(void);          /* W x H: 0 where it isn't water */
 const void *vfx_unlit(void);                 /* the background without the windows' light (only VACFX_MCU), or NULL */
+/* the flip cards as the last frame drew them, in order: for a screen that draws them again, sharper. img: digit * 2, + 1
+   for its bottom half. Not flap: the half at (x, y), its alpha and colour times level/256. Flap: squashed to hh rows
+   from the hinge at y (up, from_bottom; else down), its colour (not its alpha) times level/256 */
+typedef struct { uint8_t img, flap, from_bottom; int16_t x, y, hh; uint16_t level; } vfx_card_op;
+int vfx_card_ops(const vfx_card_op **ops);              /* how many (0: none shown, or a page or screen over them) */
+const uint8_t *vfx_card_img(int img, int *w, int *h);   /* a half as drawn now (premultiplied RGBA: the size shown) */
 
 /* the scene: what theme.json says (vacation.py's App.__init__) */
 void vfx_scene(int hz, int s1x, int s1y, int s2x, int s2y, int smoke_scale_q8, int fw_scale_q8, int bx, int by, int sx, int sy,

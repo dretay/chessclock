@@ -32,7 +32,7 @@ static void fail(const char *what) { fprintf(stderr, "%s: %s (frame %d)\n", app-
 
 static void check(void)                       /* the frame, scaled whole, against the buffer just drawn a change at a time */
 {
-    frame_layers l; int plain = 0, lights = 0;
+    frame_layers l; int plain = 0, lights = 0, carded = 0;
     frame_detail_now(&l);
     const uint16_t *bg = l.bg; const uint8_t *water = l.water, *detail = l.detail;
     /* (scaled here by its definition, not by frame.c: each of the panel's pixels from the four around it) */
@@ -55,6 +55,23 @@ static void check(void)                       /* the frame, scaled whole, agains
                     lit |= frame_px[i] == bg[i] && !(water && water[i]) && frame_px[i] != l.unlit[i];
                 }
             lights += lit;
+#define C(x, y) (AT(x, y) >> sh[c] & m[c])
+            /* (the cards at the panel's size, where the frame's pixel nearest is still the engine's card) */
+            int lc[3], hc[3]; const int la = frame_card_valid(nx, ny) ? frame_card_at(false, nx, ny, lc) : 0;
+            if (la) {
+                const int ha = frame_card_at(true, X, Y, hc), q = AT(nx, ny), d = (int[4][4]){ { 0, 4, 1, 5 }, { 6, 2, 7, 3 }, { 1, 5, 0, 4 }, { 7, 3, 6, 2 } }[(Y % 8) & 3][(X % 8) & 3];
+                carded++;
+                for (int c = 0; c < 3; c++) {
+                    const int top = (C(x0, y0) * (32 - u) + C(x0 + 1, y0) * u) >> 5, low = (C(x0, y0 + 1) * (32 - u) + C(x0 + 1, y0 + 1) * u) >> 5;
+                    const int s = (top * (32 - v) + low * v) >> 5, f8 = m[c] == 63 ? s << 2 | s >> 4 : s << 3 | s >> 2;
+                    const int qc = q >> sh[c] & m[c], q8 = m[c] == 63 ? qc << 2 | qc >> 4 : qc << 3 | qc >> 2;
+                    const int bg = frame_card_bg(q8, lc[c], la, ha, f8);
+                    int want = m[c] == 63 ? (hc[c] + bg + (d >> 1)) >> 2 : (hc[c] + bg + d) >> 3;
+                    want = want > m[c] ? m[c] : want;
+                    if ((p >> sh[c] & m[c]) != want) { fprintf(stderr, "at %d,%d (a card): ", X, Y); fail("the panel isn't the app's frame"); }
+                }
+                continue;
+            }
             for (int c = 0; c < 3; c++) {
 #define C(x, y) (AT(x, y) >> sh[c] & m[c])
 #define CU(x, y) (l.unlit[((y) < 0 ? 0 : (y) > 479 ? 479 : (y)) * 800 + ((x) < 0 ? 0 : (x) > 799 ? 799 : (x))] >> sh[c] & m[c])
@@ -71,6 +88,7 @@ static void check(void)                       /* the frame, scaled whole, agains
         }
     checks++;
     if (detail && !plain) fail("there's detail, but none of the panel is the plain background");
+    if (getenv("CARDS_SEEN")) fprintf(stderr, "checked: %d of the panel's pixels with the cards at its size\n", carded);
     if (getenv("LIGHTS_SEEN")) fprintf(stderr, "checked: %d of the panel's pixels with the windows' light at its size\n", lights);
 }
 static void touches(void)
@@ -111,7 +129,8 @@ void kp_present(void)
     if (n) {
         frame_draw(fb[back], flip, &y0, &y1);
         if (y0 < 0 || y1 > PANEL_H || y0 >= y1) fail("the rows drawn are wrong");
-        if (frames % 25 == 0) check();
+        static int every = -1; if (every < 0) every = getenv("CHECK_EVERY") ? atoi(getenv("CHECK_EVERY")) : 25;    /* (CHECK_EVERY: more often) */
+        if (frames % (every > 0 ? every : 25) == 0) check();
         back = !back;
         tiles += n; frames++;
     }
@@ -243,7 +262,7 @@ int main(int argc, char **argv)
     if (argc < 4) return 2;
     for (int i = 0; i < NAPPS; i++) if (!strcmp(APPS[i].id, argv[1])) app = &APPS[i];
     if (!app) { fprintf(stderr, "no app %s\n", argv[1]); return 2; }
-    secs = atof(argv[2]); out = argv[3]; flip = getenv("FLIP") != NULL; frame_detail_off = getenv("NO_DETAIL") != NULL;   /* (NO_DETAIL: as the log's "detail off") */
+    secs = atof(argv[2]); out = argv[3]; flip = getenv("FLIP") != NULL; frame_detail_off = getenv("NO_DETAIL") != NULL; frame_cards_off = getenv("NO_CARDS") != NULL;   /* (NO_DETAIL: as the log's "detail off") */
     void *all = NULL; long n = 0;
     FILE *f = argc > 4 ? fopen(argv[4], "rb") : NULL;
     if (f) { fseek(f, 0, SEEK_END); n = ftell(f); rewind(f); all = malloc((size_t)n); fread(all, 1, (size_t)n, f); fclose(f); }

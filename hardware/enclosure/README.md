@@ -211,3 +211,28 @@ openscad -D 'part="back"'    -o back-7in-pi3.stl    frame-7in-pi3.scad
 openscad -D 'part="carrier"' -o carrier-7in-pi3.stl frame-7in-pi3.scad
 openscad -D 'part="cradle"'  -o cradle-7in-pi3.stl  frame-7in-pi3.scad
 ```
+
+## 10.1" Guition JC8012P4A1 shelf stand
+
+The ESP32-P4 board comes in its own housing, so it only needs a stand:
+[`stand-10in.scad`](stand-10in.scad). The panel stands on its long edge in a
+slot, tilted back 12 degrees, against two arms near its ends. Nothing
+attaches, so it lifts straight out.
+
+| Part | Size | Print |
+|---|---|---|
+| `stand-10in.stl` | 200 x 50.6 x 43.7 mm | flat side down, no supports |
+| `stand-10in-gauge.stl` | 192 x 14 x 12 mm | test strip with 9-16 mm slots |
+
+* The spec sheet doesn't give the housing's thickness. Print the gauge first,
+  or measure the bottom edge outside the raised back box, then set `panel_t`
+  (10 mm, measured; the slot is `panel_t + slot_play`).
+* The arms sit outside the back box and below the USB-C ports on the side
+  edge. The front lip covers 7 mm of the 11.7 mm bottom bezel.
+* There are 10 mm recesses underneath for stick-on rubber feet (`foot_d = 0`
+  turns them off). `tilt` changes the angle.
+
+```sh
+openscad -D 'part="stand"' -o stand-10in.stl       stand-10in.scad
+openscad -D 'part="gauge"' -o stand-10in-gauge.stl stand-10in.scad
+```

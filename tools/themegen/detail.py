@@ -3,6 +3,7 @@
 
     python3 tools/themegen/detail.py APP...             (work/APP/ and apps/APP/scenes/<its scene>/; all of them: --all)
     python3 tools/themegen/detail.py APP --sheet OUT    also a picture: the plates as they were, as they are now, the photo
+    python3 tools/themegen/detail.py APP --cards        only the cards (below)
 
 The scene engine draws at 800x480 everywhere (its effects, cards, water), and the panel shows that 1.6 times the size. This
 is what's missing: the scene's day, dusk and night made again from its photo at the panel's size (photo_scene.py's way:
@@ -15,7 +16,11 @@ detail.jpg, beside the scene's plates: 1280x768, red the day's, green the dusk's
 
 light.jpg: where the windows' light goes at that size (the engine adds it to whole 800x480 pixels: squares, enlarged).
 Into the glass: where the photo is darker than the plate enlarged shows, out of the frames and rails, as much light in
-all round about as before (64 = as it is, all three channels the same)."""
+all round about as before (64 = as it is, all three channels the same).
+
+cards.jpg and cards_a.png: the flip cards (scene_pack.py's, in the scene's card_style) twice the size, the ten one under
+another, their colour (premultiplied: black where there's no card) and how much of each pixel is card. The board draws
+them, shrunk to the size the cards are shown at, over the engine's own wherever the picture is still those."""
 import gzip, json, os, sys
 import numpy as np
 from PIL import Image, ImageFilter
@@ -121,13 +126,28 @@ def detail(app, sheet=None):
         Image.fromarray(np.concatenate(rows, 0).round().clip(0, 255).astype(np.uint8)).save(sheet)
 
 
+def cards(app):
+    import scene_pack
+    conf = json.load(open(os.path.join(HERE, "work", app, "scene.json")))
+    im = scene_pack.cards_hi(conf.get("card_style", "parchment"))
+    a = im.getchannel("A")
+    rgb = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), a)          # (premultiplied: what's under a is 0)
+    sd = scene_dir(app)
+    rgb.save(os.path.join(sd, "cards.jpg"), "JPEG", quality=92, subsampling=0, optimize=True)
+    a.save(os.path.join(sd, "cards_a.png"), optimize=True)
+    print(f"{sd}/cards.jpg: {im.width}x{im.height}, {os.path.getsize(os.path.join(sd, 'cards.jpg')) // 1024} KB")
+
+
 def main():
     a = sys.argv[1:]
-    sheet = None
+    sheet, only_cards = None, "--cards" in a
     if "--sheet" in a: i = a.index("--sheet"); sheet = a[i + 1]; del a[i:i + 2]
+    a = [x for x in a if x != "--cards"]
     apps = APPS if a == ["--all"] else a
     if not apps: sys.exit(__doc__)
-    for app in apps: detail(app, sheet)
+    for app in apps:
+        if not only_cards: detail(app, sheet)
+        cards(app)
 
 
 if __name__ == "__main__":

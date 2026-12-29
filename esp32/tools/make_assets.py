@@ -76,6 +76,11 @@ def plates(app, pack):
     light = folder / "light.jpg"                         # (and where its windows' light goes, at that size)
     if light.exists():
         got.append((f"light/{app}", 1280 * 768 * 3, light.read_bytes(), JPEG))
+    cards, alpha = folder / "cards.jpg", folder / "cards_a.png"      # (its flip cards twice the size: their colour, how much is card)
+    if cards.exists() and alpha.exists():
+        a = Image.open(alpha).convert("L")
+        got.append((f"cards/{app}", a.width * a.height * 3, cards.read_bytes(), JPEG))
+        got.append(packed(f"cardsa/{app}", struct.pack("<HH", a.width, a.height // 20) + a.tobytes()))    # (a half's size first)
     return [packed(f"scene/{app}", bytes(pack)), *got]
 
 
