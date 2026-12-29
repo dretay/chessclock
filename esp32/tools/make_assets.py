@@ -81,7 +81,27 @@ def plates(app, pack):
         a = Image.open(alpha).convert("L")
         got.append((f"cards/{app}", a.width * a.height * 3, cards.read_bytes(), JPEG))
         got.append(packed(f"cardsa/{app}", struct.pack("<HH", a.width, a.height // 20) + a.tobytes()))    # (a half's size first)
+    hi = ROOT / "apps/system/ui/ui_hi.bin.gz"            # (its text 1.6 times the size: the panel's, for the pages drawn again there)
+    if hi.exists():
+        got.append(packed(f"uihi/{app}", ui_hi(entry(bytes(pack), "ui.bin.gz") if any(entry(bytes(pack), "ui.bin.gz")) else common_ui())))
     return [packed(f"scene/{app}", bytes(pack)), *got]
+
+
+def ui_images(blob):
+    """A ui.bin's images: (name, its bytes) in order."""
+    b = gzip.decompress(blob) if blob[:2] == b"\x1f\x8b" else blob
+    n, o, out = struct.unpack_from("<H", b, 4)[0], 6, []
+    for _ in range(n):
+        w, h = struct.unpack_from("<HH", b, o + 64)
+        out.append((b[o:o + 64].split(b"\0")[0].decode(), b[o:o + 74 + w * h])); o += 74 + w * h
+    return out
+
+
+def ui_hi(scene_ui):
+    """ui_hi.bin.gz's images, those the scene's ui.bin has (the STM32's subset: the words its C uses)."""
+    want = {name for name, _ in ui_images(scene_ui)}
+    keep = [im for name, im in ui_images((ROOT / "apps/system/ui/ui_hi.bin.gz").read_bytes()) if name in want]
+    return b"VUI1" + struct.pack("<H", len(keep)) + b"".join(keep)
 
 
 # the apps' pictures, as kp_asset's names (kit/kit_port.h): the files they're built with elsewhere

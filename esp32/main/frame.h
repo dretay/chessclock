@@ -38,7 +38,21 @@ void frame_detail(const frame_layers *l);               /* NULL, or no bg or det
 void frame_detail_now(frame_layers *l);                 /* (host.c's check) */
 void frame_redraw_detail(int y0, int y1);               /* its rows y0 to y1 (exclusive) changed */
 extern void (*frame_before)(void);                      /* called by frame_take, first */
+extern void (*frame_wait)(void);                        /* (display.c) till frame_draw isn't running; NULL: it never is */
 extern bool frame_detail_off;                           /* (the log's "detail off": to compare) */
+
+/* Pages at the panel's own size, shown instead of the frame (from the next frame_take, which copies what changed for
+   frame_draw: the app draws on meanwhile). Two kinds:
+   - the kit's (k_fine, kit.h): a picture DETAIL_W x DETAIL_H (0xRRGGBB), all of it each time it's shown, till the app
+     shows a frame of its own;
+   - the countdown's Settings and screens (fine_ui.c): RGB565, the same size, what changed marked, till released. */
+void frame_fine_pages(void);                            /* (at the start) k_fine and k_fine_show these */
+void frame_fine_present(void);                          /* the port's kp_present: first */
+uint16_t *frame_fine_hold(void);                        /* the countdown's: its picture (zeroed); NULL: no memory. frame_draw
+                                                           reads it as it is: frame_wait before changing it */
+void frame_fine_mark(int x0, int y0, int x1, int y1);   /* ... these of its pixels changed (exclusive) */
+void frame_fine_release(void);                          /* ... the frame again */
+const uint16_t *frame_fine_shown(void);                 /* (host.c's check) the page as at the last frame_take; NULL: none */
 
 /* Sharper flip cards: the engine's, drawn again from pictures at the panel's size, while the countdown is what's shown
    (not under a Settings page or between countdowns: NULL then). ops: vfx_card_op's (vacfx.h), in order; lo: the engine's halves (premultiplied RGBA, lw x lh), hi: the same at hw x hh (lw and lh times 1.6, rounded).

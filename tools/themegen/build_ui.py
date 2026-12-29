@@ -1,6 +1,8 @@
 """Draw the Settings pages' text and arrows on a desktop, for the board to place without Pillow.
 
     python3 tools/themegen/build_ui.py      -> apps/system/ui/ui.bin.gz
+    ... --scale 1.6                         -> apps/system/ui/ui_hi.bin.gz: the same, 1.6 times the size (for a panel
+                                               that much finer: the ESP32-P4's, which draws the pages again there)
 
 Every string in apps/system/vacation_layout.py's STRINGS (and the digits 0-9 in the fonts that show
 numbers) becomes an antialiased alpha image, with its offset from the pen position on the
@@ -18,7 +20,9 @@ sys.path.insert(0, os.path.join(REPO, "apps", "system"))
 import vacation_layout as L
 
 FONT = os.path.join(REPO, "assets", "fonts", "CormorantGaramond-SemiBold-Lining.ttf")
-OUT = os.path.join(REPO, "apps", "system", "ui", "ui.bin.gz")
+SCALE = float(sys.argv[sys.argv.index("--scale") + 1]) if "--scale" in sys.argv else 1.0
+OUT = os.path.join(REPO, "apps", "system", "ui", "ui.bin.gz" if SCALE == 1 else "ui_hi.bin.gz")
+def px(v): return v * SCALE
 
 entries = []
 def add(name, img, ox=0, oy=0, adv=0):
@@ -26,8 +30,9 @@ def add(name, img, ox=0, oy=0, adv=0):
     entries.append((name, img, ox, oy, adv))
 
 def text(font_name, s):
-    f = ImageFont.truetype(FONT, L.FONTS[font_name])
-    pad = 20; w = int(f.getlength(s)) + 2 * pad; h = L.FONTS[font_name] * 2 + 2 * pad; base = pad + L.FONTS[font_name]
+    size = L.FONTS[font_name] * SCALE
+    f = ImageFont.truetype(FONT, size)
+    pad = 20; w = int(f.getlength(s)) + 2 * pad; h = int(size * 2) + 2 * pad; base = pad + int(size)
     im = Image.new("L", (w, h)); ImageDraw.Draw(im).text((pad, base), s, font=f, fill=255, anchor="ls")
     bb = im.getbbox() or (pad, base, pad + 1, base + 1)
     add("%s|%s" % (font_name, s), im.crop(bb), bb[0] - pad, bb[1] - base, int(round(f.getlength(s))))
@@ -42,19 +47,20 @@ for font_name in L.CHAR_FONTS:
 
 # spinner arrows (drawn at 4x and shrunk, for smooth edges)
 for name, pts in (("arrow|up", [(0.0, 1.0), (1.0, 1.0), (0.5, 0.0)]), ("arrow|down", [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)])):
-    S = 4; w, h = 26, 14
+    S = 4; w, h = round(px(26)), round(px(14))
     im = Image.new("L", (w * S, h * S)); ImageDraw.Draw(im).polygon([(x * w * S, y * h * S) for x, y in pts], fill=255)
     add(name, im.resize((w, h), Image.LANCZOS))
 # the calibration cross
-S = 4; im = Image.new("L", (48 * S, 48 * S)); d = ImageDraw.Draw(im)
-d.line((2 * S, 24 * S, 46 * S, 24 * S), fill=255, width=2 * S); d.line((24 * S, 2 * S, 24 * S, 46 * S), fill=255, width=2 * S)
-d.ellipse((13 * S, 13 * S, 35 * S, 35 * S), outline=255, width=2 * S)
-add("cross", im.resize((48, 48), Image.LANCZOS), -24, -24)
+S = 4 * SCALE; C = round(px(48)); im = Image.new("L", (C * 4, C * 4)); d = ImageDraw.Draw(im)
+d.line((2 * S, 24 * S, 46 * S, 24 * S), fill=255, width=round(2 * S)); d.line((24 * S, 2 * S, 24 * S, 46 * S), fill=255, width=round(2 * S))
+d.ellipse((13 * S, 13 * S, 35 * S, 35 * S), outline=255, width=round(2 * S))
+add("cross", im.resize((C, C), Image.LANCZOS), -(C // 2), -(C // 2))
 
 # the fleet map's ships: a cruise ship seen from above, bow up, at every 15 degrees of heading.
 # "boat|s|k" the hull and decks, "boatf|s|k" its two funnels (drawn red), "boath|s|k" a halo round it;
 # s is the size (s small, l large: the ship the map follows), k the heading / 15.
 def boat_layers(L, B, S=6):
+    L, B = px(L), px(B)
     n = int(L * 1.5) + 8; c = n * S / 2
     def P(x, y): return (c + x * S, c + y * S)
     hull = Image.new("L", (n * S, n * S)); d = ImageDraw.Draw(hull)
@@ -66,7 +72,7 @@ def boat_layers(L, B, S=6):
     fun = Image.new("L", hull.size); fd = ImageDraw.Draw(fun); r = B * 0.19
     for fy in (0.0 * L, 0.2 * L):
         x0, y0 = P(-r, fy - r); x1, y1 = P(r, fy + r); fd.ellipse((x0, y0, x1, y1), fill=255)
-    halo = hull.filter(ImageFilter.MaxFilter(2 * int(1.2 * S) + 1)).filter(ImageFilter.GaussianBlur(S * 0.7))
+    halo = hull.filter(ImageFilter.MaxFilter(2 * int(px(1.2) * S) + 1)).filter(ImageFilter.GaussianBlur(px(S * 0.7)))
     return hull, fun, halo, n
 from PIL import ImageFilter
 for size, L_, B_ in (("s", 24, 7), ("l", 34, 10)):

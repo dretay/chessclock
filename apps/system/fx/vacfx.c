@@ -1601,6 +1601,7 @@ int vfx_ui_open_bg(const char *ui_dir, const char *bg_dir, const char *bg_name) 
     const uint8_t *rgb = (const uint8_t *)base;
     for (int i = W * H - 1; i >= 0; i--) { const pix_t p = PX(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]); ui_bg[i] = p; }
 #endif
+    if (vfx_ui_fine) vfx_ui_fine->open();
     return 0;
 }
 /* with the countdown's own picture behind, softened (a blur, a little darker): for a scene without a
@@ -1629,20 +1630,26 @@ int vfx_ui_open_scene(const char *ui_dir) {
             if (y >= 0) base[y * W + x] = PX(sr * 200 / (256 * (2 * R + 1)), sg * 200 / (256 * (2 * R + 1)), sb * 200 / (256 * (2 * R + 1)));
         }
     }
+    if (vfx_ui_fine) vfx_ui_fine->open();
     return 0;
 }
 /* with a background put together from pieces (the fleet map's tiles): starts black */
 int vfx_ui_open_blank(const char *ui_dir) {
     cards_live = 0;
     if (ui_load(ui_dir)) return -1;
-    ui_bg = base; memset(ui_bg, 0, W * H * sizeof(pix_t)); return 0;
+    ui_bg = base; memset(ui_bg, 0, W * H * sizeof(pix_t));
+    if (vfx_ui_fine) vfx_ui_fine->open();
+    return 0;
 }
+const vfx_ui_fine_t *vfx_ui_fine;
+const void *vfx_ui_bg_pixels(void) { return ui_bg; }
 /* fill part of the background with one colour */
 void vfx_ui_bg_fill(int x0, int y0, int x1, int y1, int rgb) {
     if (!ui_bg) return;
     x0 = clampi(x0, 0, W); x1 = clampi(x1, 0, W); y0 = clampi(y0, 0, H); y1 = clampi(y1, 0, H);
     const pix_t c = PXRGB((uint32_t)rgb);
     for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) ui_bg[y * W + x] = c;
+    if (vfx_ui_fine) vfx_ui_fine->bg_changed();
 }
 /* a gzipped tw x th RGB image (dir/name) into the background at (x, y), clipped; 0 when done */
 int vfx_ui_bg_tile(const char *dir, const char *name, int x, int y, int tw, int th) {
@@ -1654,13 +1661,16 @@ int vfx_ui_bg_tile(const char *dir, const char *name, int x, int y, int tw, int 
         const int c0 = x < 0 ? -x : 0, c1 = x + tw > W ? W - x : tw; if (c1 <= c0) continue;
         for (int c = c0; c < c1; c++) { const uint8_t *q = t + (r * tw + c) * 3; ui_bg[yy * W + x + c] = PX(q[0], q[1], q[2]); }
     }
-    free(t); return 0;
+    free(t);
+    if (vfx_ui_fine) vfx_ui_fine->bg_changed();
+    return 0;
 }
 /* what's been drawn so far becomes part of the background (things vfx_ui_bg restores: the map's
    trail and route, under the ships) */
 void vfx_ui_bake(void) {
     if (!ui_bg) return;
     memcpy(ui_bg, out, W * H * sizeof(pix_t));
+    if (vfx_ui_fine) vfx_ui_fine->bake();
 }
 /* darken (blend toward rgb) rows y0..y1 of the background, alpha a0 at y0 fading to a1 at y1 */
 void vfx_ui_bg_band(int y0, int y1, int rgb, int a0, int a1) {
@@ -1673,6 +1683,7 @@ void vfx_ui_bg_band(int y0, int y1, int rgb, int a0, int a1) {
             *p = PX(r + ((R - r) * a >> 8), g + ((G - g) * a >> 8), b + ((B - b) * a >> 8));
         }
     }
+    if (vfx_ui_fine) vfx_ui_fine->bg_changed();
 }
 int vfx_ui_find(const char *name) { for (int k = 0; k < nui; k++) if (!strcmp(ui[k].name, name)) return k; return -1; }
 int vfx_ui_metric(int id, int what) {
@@ -1682,6 +1693,7 @@ int vfx_ui_metric(int id, int what) {
 static void ui_dirty(int x0, int y0, int x1, int y1) { rect_add(ulo, uhi, x0, y0, x1 - 1, y1 - 1); }
 /* the blurred photo behind Settings, scaled by shade (256 = as it is) */
 void vfx_ui_bg(int x0, int y0, int x1, int y1, int shade) {
+    if (vfx_ui_fine) vfx_ui_fine->bg(x0, y0, x1, y1, shade);
     x0 = clampi(x0, 0, W); x1 = clampi(x1, 0, W); y0 = clampi(y0, 0, H); y1 = clampi(y1, 0, H);
     for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
         const pix_t p = ui_bg[y * W + x];
@@ -1704,6 +1716,7 @@ static inline void ui_blend(pix_t *d, int rgb, int a) {
 }
 /* a rounded rectangle: fill (alpha 0..255) and a 1-px outline (line_alpha 0 = none); x1, y1 exclusive */
 void vfx_ui_round(int x0, int y0, int x1, int y1, int r, int rgb, int alpha, int line_rgb, int line_alpha) {
+    if (vfx_ui_fine) vfx_ui_fine->round(x0, y0, x1, y1, r, rgb, alpha, line_rgb, line_alpha);
     for (int y = clampi(y0, 0, H); y < clampi(y1, 0, H); y++) for (int x = clampi(x0, 0, W); x < clampi(x1, 0, W); x++) {
         const int outer = rr_cover(x, y, x0, y0, x1, y1, r), inner = line_alpha ? rr_cover(x, y, x0 + 1, y0 + 1, x1 - 1, y1 - 1, r - 1) : outer;
         if (inner && alpha) ui_blend(out + y * W + x, rgb, inner * alpha >> 8);
@@ -1714,6 +1727,7 @@ void vfx_ui_round(int x0, int y0, int x1, int y1, int r, int rgb, int alpha, int
 /* a pre-drawn image in a colour: text at a pen position on the baseline (its offsets apply), alpha 0..255 */
 void vfx_ui_text(int id, int pen_x, int base_y, int rgb, int alpha) {
     if (id < 0 || id >= nui) return;
+    if (vfx_ui_fine) vfx_ui_fine->text(ui[id].name, pen_x, base_y, rgb, alpha);
     const uiimg_t *u = &ui[id]; const int x0 = pen_x + u->ox, y0 = base_y + u->oy;
     for (int r = 0; r < u->h; r++) {
         const int y = y0 + r; if (y < 0 || y >= H) continue;
@@ -1726,6 +1740,7 @@ void vfx_ui_text(int id, int pen_x, int base_y, int rgb, int alpha) {
 }
 /* a smooth line of width w with round ends (w = 0..: a dot), coordinates in 1/16 px; alpha 0..255 */
 void vfx_ui_line(int ax, int ay, int bx, int by, int w, int rgb, int alpha) {
+    if (vfx_ui_fine) vfx_ui_fine->line(ax, ay, bx, by, w, rgb, alpha);
     const int r = w / 2, x0 = (ax < bx ? ax : bx) - r - 16, x1 = (ax > bx ? ax : bx) + r + 16, y0 = (ay < by ? ay : by) - r - 16, y1 = (ay > by ? ay : by) + r + 16;
     const int64_t dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
     for (int py = clampi(y0 >> 4, 0, H - 1); py <= clampi(y1 >> 4, 0, H - 1); py++)
@@ -1740,6 +1755,7 @@ void vfx_ui_line(int ax, int ay, int bx, int by, int w, int rgb, int alpha) {
 }
 /* a ring: radius r and width w, in 1/16 px */
 void vfx_ui_ring(int cx, int cy, int r, int w, int rgb, int alpha) {
+    if (vfx_ui_fine) vfx_ui_fine->ring(cx, cy, r, w, rgb, alpha);
     const int x0 = (cx - r - w) >> 4, x1 = (cx + r + w) >> 4, y0 = (cy - r - w) >> 4, y1 = (cy + r + w) >> 4;
     for (int py = clampi(y0, 0, H - 1); py <= clampi(y1, 0, H - 1); py++)
         for (int px = clampi(x0, 0, W - 1); px <= clampi(x1, 0, W - 1); px++) {
@@ -1750,9 +1766,11 @@ void vfx_ui_ring(int cx, int cy, int r, int w, int rgb, int alpha) {
     ui_dirty(x0, y0, x1 + 1, y1 + 1);
 }
 void vfx_ui_flush(void) {
+    if (vfx_ui_fine) vfx_ui_fine->flush();
     for (int y = 0; y < H; y++) if (ulo[y] <= uhi[y]) { copy_out(y, ulo[y], uhi[y]); ulo[y] = 1; uhi[y] = 0; }
 }
 void vfx_ui_close(void) {
+    if (vfx_ui_fine && ui_bg) vfx_ui_fine->close();
     free(ui); free(ui_blob); ui = NULL; ui_blob = NULL; ui_bg = NULL; nui = 0;
     reblend_row = 0; reblend_rows(H);                      /* the picture back where the page was */
     full_redraw = 1; cards_dirty = 1;

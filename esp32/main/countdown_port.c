@@ -18,6 +18,7 @@
 #include "countdown.h"
 #include "fetch.h"
 #include "fetching.h"
+#include "fine_ui.h"
 #include "frame.h"
 #include "kit.h"
 #include "kit_port.h"
@@ -220,6 +221,13 @@ static void page_show(void)
 }
 static void open_page(const char *which)
 {
+    if (k_fine && k_fine()) {               /* (at the panel's size: the frame isn't touched, and comes back by itself) */
+        paused = true;
+        (strcmp(which, "apps") ? k_device_page : k_apps_page)(k_fine(), k_fine_show, 0xE6C36Eu, 0x10141Eu);
+        paused = false;
+        kp_present();
+        return;
+    }
     const size_t size = SCENE_W * SCENE_H * sizeof *frame_px;
     uint16_t *was = malloc(size);
     page_im = k_new(SCENE_W, SCENE_H);
@@ -297,6 +305,7 @@ int countdown_app_main(void)
         return 1;
     }
     app_open_page = open_page;
+    if (!getenv("NO_FINE_UI")) fine_ui_start();
     detail_load();
     frame_before = detail_tick;
     return countdown_main();

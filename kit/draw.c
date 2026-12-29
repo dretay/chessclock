@@ -25,8 +25,25 @@ kimg k_new_mask(int w, int h)
 
 kimg k_view(uint32_t *px, int w, int h, int stride) { kimg im = { w, h, stride, px, NULL }; return im; }
 
+/* ---- a finer picture (kimg's s): what's given in the coarser one's coordinates, scaled here to its own and drawn on it
+   as a plain picture. A pixel there (v, as both corners of a box are) is v * s to (v + 1) * s; a point (a pixel's
+   middle at v + 0.5), the same place: (v + 0.5) * s - 0.5. */
+#define FINE(im) ((im)->s > 0 && (im)->s != 1)
+static inline kimg plain(const kimg *im) { kimg p = *im; p.s = 0; return p; }
+static inline float from_(const kimg *im, float v) { return ceilf(v * im->s - 0.5f); }           /* (a box's first pixel) */
+static inline float to_(const kimg *im, float v) { return ceilf((v + 1) * im->s - 0.5f) - 1; }   /* (its last) */
+static inline float at_(const kimg *im, float v) { return (v + 0.5f) * im->s - 0.5f; }
+static inline int width_(const kimg *im, float w) { int v = (int)lroundf(w * im->s); return v < 1 ? 1 : v; }
+/* (the box's corners as a rounded box takes them: its edges, x1 + 1, scaled exactly) */
+static inline float edge_to_(const kimg *im, float v) { return (v + 1) * im->s - 1; }
+
 kimg k_sub(const kimg *im, int x, int y, int w, int h)
 {
+    if (FINE(im)) {
+        const int X = (int)lroundf(x * im->s), Y = (int)lroundf(y * im->s);
+        kimg p = plain(im), s = k_sub(&p, X, Y, (int)lroundf((x + w) * im->s) - X, (int)lroundf((y + h) * im->s) - Y);
+        s.s = im->s; return s;
+    }
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
     if (x + w > im->w) w = im->w - x;
@@ -89,6 +106,7 @@ void k_vgradient(kimg *im, uint32_t top, uint32_t low)
 
 void k_rect(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 {
+    if (FINE(im)) { kimg p = plain(im); x0 = roundf(x0); y0 = roundf(y0); x1 = roundf(x1); y1 = roundf(y1); k_rect(&p, from_(im, x0), from_(im, y0), to_(im, x1), to_(im, y1), c); return; }
     int a = (int)lroundf(x0), b = (int)lroundf(x1), t = (int)lroundf(y0), u = (int)lroundf(y1);
     for (int y = t; y <= u; y++) span(im, y, a, b + 1, c);
 }
@@ -98,6 +116,11 @@ void k_rect(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 void k_poly(kimg *im, const float *xy, int n, uint32_t c)
 {
     if (n < 3) return;
+    if (FINE(im)) {
+        float q[2 * MAXX]; if (n > MAXX) n = MAXX;
+        for (int i = 0; i < 2 * n; i++) q[i] = at_(im, xy[i]);
+        kimg p = plain(im); k_poly(&p, q, n, c); return;
+    }
     float ymin = xy[1], ymax = xy[1];
     for (int i = 1; i < n; i++) { if (xy[2 * i + 1] < ymin) ymin = xy[2 * i + 1]; if (xy[2 * i + 1] > ymax) ymax = xy[2 * i + 1]; }
     int y0 = (int)floorf(ymin), y1 = (int)ceilf(ymax);
@@ -131,11 +154,21 @@ static void line1(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 
 void k_poly_outline(kimg *im, const float *xy, int n, uint32_t c)
 {
+    if (FINE(im)) {                                               /* (1 px of the coarser picture: s wide) */
+        float q[2 * MAXX + 2]; if (n > MAXX) n = MAXX;
+        memcpy(q, xy, sizeof *q * 2 * (size_t)n); q[2 * n] = xy[0]; q[2 * n + 1] = xy[1];
+        k_line(im, q, n + 1, 1, c); return;
+    }
     for (int i = 0; i < n; i++) line1(im, xy[2 * i], xy[2 * i + 1], xy[2 * ((i + 1) % n)], xy[2 * ((i + 1) % n) + 1], c);
 }
 
 void k_line(kimg *im, const float *xy, int n, float width, uint32_t c)
 {
+    if (FINE(im)) {
+        kimg p = plain(im); const float w = width * im->s;
+        for (int i = 0; i + 1 < n; i++) { const float q[4] = { at_(im, xy[2 * i]), at_(im, xy[2 * i + 1]), at_(im, xy[2 * i + 2]), at_(im, xy[2 * i + 3]) }; k_line(&p, q, 2, w, c); }
+        return;
+    }
     for (int i = 0; i + 1 < n; i++) {
         float x0 = xy[2 * i], y0 = xy[2 * i + 1], x1 = xy[2 * i + 2], y1 = xy[2 * i + 3];
         if (width <= 1.5f) { line1(im, x0, y0, x1, y1, c); continue; }
@@ -158,6 +191,7 @@ static bool in_ellipse(float x, float y, float cx, float cy, float rx, float ry)
 
 void k_ellipse(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 {
+    if (FINE(im)) { kimg p = plain(im); k_ellipse(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), c); return; }
     float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
     if (rx < 0.5f || ry < 0.5f) { k_rect(im, x0, y0, x1 < x0 ? x0 : x1, y1 < y0 ? y0 : y1, c); return; }
     int ya = (int)floorf(y0), yb = (int)ceilf(y1);
@@ -171,6 +205,7 @@ void k_ellipse(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 
 void k_ellipse_outline(kimg *im, float x0, float y0, float x1, float y1, uint32_t c, int width)
 {
+    if (FINE(im)) { kimg p = plain(im); k_ellipse_outline(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), c, width_(im, width)); return; }
     float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
         for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
@@ -189,6 +224,7 @@ static bool in_rrect(float px, float py, float x0, float y0, float x1, float y1,
 
 static void rrect(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int alpha)
 {
+    if (FINE(im)) { kimg p = plain(im); rrect(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), r * im->s, c, alpha); return; }
     /* (in pixel edges: the box's corners are pixels inside) */
     float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++) {
@@ -254,6 +290,27 @@ void k_half(const kimg *src, kimg *dst)
 
 void k_paste(kimg *dst, const kimg *src, int x, int y)
 {
+    if (FINE(dst)) {                                              /* (src made finer: bilinear) */
+        const int X0 = (int)lroundf(x * dst->s), Y0 = (int)lroundf(y * dst->s);
+        const int W = (int)lroundf((x + src->w) * dst->s) - X0, H = (int)lroundf((y + src->h) * dst->s) - Y0;
+        if (W <= 0 || H <= 0) return;
+        for (int j = 0; j < H; j++) {
+            const int yy = Y0 + j - dst->oy; if (yy < 0 || yy >= dst->h) continue;
+            float fy = (j + 0.5f) * src->h / H - 0.5f; fy = fy < 0 ? 0 : fy;
+            const int r0 = (int)fy, r1 = r0 + 1 < src->h ? r0 + 1 : r0; const int ty = (int)((fy - r0) * 256);
+            for (int i = 0; i < W; i++) {
+                const int xx = X0 + i; if (xx < 0 || xx >= dst->w) continue;
+                float fx = (i + 0.5f) * src->w / W - 0.5f; fx = fx < 0 ? 0 : fx;
+                const int c0 = (int)fx, c1 = c0 + 1 < src->w ? c0 + 1 : c0; const int tx = (int)((fx - c0) * 256);
+                const uint32_t *a = src->px + (size_t)r0 * src->stride, *b = src->px + (size_t)r1 * src->stride;
+                #define CH(s) ((((((a[c0] >> s) & 255) * (256 - tx) + ((a[c1] >> s) & 255) * tx) * (256 - ty) + \
+                               (((b[c0] >> s) & 255) * (256 - tx) + ((b[c1] >> s) & 255) * tx) * ty) + 32768) >> 16)
+                dst->px[(size_t)yy * dst->stride + xx] = (uint32_t)(CH(16) << 16 | CH(8) << 8 | CH(0));
+                #undef CH
+            }
+        }
+        return;
+    }
     for (int j = 0; j < src->h; j++) {
         int yy = y + j - dst->oy; if (yy < 0 || yy >= dst->h) continue;
         for (int i = 0; i < src->w; i++) {
@@ -266,6 +323,7 @@ void k_paste(kimg *dst, const kimg *src, int x, int y)
 /* Pillow's pieslice: the wedge of the ellipse in the box from angle a0 to a1 (degrees, clockwise from 3 o'clock) */
 void k_pieslice(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c)
 {
+    if (FINE(im)) { kimg p = plain(im); k_pieslice(&p, at_(im, x0), at_(im, y0), at_(im, x1), at_(im, y1), a0, a1, c); return; }
     float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, xy[2 * 64];
     int n = 0;
     xy[n++] = cx; xy[n++] = cy;
@@ -278,6 +336,7 @@ void k_pieslice(kimg *im, float x0, float y0, float x1, float y1, float a0, floa
 
 void k_chord(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c)
 {
+    if (FINE(im)) { kimg p = plain(im); k_chord(&p, at_(im, x0), at_(im, y0), at_(im, x1), at_(im, y1), a0, a1, c); return; }
     float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, xy[2 * 31];
     while (a1 < a0) a1 += 360;
     for (int i = 0; i <= 30; i++) {
@@ -290,6 +349,7 @@ void k_chord(kimg *im, float x0, float y0, float x1, float y1, float a0, float a
 /* Pillow's arc: the ellipse's edge, width wide inside it, from a0 to a1 degrees (clockwise from 3 o'clock) */
 void k_arc(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1, uint32_t c, int width)
 {
+    if (FINE(im)) { kimg p = plain(im); k_arc(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), a0, a1, c, width_(im, width)); return; }
     float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
     while (a1 < a0) a1 += 360;
     float span = a1 - a0;
@@ -307,6 +367,7 @@ void k_arc(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1,
 
 void k_rrect_outline(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int width)
 {
+    if (FINE(im)) { kimg p = plain(im); k_rrect_outline(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), r * im->s, c, width_(im, width)); return; }
     float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1, ri = r - width > 0 ? r - width : 0;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
         for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {

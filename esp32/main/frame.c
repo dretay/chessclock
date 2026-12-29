@@ -3,6 +3,7 @@
 #include "frame.h"
 #include <stdlib.h>
 #include <string.h>
+#include "kit.h"
 #include "kit_port.h"
 
 #define TW (SCENE_W / 5)
@@ -11,6 +12,7 @@
 
 uint16_t *frame_px;
 void (*frame_before)(void);
+void (*frame_wait)(void);
 bool frame_detail_off, frame_cards_off;
 static uint16_t *copy;
 static frame_layers layers;                     /* (set in frame_take, read in frame_draw: never at once) */
@@ -24,6 +26,81 @@ static uint8_t force[TH][(TW + 7) / 8];         /* tiles (bits) drawn, changed o
 /* the cards (frame_cards): as at the last frame_take, where they are (in the frame: x0 to x1, y0 to y1, exclusive), and
    each op's place on the panel's picture */
 static frame_cards_t cards; static int cx0, cy0, cx1, cy1, hx[12], hy[12], hhh[12];
+
+/* pages at the panel's size: what frame_draw shows (fine, as at the last frame_take) and the app's (the kit's, kit_px;
+   the countdown's, ui_px, and its tiles marked) */
+enum { NONE, KIT, UI };
+static uint16_t *fine; static int mode, mode_next;
+static uint32_t *kit_px; static bool kit_shown, kit_showing;
+/* (ui_marked: the panel's tiles, 8x8, the frame's 5x5. Made when first wanted, as the pictures are: in PSRAM, the
+   internal RAM being the WiFi's, whose packets from the C6 need it) */
+static uint16_t *ui_px, *ui_old, *ui_drawn; static uint8_t (*ui_marked)[TW];
+static kimg fine_im;
+static kimg *fine_page(void)
+{
+    if (mode_next == UI) return NULL;
+    if (!kit_px) kit_px = calloc((size_t)DETAIL_W * DETAIL_H, sizeof *kit_px);
+    if (!kit_px) return NULL;
+    mode_next = KIT;
+    fine_im = (kimg){ DETAIL_W, DETAIL_H, DETAIL_W, kit_px, NULL, 0, (float)DETAIL_W / SCENE_W };
+    return &fine_im;
+}
+static void fine_show(void) { kit_shown = true; kit_showing = true; kp_present(); kit_showing = false; }
+void frame_fine_pages(void) { k_fine = fine_page; k_fine_show = fine_show; }
+void frame_fine_present(void)
+{
+    if (mode_next != KIT || kit_showing) return;
+    free(kit_px); kit_px = NULL; mode_next = NONE;           /* (frame_draw reads only fine) */
+}
+uint16_t *frame_fine_hold(void)
+{
+    if (!ui_px && ui_old) { if (frame_wait) frame_wait(); ui_px = ui_old; ui_old = NULL; memset(ui_px, 0, (size_t)DETAIL_W * DETAIL_H * sizeof *ui_px); }
+    if (!ui_marked && !(ui_marked = calloc(TH, sizeof *ui_marked))) return NULL;
+    if (!ui_px) ui_px = calloc((size_t)DETAIL_W * DETAIL_H, sizeof *ui_px);
+    if (ui_px) { mode_next = UI; free(kit_px); kit_px = NULL; }
+    return ui_px;
+}
+void frame_fine_mark(int x0, int y0, int x1, int y1)
+{
+    x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0; x1 = x1 > DETAIL_W ? DETAIL_W : x1; y1 = y1 > DETAIL_H ? DETAIL_H : y1;
+    if (x0 >= x1 || !ui_marked) return;
+    for (int t = y0 / 8; t * 8 < y1; t++) memset(&ui_marked[t][x0 / 8], 1, (size_t)((x1 + 7) / 8 - x0 / 8));
+}
+void frame_fine_release(void)
+{
+    if (mode_next != UI) return;
+    ui_old = ui_px; ui_px = NULL; mode_next = NONE;          /* (frame_draw may be reading it: freed in frame_take) */
+}
+const uint16_t *frame_fine_shown(void) { return mode == KIT ? fine : mode == UI ? ui_drawn : NULL; }
+static inline uint16_t to565(uint32_t p)
+{
+    return (uint16_t)(((p >> 16 & 255) * 31 + 127) / 255 << 11 | ((p >> 8 & 255) * 63 + 127) / 255 << 5 | ((p & 255) * 31 + 127) / 255);
+}
+/* (in frame_take: frame_draw isn't running) */
+static void fine_take(void)
+{
+    free(ui_old); ui_old = NULL;
+    if (mode_next != mode) {
+        if (mode_next != KIT) { free(fine); fine = NULL; }
+        else if (!fine && !(fine = malloc((size_t)DETAIL_W * DETAIL_H * sizeof *fine))) { mode = NONE; return; }   /* (no memory: the frame) */
+        if (mode_next == UI) memset(ui_marked, 1, (size_t)TH * sizeof *ui_marked);
+        if (mode_next == KIT) kit_shown = true;
+        mode = mode_next;
+        frame_redraw();
+    }
+    ui_drawn = mode == UI ? ui_px : NULL;
+    if (mode == KIT && kit_shown) {
+        for (int i = 0; i < DETAIL_W * DETAIL_H; i++) fine[i] = to565(kit_px[i]);
+        kit_shown = false; frame_redraw();
+    }
+    if (mode == UI)
+        for (int t = 0; t < TH; t++)
+            for (int x = 0; x < TW; x++) {
+                if (!ui_marked[t][x]) continue;
+                ui_marked[t][x] = 0;
+                marked[t][x] = 1; force[t][x >> 3] |= (uint8_t)(1 << (x & 7));      /* (drawn, the frame changed or not) */
+            }
+}
 
 void frame_init(uint16_t *px, uint16_t *second) { frame_px = px; copy = second; frame_redraw(); }
 const uint16_t *frame_shown(void) { return copy; }
@@ -161,6 +238,7 @@ static int card_ops(int tx, int ty, uint8_t *ops)
 int frame_take(void)
 {
     if (frame_before) frame_before();
+    fine_take();
     /* what's marked, but the same as before (the engine marks each row from its first water to its last, the land
        between too): not drawn, unless a tile next to it changed (a tile's drawn from one pixel more each side) */
     if (!whole) {
@@ -217,8 +295,20 @@ static void across(uint32_t h[7][8], const uint16_t *src, int tx, int ty)    /* 
     }
 }
 
+static void fine_tile(uint16_t *fb, bool flip, int tx, int ty)
+{
+    const uint16_t *src = mode == KIT ? fine : ui_drawn;
+    const int X = tx * 8, Y = ty * 8 + FRAME_TOP;
+    uint16_t *d = flip ? fb + (PANEL_H - 1 - X) * PANEL_W + Y : fb + X * PANEL_W + (PANEL_W - 1 - Y);
+    for (int k = 0; k < 8; k++, d += flip ? -PANEL_W : PANEL_W)
+        for (int j = 0; j < 8; j++) {
+            d[flip ? j : -j] = src[(ty * 8 + j) * DETAIL_W + X + k];
+        }
+}
+
 static void tile(uint16_t *fb, bool flip, int tx, int ty, const frame_layers *l)
 {
+    if (mode) { fine_tile(fb, flip, tx, ty); return; }
     uint32_t h[7][8], hu[7][8];
     across(h, copy, tx, ty);
     /* which of the five by five are the plain background, if there's detail for it; and whether any has window light */

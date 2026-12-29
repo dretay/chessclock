@@ -76,6 +76,8 @@ void display_present(void)
     xSemaphoreGive(tiles ? work : idle);
 }
 
+static void wait_drawn(void) { if (dpi) { xSemaphoreTake(idle, portMAX_DELAY); xSemaphoreGive(idle); } }
+
 void display_stats(display_stats_t *s) { *s = st; memset(&st, 0, sizeof st); }
 
 int display_backlight_now(void) { return level; }
@@ -150,6 +152,7 @@ bool display_init(panel_t panel, bool flip)
     flipped = flip;
     work = xSemaphoreCreateBinary(); idle = xSemaphoreCreateBinary(); scanned = xSemaphoreCreateBinary();
     xSemaphoreGive(idle);
+    frame_wait = wait_drawn;
     if (start(panel) != ESP_OK) { dpi = NULL; return false; }
     return xTaskCreatePinnedToCore(draw_task, "draw", 4096, NULL, 10, NULL, 1) == pdPASS;
 }

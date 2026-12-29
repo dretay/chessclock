@@ -34,6 +34,11 @@ static void check(void)                       /* the frame, scaled whole, agains
 {
     frame_layers l; int plain = 0, lights = 0, carded = 0;
     frame_detail_now(&l);
+    const uint16_t *fine = frame_fine_shown();
+    for (int Y = 0; fine && Y < 768; Y++)                     /* (a page at the panel's size: its pixels) */
+        for (int X = 0; X < 1280; X++)
+            if (fb[back][flip ? (1279 - X) * 800 + Y + 16 : X * 800 + 799 - 16 - Y] != fine[Y * 1280 + X]) { fprintf(stderr, "at %d,%d (a page): ", X, Y); fail("the panel isn't the page"); }
+    if (fine) { checks++; return; }
     const uint16_t *bg = l.bg; const uint8_t *water = l.water, *detail = l.detail;
     /* (scaled here by its definition, not by frame.c: each of the panel's pixels from the four around it) */
     for (int Y = 0; Y < 768; Y++)
@@ -124,6 +129,7 @@ static void finish(void)
 
 void kp_present(void)
 {
+    frame_fine_present();
     const int n = frame_take();
     int y0 = 0, y1 = 0;
     if (n) {
@@ -212,8 +218,6 @@ const char *update_installed(void) { const char *v = getenv("INSTALLED"); return
 void port_set_device(const char *key, const char *value) { printf("device: %s=%s\n", key, value); }
 void band_cue(const char *cue, const char *slot) { printf("band: %s, %s\n", cue, slot ? slot : "a burst"); }
 void band_preview(const char *cue) { printf("band: preview of %s\n", cue ? cue : "none"); }
-static kimg page;
-static void page_show(void) { for (int y = 0; y < SCENE_H; y++) kp_row(y, 0, page.px + y * page.stride, SCENE_W); kp_present(); }
 int kp_load(const char *name, void *buf, int max) { return -1; }
 bool kp_save(const char *name, const void *buf, int len) { return true; }
 double kp_autosave(void) { return 600; }
@@ -272,7 +276,8 @@ int main(int argc, char **argv)
     touches();
     k_device_more = (kpage){ "WiFi", wifi_label, wifi_page };
     remote_begin();
-    if (update_unfinished()) { page = k_new(SCENE_W, SCENE_H); update_finish_page(&page, page_show); }
+    frame_fine_pages();
+    if (update_unfinished()) update_finish_page(k_fine(), k_fine_show);
     const int r = app->main();
     fprintf(stderr, "%s: it stopped (%d)\n", app->id, r);
     return 1;

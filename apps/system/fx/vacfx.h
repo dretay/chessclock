@@ -82,3 +82,19 @@ void vfx_ui_text(int id, int pen_x, int base_y, int rgb, int alpha);
 void vfx_ui_line(int ax, int ay, int bx, int by, int w, int rgb, int alpha);
 void vfx_ui_ring(int cx, int cy, int r, int w, int rgb, int alpha);
 void vfx_ui_flush(void);
+/* A finer screen's copy of them (the ESP32-P4's: countdown_port.c), each call made there too, in the same coordinates
+   (it scales them), text by its image's name; its background from vfx_ui_bg_pixels. NULL (as it starts): none. */
+typedef struct {
+    void (*open)(void);                                   /* (a page or screen: its background ready) */
+    void (*bg_changed)(void);                             /* (vfx_ui_bg_fill, _tile, _band) */
+    void (*bake)(void);
+    void (*bg)(int x0, int y0, int x1, int y1, int shade);
+    void (*round)(int x0, int y0, int x1, int y1, int r, int rgb, int alpha, int line_rgb, int line_alpha);
+    void (*text)(const char *name, int pen_x, int base_y, int rgb, int alpha);
+    void (*line)(int ax, int ay, int bx, int by, int w, int rgb, int alpha);
+    void (*ring)(int cx, int cy, int r, int w, int rgb, int alpha);
+    void (*flush)(void);
+    void (*close)(void);
+} vfx_ui_fine_t;
+extern const vfx_ui_fine_t *vfx_ui_fine;
+const void *vfx_ui_bg_pixels(void);                       /* W x H: RGB565 with VFX_PIX16, else XRGB8888 */

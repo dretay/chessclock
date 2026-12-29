@@ -232,6 +232,13 @@ goes at the panel's size (the glass, not the frames), and `frame.c` puts the lig
 of pictures an app; it costs next to nothing to draw, as only tiles that really
 changed are drawn now. `detail off` in the log shows the scene as it was, to compare. The scenes' pictures are JPEGs (quality 90); their cards and the apps' pictures aren't.
 
+The flip cards are drawn again at the panel's size from twice-the-size pictures (`detail.py --cards`), as they flip;
+`cards off` shows the engine's, enlarged. The pages are drawn at the panel's size too, so their words are sharp: the
+kit's (Device settings, Apps, WiFi, touch calibration, updates: `k_fine` draws them 1.6 times the size, `frame.c` shows
+them) and the countdown's Settings and the screens between countdowns (`fine_ui.c` makes each of the engine's calls
+again on a 1280x768 picture, with its words from `ui_hi.bin.gz`: `tools/themegen/build_ui.py --scale 1.6`). They take
+memory only while they're open (2 to 5 MB of PSRAM); if there isn't enough, the engine's page is shown as before.
+
 ## Checking without a board
 
 ```sh

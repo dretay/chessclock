@@ -303,8 +303,12 @@ int k_taps_poll(ktaps *t, int boxes[][4], int n)
 /* Settings (appkit.settings_loop): the app's options, then Device settings and Apps (where the system has them),
    then Close. The page drawn again after each tap; closed by Close or a minute untouched. */
 bool k_settings_close;
+kimg *(*k_fine)(void);
+void (*k_fine_show)(void);
 bool k_settings(kimg *screen, void (*show)(void), const koption *o, int n, uint32_t accent, uint32_t accent_text)
 {
+    kimg *fine = k_fine ? k_fine() : NULL;
+    if (fine) { screen = fine; show = k_fine_show; }
     kbutton b[K_PAGE_MAX]; int boxes[K_PAGE_MAX][4], keys[K_PAGE_MAX], m;
     for (;;) {
         m = 0;

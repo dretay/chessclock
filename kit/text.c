@@ -23,7 +23,7 @@ struct kfont { const stbtt_fontinfo *info; float scale; int size, asc, desc, a_t
 
 static stbtt_fontinfo faces[2];
 static bool faces_ok[2];
-#define FONTS 32
+#define FONTS 64                                 /* (a finer page's too: k_text's bigger ones) */
 static struct kfont fonts[FONTS];
 static int nfonts;
 
@@ -101,6 +101,10 @@ static void blend(kimg *im, int x, int y, uint32_t c, int cov)
 
 void k_text(kimg *im, float x, float y, const char *s, const kfont *f, uint32_t c, const char *anchor)
 {
+    if (im->s > 0 && im->s != 1) {                       /* (a finer picture: the font that much bigger, in its place) */
+        kimg p = *im; p.s = 0;
+        k_text(&p, x * im->s, y * im->s, s, k_font((int)lroundf(f->size * im->s), f->bold), c, anchor); return;
+    }
     char h = anchor && anchor[0] ? anchor[0] : 'l', v = anchor && anchor[1] ? anchor[1] : 'a';
     if (h == 'm') x -= k_textlength(f, s) / 2;
     else if (h == 'r') x -= k_textlength(f, s);

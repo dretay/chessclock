@@ -133,7 +133,7 @@ static void command(const char *line)
         if (!strcmp(line, "wifi forget")) wifi_forget();
         else if (line[4] && line[5]) { snprintf(ssid, sizeof ssid, "%.*s", tab ? (int)(tab - line - 5) : 32, line + 5); wifi_join(ssid, tab ? tab + 1 : ""); }
         static const char *const HOW[] = { "starting", "the C6 doesn't answer", "not connected", "connecting", "connected", "refused (the password?)" };
-        const int st = wifi_status(ssid, ip); printf("wifi: %s %s %s\n", HOW[st], ssid, ip);
+        const int st = wifi_status(ssid, ip); printf("wifi: %s %s %s, signal %d dBm\n", HOW[st], ssid, ip, wifi_rssi());
     }
     else if (!strcmp(line, "update")) { upd_status_t u; update_status(&u); if (u.state == UPD_THERE) update_install(); else { update_check(); printf("update: looking (`update` again installs it, if there's one)\n"); } }
     else if (!strcmp(line, "web on") || !strcmp(line, "web off")) { store_save("../web", line[5] == 'n' ? NULL : "off", line[5] == 'n' ? 0 : 3); restart(line); }
@@ -149,7 +149,7 @@ static void command(const char *line)
     else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, touch, calibrate, light, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, detail on|off, cards on|off, pictures URL|off, stats\n");
 }
 static TaskHandle_t app_task;
-void port_app_task(void) { app_task = xTaskGetCurrentTaskHandle(); }
+void port_app_task(void) { app_task = xTaskGetCurrentTaskHandle(); frame_fine_pages(); }
 static volatile int app_wanted = -1;
 bool port_app_wanted(const char *id)
 {
@@ -178,6 +178,7 @@ static uint32_t frames; static double log_at, slept;
 
 void kp_present(void)
 {
+    frame_fine_present();
     display_present();
     frames++;
     commands();

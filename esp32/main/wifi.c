@@ -135,6 +135,7 @@ int wifi_status(char ssid[33], char ip[16])
     let_go();
     return status;
 }
+int wifi_rssi(void) { wifi_ap_record_t r; return status == WIFI_ON && esp_wifi_sta_get_ap_info(&r) == ESP_OK ? r.rssi : 0; }
 bool wifi_online(void) { return status == WIFI_ON && synced; }
 void wifi_scan(void) { if (status == WIFI_BROKEN) return; hold(); nfound = -1; let_go(); do_scan = true; wake(); }
 int wifi_networks(wifi_net_t *out, int max)

@@ -21,8 +21,10 @@
 
 /* ---------------------------------------------------------------- pictures */
 /* oy: a strip of a taller picture, its rows oy.. (k_draw_half): what's drawn on it is in the taller one's coordinates,
-   and only what falls in the strip kept. 0 for a whole picture: the k_new* functions and views make it so. */
-typedef struct { int w, h, stride; uint32_t *px; uint8_t *a; int oy; } kimg;
+   and only what falls in the strip kept. 0 for a whole picture: the k_new* functions and views make it so.
+   s: a finer picture (k_fine's), s times the size of the one it stands for: the shapes, words and k_sub, k_paste are
+   given in that one's coordinates and drawn finer (the rest takes it as it is). 0 (as made): 1. */
+typedef struct { int w, h, stride; uint32_t *px; uint8_t *a; int oy; float s; } kimg;
 
 kimg k_new(int w, int h);                   /* a picture (black); px NULL if out of memory */
 kimg k_new_mask(int w, int h);              /* a mask (0) */
@@ -155,6 +157,11 @@ typedef struct { const char *name; void (*value)(char *out, int size); void (*op
    frames' "Get apps" is; false: none here (open false: only asks) */
 bool kp_updates_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text, bool open);
 extern kpage k_device_more;
+/* A screen finer than KIT_W x KIT_H (the ESP32-P4's, 1.6 times): the kit's pages (k_settings, k_device_page,
+   k_apps_page) drawn on k_fine() instead (its s the scale), and shown by k_fine_show; NULL (as it starts): into the
+   app's screen, shown by its show. */
+extern kimg *(*k_fine)(void);
+extern void (*k_fine_show)(void);
 /* time zones, for a platform without zoneinfo: the frame's 18 (k_zone_name(0..k_zones()-1)), each's label ("US
    Eastern"), and the offset from UTC at a time (false: not one of them) */
 int k_zones(void);

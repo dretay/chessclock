@@ -260,6 +260,8 @@ static int closest(const int *choices, int v)
 
 void k_device_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text)
 {
+    kimg *fine = k_fine ? k_fine() : NULL;
+    if (fine) { screen = fine; show = k_fine_show; }
     static kpg pg; kpg *p = &pg;                              /* (64 boxes: not on a small stack) */
     p->im = screen; p->accent = accent; p->accent_text = accent_text;
     static kconf dev; k_conf_read(&dev, "../device.conf");
@@ -342,6 +344,8 @@ static void draw_apps(kpg *p, const kpapp *apps, int n, int first, const char *c
 
 void k_apps_page(kimg *screen, void (*show)(void), uint32_t accent, uint32_t accent_text)
 {
+    kimg *fine = k_fine ? k_fine() : NULL;
+    if (fine) { screen = fine; show = k_fine_show; }
     static kpg pg; kpg *p = &pg;
     p->im = screen; p->accent = accent; p->accent_text = accent_text;
     kpapp apps[48]; int n = kp_apps(apps, 48);

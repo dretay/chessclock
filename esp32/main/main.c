@@ -61,14 +61,16 @@ static void app_task(void *arg)
     k_device_more = (kpage){ "WiFi", wifi_label, wifi_page };
     /* the first start: the touch screen calibrated, then a network (Back skips it); calibrated again after `calibrate` */
     const bool first = store_load("../setup", NULL, 0) < 0;
-    if ((!touch_calibrated() || first) && (page = k_new(SCENE_W, SCENE_H)).px) {
-        if (!touch_calibrated()) calibrate_page(&page, page_show);
+    /* (the pages at the panel's size, k_fine; or, with no memory for that, the frame's) */
+    kimg *fine = k_fine ? k_fine() : NULL;
+    if ((!touch_calibrated() || first) && (fine || (page = k_new(SCENE_W, SCENE_H)).px)) {
+        if (!touch_calibrated()) calibrate_page(fine ? fine : &page, fine ? k_fine_show : page_show);
         char ssid[33]; wifi_status(ssid, NULL);
-        if (first && !ssid[0]) wifi_page(&page, page_show, 0xFFCD50, 0x10141E);
+        if (first && !ssid[0]) wifi_page(fine ? fine : &page, fine ? k_fine_show : page_show, 0xFFCD50, 0x10141E);
         store_save("../setup", "1", 1);
         k_free(&page);
     }
-    if (update_unfinished() && (page = k_new(SCENE_W, SCENE_H)).px) update_finish_page(&page, page_show);
+    if (update_unfinished() && (fine || (page = k_new(SCENE_W, SCENE_H)).px)) update_finish_page(fine ? fine : &page, fine ? k_fine_show : page_show);                                                                     /* (the app's first frame ends them: kp_present) */
     const int r = app->main();
     printf("%s: stopped (%d)\n", app->id, r);
     /* (nothing to show: the commands still work, to choose another app) */

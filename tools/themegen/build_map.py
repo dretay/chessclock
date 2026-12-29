@@ -1,5 +1,5 @@
 """Make the fleet map on a desktop: NASA satellite imagery of the Caribbean (Blue Marble by day,
-Black Marble's city lights at night) in Mercator, with the cruise ports marked, cut into tiles.
+Black Marble's city lights over the day's, moonlit, at night) in Mercator, with the cruise ports marked, cut into tiles.
 The board loads the few tiles around the ship it's following and draws the ships on top
 (the countdown runtime's "ships" screen, apps/countdown/ships/screen.py).
 
@@ -17,7 +17,7 @@ Needs assets/map/ne_50m_land.geojson (Natural Earth, public domain) to tell sea 
 assets/fonts/CormorantGaramond-SemiBold-Lining.ttf.
 """
 import gzip, json, math, os, shutil, urllib.request
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ASSETS = os.path.join(REPO, "assets", "map")
@@ -67,6 +67,7 @@ LAYERS = {   # name -> (GIBS layer, brightness, contrast, saturation, credit)
     "day": ("BlueMarble_NextGeneration", 1.05, 1.08, 1.05, "Imagery: NASA Blue Marble"),
     "night": ("VIIRS_Black_Marble", 1.15, 1.1, 1.0, "Imagery: NASA Black Marble"),
 }
+MOON = (0.38, 0.45, 0.62)    # the night: the day's imagery this much of itself in each channel (moonlit), the city lights over it
 IVORY, PORT_TEXT, HALO = (244, 238, 222), (176, 186, 196), (4, 10, 22)
 
 
@@ -166,6 +167,11 @@ def main():
             print("\r%s: piece %d of %d" % (name, i + 1, len(blocks)), end="", flush=True)
             img = block(layer, bx, by)
             img = ImageEnhance.Color(ImageEnhance.Contrast(ImageEnhance.Brightness(img).enhance(bright)).enhance(contrast)).enhance(sat)
+            if name == "night":     # (the lights alone leave the land black where nobody lives, and the screen's dimmer at night)
+                d0, d1, d2 = LAYERS["day"][1:4]
+                day = ImageEnhance.Color(ImageEnhance.Contrast(ImageEnhance.Brightness(block(LAYERS["day"][0], bx, by)).enhance(d0)).enhance(d1)).enhance(d2)
+                moon = Image.merge("RGB", [c.point(lambda v, f=f: int(v * f + 0.5)) for c, f in zip(day.split(), MOON)])
+                img = ImageChops.screen(moon, img)
             img = img.convert("RGBA")
             for sp, sx, sy in sprites:                                      # the ports in this piece
                 if sx < bx + img.width and sx + sp.width > bx and sy < by + img.height and sy + sp.height > by:

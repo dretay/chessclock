@@ -7,6 +7,7 @@ enum { WIFI_STARTING, WIFI_BROKEN, WIFI_OFF, WIFI_JOINING, WIFI_ON, WIFI_REFUSED
 typedef struct { char ssid[33]; int bars; bool locked; } wifi_net_t;                  /* bars: 0 to 4 */
 
 void wifi_begin(void);                                   /* in a task of its own: the app doesn't wait for it */
+int wifi_rssi(void);                       /* the signal, dBm (0: not connected) */
 int wifi_status(char ssid[33], char ip[16]);             /* (REFUSED: still trying, but told no: the password?) */
 bool wifi_online(void);                                  /* an address, and the time from the network since the start */
 void wifi_scan(void);                                    /* asks for a look round... */
