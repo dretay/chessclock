@@ -76,6 +76,7 @@ void display_present(void)
 
 void display_stats(display_stats_t *s) { *s = st; memset(&st, 0, sizeof st); }
 
+int display_backlight_now(void) { return level; }
 void display_backlight(int percent)
 {
     level = percent < 0 ? 0 : percent > 100 ? 100 : percent;

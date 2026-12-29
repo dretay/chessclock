@@ -157,7 +157,7 @@ static int minutes(const char *t, int dflt)
 #define ROOM_LIT (-1.0f)                   /* ... above: lit again (between: as it was, so it doesn't flicker) */
 #define ROOM_DIM (-2.5f)                   /* the brightness from the night's here ... */
 #define ROOM_BRIGHT (2.5f)                 /* ... to the day's here */
-#define ROOM_HOLD 120                      /* seconds a change has to last (someone in front of it isn't night) */
+#define ROOM_HOLD 4                        /* seconds a change has to last: two of the camera's measurements (someone passing isn't night) */
 bool k_by_room(const kconf *device)
 {
     return kp_has_room_light() && !strcmp(k_conf_get(device, "ROOM_LIGHT", "off"), "on") && !isnan(kp_room_light());

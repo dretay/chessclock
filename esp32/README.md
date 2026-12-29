@@ -58,13 +58,14 @@ the screen's, not swapped as the driver this was taken from says.
 
 Device settings > Display > Night and brightness: **By the room** sets the night (dim, for the apps that change at night)
 and the brightness from the camera, instead of the clock's night hours. Off at first. While it's on, the camera is started
-every 20 seconds for about a second; the pictures are only added up (exposure and gain moved until it's mid-grey: the
+every 2 seconds, for a tenth of a second or so; the pictures are only added up (exposure and gain moved until it's mid-grey: the
 sensor has no exposure control of its own), never kept or sent, and the web remote has nothing of it. Not asked for 3
 minutes, it stays off. Without a reading (no camera, not measured yet) it's the clock's.
 
 What dark and bright are was measured on the first board (`kit/kit.c`, ROOM_*): all the lights on +3.6 stops, a dim room
--0.4, a finger over it -2.0, the lights off -2.8. Night is below -1.8, day again above -1.0, each only once it's lasted 2
-minutes; the brightness goes from the night's at -2.5 to the day's at +2.5. The commands `light` (and measuring, for 3
+-0.4, a finger over it -2.0, the lights off -2.8. Night is below -1.8, day again above -1.0, each once it's lasted 4
+seconds (two measurements: someone passing isn't night), and the screen follows in half a second: the lights off in a
+bedroom, it's dim within about 5 seconds. The brightness goes from the night's at -2.5 to the day's at +2.5. The commands `light` (and measuring, for 3
 minutes) and `light grid` (the next picture as 16 x 9 numbers) show what it sees.
 
 The camera's driver (`components/ov02c10`) is Guition's, Apache-2.0: see its README.

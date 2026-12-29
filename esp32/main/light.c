@@ -1,7 +1,7 @@
 /* The room's light, from the board's camera (OV02C10, on MIPI CSI, its driver in components/ov02c10): every so often it's
  * started, its exposure and gain moved until the picture is mid-grey, and the light is then how bright the picture is
  * against how long and how much it had to be amplified to get there. Then it's stopped again. The pictures are only
- * added up, here, a few times a minute: none is kept, shown or sent anywhere.
+ * added up, here, every two seconds: none is kept, shown or sent anywhere.
  *
  * The sensor has no exposure control of its own, so that's done here. The light is given as a level in "stops" (each one
  * twice the light), only relative: what's dark and what's bright is measured on the board (README.md). */
@@ -24,7 +24,7 @@
 #include "board.h"
 #include "ov02c10.h"
 
-#define EVERY_S 20                    /* between measurements */
+#define EVERY_MS 2000                 /* between measurements (the camera's on for a tenth of a second or so of it) */
 #define TARGET 110                    /* the picture's mean brightness aimed at, of 255 */
 
 static esp_cam_sensor_device_t *cam;
@@ -100,7 +100,8 @@ static void measure(void)
     if (m < 0) return;
     /* light ~ brightness / (exposure x gain): in stops, 0 being mid-grey at the longest exposure and the most gain */
     const float l = log2f((m > 1 ? m : 1) / (float)TARGET) - log2f((float)exp_now * gains[gain_now] / ((float)exp_max * gains[ngain - 1]));
-    level = isnan(level) ? l : level + (l - level) * 0.5f;            /* (smoothed: one lamp switched on isn't a jump) */
+    /* (smoothed, but a light switched on or off is taken at once: the room's dark as soon as it is) */
+    level = isnan(level) || fabsf(l - level) > 1.0f ? l : level + (l - level) * 0.5f;
     last_mean = m; last_exp = exp_now; last_gain = gain_now; last_at = esp_timer_get_time();
     static bool said;
     if (!said) { said = true; printf("light: the camera works (%s's measurement): %.1f stops\n", isp_mean ? "the ISP" : "the frame", l); }
@@ -156,14 +157,10 @@ static bool start(void)
 static void task(void *arg)
 {
     if (!start()) { printf("light: given up on: the brightness goes by the clock\n"); level = NAN; vTaskDelete(NULL); }
-    for (bool first = true;; first = false) {
+    for (;;) {
         if (WANTED()) measure();
         else level = NAN;                                            /* (an old one isn't used later) */
-        /* (soon after it's turned on, then every EVERY_S) */
-        for (int i = 0; i < EVERY_S * 10 && (first || !WANTED() || !isnan(level) || i < 50); i++) {
-            if (first && WANTED() && i >= 30) break;
-            vTaskDelay(pdMS_TO_TICKS(100));
-        }
+        vTaskDelay(pdMS_TO_TICKS(WANTED() ? EVERY_MS : 200));         /* (not asked: soon after it is) */
     }
 }
 

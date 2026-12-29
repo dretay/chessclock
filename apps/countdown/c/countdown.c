@@ -403,10 +403,11 @@ static void update_backlight(double t)
     if (now - bl_at < 0.25) return;
     double dt = now - bl_at; bl_at = now;
     /* (by the room's light, unless it's a preview, or the Mac's controls have set the hour) */
-    double target = !sim && !live.hour_set && k_by_room(&conf) ? k_brightness(&conf, k_wall(), st.day_bright, st.night_bright)
-                  : is_night(t) ? st.night_bright : st.day_bright;
+    const bool room = !sim && !live.hour_set && k_by_room(&conf);
+    double target = room ? k_brightness(&conf, k_wall(), st.day_bright, st.night_bright) : is_night(t) ? st.night_bright : st.day_bright;
+    /* (eased over a minute by the clock, as the evening comes; by the room at once, as the lights go off: half a second) */
     if (bl_shown < 0) bl_shown = target;
-    else { double step = 100.0 / 60 * fmin(dt, 1.0); bl_shown += fmax(-step, fmin(step, target - bl_shown)); }
+    else { double step = 100.0 / (room ? 0.5 : 60) * fmin(dt, 1.0); bl_shown += fmax(-step, fmin(step, target - bl_shown)); }
     bl_percent = (int)nearbyint(bl_shown); apply_backlight();
 }
 

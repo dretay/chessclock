@@ -142,7 +142,7 @@ static void command(const char *line)
     else if (!strncmp(line, "pictures ", 9)) { port_set_device("PACKS_URL", strcmp(line + 9, "off") ? line + 9 : ""); printf("pictures: from %s\n", strcmp(line + 9, "off") ? line + 9 : "the catalog"); }
     else if (!strcmp(line, "stats")) stats_now = true;
     else if (!strcmp(line, "touch")) touch_report();
-    else if (!strcmp(line, "light")) { light_level(); light_report(); }      /* (and measuring, for 3 minutes) */
+    else if (!strcmp(line, "light")) { light_level(); light_report(); printf("backlight: %d%%\n", display_backlight_now()); }      /* (and measuring, for 3 minutes) */
     else if (!strcmp(line, "light grid")) light_grid();
     else if (!strcmp(line, "calibrate")) { touch_forget_calibration(); restart(line); }
     else printf("commands: now YYYY-MM-DD HH:MM, app NAME, hold, tap X Y, flip, panel old|new, touch, calibrate, light, wifi [NAME<tab>PASSWORD], update, web on|off, c6 update, detail on|off, pictures URL|off, stats\n");

@@ -9,5 +9,6 @@ bool display_init(panel_t panel, bool flip);
 void display_present(void);                         /* what changed, to the panel: waits only if the last is still going */
 uint32_t display_pictures(void);                    /* how many have been shown: the same, the same picture */
 void display_backlight(int percent);                /* 0..100 (dark until the first picture's up) */
+int display_backlight_now(void);                     /* what it was set to */
 typedef struct { uint32_t shown, tiles, draw_us, late; } display_stats_t;
 void display_stats(display_stats_t *s);             /* since the last call; late: waits for the panel given up */
