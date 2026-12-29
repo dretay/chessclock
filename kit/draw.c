@@ -37,6 +37,82 @@ static inline int width_(const kimg *im, float w) { int v = (int)lroundf(w * im-
 /* (the box's corners as a rounded box takes them: its edges, x1 + 1, scaled exactly) */
 static inline float edge_to_(const kimg *im, float v) { return (v + 1) * im->s - 1; }
 
+/* Smooth edges there (a finer picture is a finer screen's, where a step shows): how much of each pixel is inside, in
+   its coordinates, a pixel x being x to x + 1. (On a picture of its own size each shape stays Pillow's, exactly.) */
+static inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+static void cover(kimg *im, int x, int y, uint32_t c, float a)        /* a: 0..1 of the way to c */
+{
+    y -= im->oy;
+    if (x < 0 || y < 0 || x >= im->w || y >= im->h || a <= 0) return;
+    const size_t i = (size_t)y * im->stride + x;
+    if (!im->px) { im->a[i] = (uint8_t)(im->a[i] + ((int)(c & 255) - im->a[i]) * a + 0.5f); return; }
+    im->px[i] = a >= 1 ? c : k_mix(im->px[i], c, a);
+    if (im->a) { const int v = (int)(im->a[i] + (255 - im->a[i]) * a + 0.5f); im->a[i] = (uint8_t)(v > 255 ? 255 : v); }
+}
+/* the rounded box with edges x0..x1, y0..y1 and radius r: inside by how much, at the pixel whose middle is (x, y) */
+static float rr_in(float x, float y, float x0, float y0, float x1, float y1, float r)
+{
+    if (x1 <= x0 || y1 <= y0) return 0;
+    const float m = (x1 - x0 < y1 - y0 ? x1 - x0 : y1 - y0) / 2; r = r < 0 ? 0 : r > m ? m : r;
+    const float qx = fabsf(x - (x0 + x1) / 2) - ((x1 - x0) / 2 - r), qy = fabsf(y - (y0 + y1) / 2) - ((y1 - y0) / 2 - r);
+    return clamp01(0.5f - (qx <= 0 || qy <= 0 ? fmaxf(qx, qy) - r : sqrtf(qx * qx + qy * qy) - r));
+}
+static void rrect_smooth(kimg *im, float x0, float y0, float x1, float y1, float r, float w, uint32_t c, float alpha)
+{                                                                 /* (w > 0: its edge only, w wide) */
+    for (int y = (int)floorf(y0); y < (int)ceilf(y1); y++)
+        for (int x = (int)floorf(x0); x < (int)ceilf(x1); x++) {
+            const float px = x + 0.5f, py = y + 0.5f;
+            float a = rr_in(px, py, x0, y0, x1, y1, r);
+            if (a > 0 && w > 0) a -= rr_in(px, py, x0 + w, y0 + w, x1 - w, y1 - w, r - w);
+            cover(im, x, y, c, a * alpha);
+        }
+}
+/* the ellipse centred on (cx, cy), radii rx, ry: inside by how much (its distance, as near as its gradient says) */
+static float ell_in(float x, float y, float cx, float cy, float rx, float ry)
+{
+    if (rx <= 0 || ry <= 0) return 0;
+    const float u = (x - cx) / rx, v = (y - cy) / ry, f = sqrtf(u * u + v * v);
+    if (f < 1e-6f) return 1;
+    const float g = sqrtf(u * u / (rx * rx) + v * v / (ry * ry)) / f;
+    return clamp01(0.5f - (f - 1) / g);
+}
+static void ellipse_smooth(kimg *im, float x0, float y0, float x1, float y1, float w, uint32_t c)
+{
+    const float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2;
+    for (int y = (int)floorf(y0); y < (int)ceilf(y1); y++)
+        for (int x = (int)floorf(x0); x < (int)ceilf(x1); x++) {
+            float a = ell_in(x + 0.5f, y + 0.5f, cx, cy, rx, ry);
+            if (a > 0 && w > 0) a -= ell_in(x + 0.5f, y + 0.5f, cx, cy, rx - w, ry - w);
+            cover(im, x, y, c, a);
+        }
+}
+/* a polygon (even-odd): each row's cover from four lines through it, each exactly across */
+static void poly_smooth(kimg *im, const float *xy, int n, uint32_t c)
+{
+    float ymin = xy[1], ymax = xy[1], xmin = xy[0], xmax = xy[0];
+    for (int i = 1; i < n; i++) { ymin = fminf(ymin, xy[2 * i + 1]); ymax = fmaxf(ymax, xy[2 * i + 1]); xmin = fminf(xmin, xy[2 * i]); xmax = fmaxf(xmax, xy[2 * i]); }
+    const int X0 = (int)floorf(xmin) < 0 ? 0 : (int)floorf(xmin), X1 = (int)ceilf(xmax) > im->w ? im->w : (int)ceilf(xmax);
+    if (X1 <= X0) return;
+    float *acc = calloc((size_t)(X1 - X0), sizeof *acc);
+    if (!acc) return;
+    for (int y = (int)floorf(ymin); y < (int)ceilf(ymax); y++) {
+        memset(acc, 0, sizeof *acc * (size_t)(X1 - X0));
+        for (int k = 0; k < 4; k++) {
+            const float sy = y + (k + 0.5f) / 4; float xs[64]; int m = 0;
+            for (int i = 0; i < n && m < 64; i++) {
+                const float ax = xy[2 * i], ay = xy[2 * i + 1], bx = xy[2 * ((i + 1) % n)], by = xy[2 * ((i + 1) % n) + 1];
+                if ((ay <= sy && by > sy) || (by <= sy && ay > sy)) xs[m++] = ax + (sy - ay) / (by - ay) * (bx - ax);
+            }
+            for (int i = 1; i < m; i++) { const float v = xs[i]; int j = i - 1; while (j >= 0 && xs[j] > v) { xs[j + 1] = xs[j]; j--; } xs[j + 1] = v; }
+            for (int i = 0; i + 1 < m; i += 2)
+                for (int x = (int)floorf(xs[i]) < X0 ? X0 : (int)floorf(xs[i]); x < X1 && x < xs[i + 1]; x++)
+                    acc[x - X0] += (fminf(xs[i + 1], x + 1) - fmaxf(xs[i], x)) / 4;
+        }
+        for (int x = X0; x < X1; x++) cover(im, x, y, c, clamp01(acc[x - X0]));
+    }
+    free(acc);
+}
+
 kimg k_sub(const kimg *im, int x, int y, int w, int h)
 {
     if (FINE(im)) {
@@ -118,8 +194,8 @@ void k_poly(kimg *im, const float *xy, int n, uint32_t c)
     if (n < 3) return;
     if (FINE(im)) {
         float q[2 * MAXX]; if (n > MAXX) n = MAXX;
-        for (int i = 0; i < 2 * n; i++) q[i] = at_(im, xy[i]);
-        kimg p = plain(im); k_poly(&p, q, n, c); return;
+        for (int i = 0; i < 2 * n; i++) q[i] = (xy[i] + 0.5f) * im->s;      /* (a corner at a pixel's middle) */
+        kimg p = plain(im); poly_smooth(&p, q, n, c); return;
     }
     float ymin = xy[1], ymax = xy[1];
     for (int i = 1; i < n; i++) { if (xy[2 * i + 1] < ymin) ymin = xy[2 * i + 1]; if (xy[2 * i + 1] > ymax) ymax = xy[2 * i + 1]; }
@@ -191,7 +267,7 @@ static bool in_ellipse(float x, float y, float cx, float cy, float rx, float ry)
 
 void k_ellipse(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 {
-    if (FINE(im)) { kimg p = plain(im); k_ellipse(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), c); return; }
+    if (FINE(im)) { kimg p = plain(im); ellipse_smooth(&p, x0 * im->s, y0 * im->s, (x1 + 1) * im->s, (y1 + 1) * im->s, 0, c); return; }
     float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
     if (rx < 0.5f || ry < 0.5f) { k_rect(im, x0, y0, x1 < x0 ? x0 : x1, y1 < y0 ? y0 : y1, c); return; }
     int ya = (int)floorf(y0), yb = (int)ceilf(y1);
@@ -205,7 +281,7 @@ void k_ellipse(kimg *im, float x0, float y0, float x1, float y1, uint32_t c)
 
 void k_ellipse_outline(kimg *im, float x0, float y0, float x1, float y1, uint32_t c, int width)
 {
-    if (FINE(im)) { kimg p = plain(im); k_ellipse_outline(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), c, width_(im, width)); return; }
+    if (FINE(im)) { kimg p = plain(im); ellipse_smooth(&p, x0 * im->s, y0 * im->s, (x1 + 1) * im->s, (y1 + 1) * im->s, width * im->s, c); return; }
     float cx = (x0 + x1 + 1) / 2, cy = (y0 + y1 + 1) / 2, rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
         for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
@@ -224,7 +300,7 @@ static bool in_rrect(float px, float py, float x0, float y0, float x1, float y1,
 
 static void rrect(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int alpha)
 {
-    if (FINE(im)) { kimg p = plain(im); rrect(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), r * im->s, c, alpha); return; }
+    if (FINE(im)) { kimg p = plain(im); rrect_smooth(&p, x0 * im->s, y0 * im->s, (x1 + 1) * im->s, (y1 + 1) * im->s, r * im->s, 0, c, alpha / 255.0f); return; }
     /* (in pixel edges: the box's corners are pixels inside) */
     float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++) {
@@ -367,7 +443,7 @@ void k_arc(kimg *im, float x0, float y0, float x1, float y1, float a0, float a1,
 
 void k_rrect_outline(kimg *im, float x0, float y0, float x1, float y1, float r, uint32_t c, int width)
 {
-    if (FINE(im)) { kimg p = plain(im); k_rrect_outline(&p, x0 * im->s, y0 * im->s, edge_to_(im, x1), edge_to_(im, y1), r * im->s, c, width_(im, width)); return; }
+    if (FINE(im)) { kimg p = plain(im); rrect_smooth(&p, x0 * im->s, y0 * im->s, (x1 + 1) * im->s, (y1 + 1) * im->s, r * im->s, width * im->s, c, 1); return; }
     float ex0 = x0, ey0 = y0, ex1 = x1 + 1, ey1 = y1 + 1, ri = r - width > 0 ? r - width : 0;
     for (int y = (int)floorf(y0); y <= (int)ceilf(y1); y++)
         for (int x = (int)floorf(x0); x <= (int)ceilf(x1); x++) {
