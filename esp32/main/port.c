@@ -142,6 +142,11 @@ static void command(const char *line)
     else if (!strcmp(line, "detail on") || !strcmp(line, "detail off")) { frame_detail_off = line[8] == 'f'; printf("detail: %s\n", frame_detail_off ? "off (800x480, enlarged)" : "on, where there is some"); }
     else if (!strncmp(line, "pictures ", 9)) { port_set_device("PACKS_URL", strcmp(line + 9, "off") ? line + 9 : ""); printf("pictures: from %s\n", strcmp(line + 9, "off") ? line + 9 : "the catalog"); }
     else if (!strcmp(line, "stats")) stats_now = true;
+    else if (!strncmp(line, "conf ", 5)) {                  /* (one of the app's settings files, as saved: conf countdown.conf) */
+        char *b = malloc(4097); const int n = b ? store_load(line + 5, b, 4096) : -1;
+        if (n >= 0) { b[n] = 0; printf("conf: %s\n%s\n", line + 5, b); } else printf("conf: no %s\n", line + 5);
+        free(b);
+    }
     else if (!strcmp(line, "touch")) touch_report();
     else if (!strcmp(line, "light")) { light_level(); light_report(); printf("backlight: %d%%\n", display_backlight_now()); }      /* (and measuring, for 3 minutes) */
     else if (!strcmp(line, "light grid")) light_grid();

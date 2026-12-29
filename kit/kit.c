@@ -91,18 +91,24 @@ void k_conf_put(kconf *c, const char *key, const char *val)
     int i = 0;
     while (i < c->n && strcmp(c->pool + c->key[i], key)) i++;
     if (i == c->n) { if (c->n == KCONF_MAX) return; c->key[i] = conf_text(c, key); c->n++; }
-    if (!strcmp(c->pool + c->val[i], val)) return;
+    else if (!strcmp(c->pool + c->val[i], val)) return;
+    /* (only a key it has: a new one's val[i] is still the last reading's, which can point at this very text, not yet
+       overwritten, and then at the next key's: TRIP_DATE=THEME after saving the same date) */
     c->val[i] = conf_text(c, val);                                   /* (the old value's room isn't reused: rarely matters) */
 }
 
 void k_conf_read(kconf *c, const char *name)
 {
-    static char buf[KCONF_FILE];                         /* (not on the stack: a microcontroller's task's is small) */
+    /* (its own buffer each time, not a static one: on the ESP32 several tasks read their settings at once, and one would
+       parse another's file: TRIP_DATE=THEME. Not on the stack: a microcontroller's task's is small) */
     c->n = 0; c->used = 0;
-    int len = kp_load(name, buf, sizeof buf - 1);
-    if (len <= 0) return;
+    char *buf = malloc(KCONF_FILE);
+    if (!buf) return;
+    int len = kp_load(name, buf, KCONF_FILE - 1);
+    if (len <= 0) { free(buf); return; }
     buf[len] = 0;
-    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n")) {
+    for (char *line = buf, *nl; line; line = nl) {
+        nl = strchr(line, '\n'); if (nl) *nl++ = 0;
         char *hash = strchr(line, '#'); if (hash) *hash = 0;
         char *eq = strchr(line, '=');
         if (!eq) continue;
@@ -114,6 +120,7 @@ void k_conf_read(kconf *c, const char *name)
         for (char *e = v + strlen(v); e > v && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'); ) *--e = 0;
         k_conf_put(c, k, v);
     }
+    free(buf);
 }
 
 const char *k_conf_get(const kconf *c, const char *key, const char *dflt)
@@ -126,8 +133,10 @@ void k_conf_set(kconf *c, const char *name, const char *key, const char *val)
 {
     k_conf_put(c, key, val);
     /* the file with that key's line changed (or added at the end), the rest as it was: its comments, its order */
-    static char was[KCONF_FILE], out[KCONF_FILE + 128];
-    int len = kp_load(name, was, sizeof was - 1), n = 0;
+    char *was = malloc(KCONF_FILE), *out = malloc(KCONF_FILE + 128);   /* (its own, as k_conf_read's) */
+    if (!was || !out) { free(was); free(out); return; }
+    const size_t OUT = KCONF_FILE + 128;
+    int len = kp_load(name, was, KCONF_FILE - 1), n = 0;
     bool done = false;
     if (len < 0) len = 0;
     was[len] = 0;
@@ -136,13 +145,14 @@ void k_conf_set(kconf *c, const char *name, const char *key, const char *val)
         const char *k = line; while (*k == ' ') k++;
         size_t kl = strlen(key);
         bool mine = !strncmp(k, key, kl) && (k[kl] == '=' || k[kl] == ' ');
-        if (mine && !done) { n += snprintf(out + n, sizeof out - (size_t)n, "%s=%s\n", key, val); done = true; }
-        else if (!mine && n + (next - line) < (int)sizeof out) { memcpy(out + n, line, (size_t)(next - line)); n += (int)(next - line); }
-        if (!nl && n && out[n - 1] != '\n' && n < (int)sizeof out - 1) out[n++] = '\n';
+        if (mine && !done) { n += snprintf(out + n, OUT - (size_t)n, "%s=%s\n", key, val); done = true; }
+        else if (!mine && n + (next - line) < (int)OUT) { memcpy(out + n, line, (size_t)(next - line)); n += (int)(next - line); }
+        if (!nl && n && out[n - 1] != '\n' && n < (int)OUT - 1) out[n++] = '\n';
         line = next;
     }
-    if (!done) n += snprintf(out + n, sizeof out - (size_t)n, "%s=%s\n", key, val);
+    if (!done) n += snprintf(out + n, OUT - (size_t)n, "%s=%s\n", key, val);
     kp_save(name, out, n);
+    free(was); free(out);
 }
 
 static int minutes(const char *t, int dflt)
