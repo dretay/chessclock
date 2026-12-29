@@ -96,7 +96,12 @@ void update_finish_page(kimg *im, void (*show)(void))
             k_text(im, 400, 150, "Getting the pictures", k_font(34, true), TEXT, "mm");
             k_text(im, 400, 200, t, k_font(20, false), FAINT, "mm");
             bar(im, 240, s.state == UPD_PICTURES ? s.percent : 0, 0xFFCD50);
-            const char *why = w == WIFI_ON ? s.state == UPD_PICTURES && s.percent ? "" : s.why : w == WIFI_BROKEN ? "The WiFi chip doesn't answer: turn it off and on" : "Waiting for WiFi";
+            /* (just started: it's joining the network it knows, a few seconds) */
+            const char *why = w == WIFI_ON ? s.state == UPD_PICTURES && s.percent ? "" : s.why
+                            : w == WIFI_BROKEN ? "The WiFi chip doesn't answer: turn it off and on"
+                            : w == WIFI_OFF ? "No WiFi network is set up: WiFi \xE2\x80\xBA"
+                            : w == WIFI_REFUSED ? "The network refused its password: WiFi \xE2\x80\xBA"
+                            : "Connecting to WiFi\xE2\x80\xA6";
             k_text(im, 400, 290, why, k_font(18, false), FAINT, "mm");
             if (back) {                                           /* (the app whose pictures are there: while there's no WiFi) */
                 char b[80]; snprintf(b, sizeof b, "\xE2\x80\xB9 %s", back->name);

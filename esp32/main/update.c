@@ -156,7 +156,7 @@ static void fetch_pictures(void)
     printf("update: %s's pictures aren't here: fetching them (%ld KB)\n", app->id, PACKS[k].size / 1024);
     for (;;) {
         set(UPD_PICTURES, st.why);
-        snprintf(err, sizeof err, "Waiting for WiFi");
+        snprintf(err, sizeof err, "Connecting to WiFi");
         if (wifi_online() && pack_url(k, url, sizeof url, err, sizeof err) && release_pictures(PACKS[k].id, url, PACKS[k].size, percent, err, sizeof err)) break;
         static char said[100];
         if (strcmp(said, err)) printf("update: the pictures: %s\n", strcpy(said, err));      /* (each reason once) */

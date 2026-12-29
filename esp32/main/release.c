@@ -111,7 +111,7 @@ bool release_pack(const char *catalog_url, const char *id, char *url, int url_si
     kjson *j = signed_catalog(catalog_url, &cat, err, err_size);
     if (!j) return false;
     const kjson *p = k_json_get(k_json_get(j, "pictures"), id);
-    if (!p) WHY("these pictures haven't been published");
+    if (!p) WHY("these pictures haven't been published yet");
     else if (!text(p, "url", url, (size_t)url_size)) WHY("the catalog's entry is incomplete");
     else { *size = (long long)k_json_num(k_json_get(p, "size"), 0); ok = true; }
     k_json_free(j); free(cat);
